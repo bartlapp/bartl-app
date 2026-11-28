@@ -34,6 +34,8 @@ Keep the philosophy and homepage focused on three subjects: the application-spec
 
 Both languages share the homepage, navigation and four-page structure. Approach and Contract render their maintained Markdown documents and German translations. Implement renders the canonical English operating guide in both language routes, without a translated copy. The English contract is normative; the website does not maintain another account. The interactive decision uses that contract's pseudocode.
 
+The implementation guide owns durable methods and interface requirements, not a release-status ledger. Keep package availability, acceptance, historical failures and publication progress in package release records; keep exact installation selections and composed-run results in their installation/integration records. Link those owners rather than copying their status. Version identifiers remain appropriate when they define an interface or pin technical source evidence.
+
 | Page or responsibility | Source |
 | --- | --- |
 | Homepage | `src/components/ServiceHomepage.astro`, `src/content/landing.ts` |
