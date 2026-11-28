@@ -4,6 +4,14 @@ Run one customer installation across three independent single-node K3s clusters:
 
 Follow [application installation](applications.md), [Forgejo integration](forgejo.md), [service acceptance](verification.md), [lifecycle and recovery](recovery.md), then [cleanup](#cleanup). Use separate direnv-hooked Bash terminals for the packages and infrastructure, with tracing off. Package READMEs own application preparation and lifecycle commands; this walkthrough supplies composition, retained targets and acceptance order. No company tooling or password store is required when the operator supplies protected credentials.
 
+## Purpose and operating boundary
+
+This is a worked integration and qualification example for independently operable Bartl packages, not the definition of Bartl or a mandatory customer topology. Three K3s clusters, Hetzner, deSEC, the selected applications, staging TLS and synthetic clients belong to this test profile. A package requires only its declared environment and dependencies; using one package does not require reproducing this lab.
+
+For ordinary operation, use the selected package's README. For a planned replacement, follow the [operating guide's service sequence](../how-to-bartlize.md#operate-and-hand-over-an-installation) and the owning package procedures with the actual installation's inputs. The application uses existing data or restores it first, then performs the same native startup and supported migrations.
+
+For the complete reference exercise, follow all chapters in the order above, including the additional lifecycle and backup-content checks identified in [recovery](recovery.md#operating-path-and-additional-qualification). Those checks establish evidence beyond completing a replacement; they are not steps to repeat on every ordinary recovery. Keep them in a full qualification run, with their declared inputs and handoffs. This distinction neither removes safe-activation requirements nor turns the selected test machinery into a package prerequisite.
+
 ## Prerequisites and cost
 
 Use the [operator workstation](../operator-workstation.md), compatible kubectl, Helm 4, Mike Farah yq v4, jq, OpenSSL, curl and shasum. Native Restic 0.19.1 is installed on A by [client preparation](applications.md#prepare-the-verification-client-on-a), not on the workstation. You need an authorized dedicated Hetzner project, a registered SSH identity, a delegated deSEC zone and usable credentials for both providers. Select and approve three Debian 13 amd64 servers in `hel1` or the retained locations. The qualified synthetic profile uses CPX32 on A and CPX42 on B/C; check the selected charts' requests/limits, all claims, export/restore staging and node headroom before changing those sizes or the workload. Include IPv4 and traffic; powered-off servers still cost money. No additional volumes, load balancers, snapshots or paid backups are required by this node-local exercise.

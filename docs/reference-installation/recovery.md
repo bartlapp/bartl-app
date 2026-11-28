@@ -6,6 +6,19 @@ This chapter coordinates the [Keycloak recovery runbook](https://github.com/bart
 
 Use the [test TLS profile and trust prerequisites](README.md#test-tls-profile) before provisioning. The production-CA result in [Qualification](README.md#qualification) does not qualify this staging sequence. A selected release must supply the documented interfaces and the required client trust; do not substitute production issuance when staging trust is unavailable.
 
+## Operating path and additional qualification
+
+This chapter executes the complete reference exercise. It combines a planned replacement with additional qualification of ordinary lifecycle behavior and captured content. It is not the minimum recipe for every replacement.
+
+| Purpose | Sections and handoffs |
+| --- | --- |
+| Planned replacement | Retain coordination inputs, prepare the target, withdraw source writes, capture final state, retire B, reconstruct on restricted C, verify useful behavior and activate dependencies before consumers. These steps use the owning package procedures. |
+| Additional source lifecycle qualification | [Exercise source operation before interruption](#exercise-source-operation-before-interruption), including restart without backup access and retained Restic reinstall. The blocks retain their own comparison inputs and restore scheduling before target preparation. |
+| Additional target lifecycle qualification | [Reinstall Forgejo with retained state](#reinstall-forgejo-with-retained-state). This adds another authorized interruption after successful reconstruction; replacement itself does not require reinstalling the new target. |
+| Detailed backup-content qualification | [Forgejo readback](#read-new-work-from-the-subsequent-backup-on-a) and [Paperless readback](#read-paperless-new-work-from-the-subsequent-backup). Synthetic records and native archive inspection check the captured content beyond the application's useful-behavior checks. |
+
+Run the entire sequence for this reference qualification. In particular, Forgejo readback consumes the post-reinstall receipt and test data; do not skip reinstall and then execute that dependent block. For ordinary operation, use the [operating guide's replacement sequence](../how-to-bartlize.md#operate-and-hand-over-an-installation) and package procedures instead of selectively executing this lab script. Final capture, useful-result checks and safe production activation remain required there; the extra outage, uninstall/reinstall and synthetic archive inspections are not ordinary recovery prerequisites.
+
 ## Retain the coordination inputs
 
 Run this coordination-input block in each package terminal and the infrastructure terminal after entering the retained installation. It supplies cross-service paths without changing the selected deployment:
@@ -44,6 +57,8 @@ A package changes generic names such as `SOURCE_DIR`, `CHART`, `NS` and `KUBECON
 Every package condition must belong to the current resource generation. Use its generation-aware native condition wait and result checks; do not freeze an earlier generation into a separate equality wait. Timeout is not server-side cancellation. Stop on failed/ambiguous native work and retain diagnostics; do not clear failure markers, finalizers or native locks.
 
 ## Exercise source operation before interruption
+
+This section is additional qualification before the planned replacement. Complete its backup-outage and retained-reinstall exercises together and restore scheduling at its end. Its initial backup receipts are evidence, not substitutes for the later final source captures.
 
 1. Resume source Keycloak through its [README](https://github.com/bartlapp/bartl-keycloak/blob/main/README.md#resume-an-existing-deployment), entering `$KC_SOURCE_DIR` and waiting for the next prompt. Run [Capture a backup](https://github.com/bartlapp/bartl-keycloak/blob/main/README.md#capture-a-backup). Preserve its native receipt before another capture overwrites it:
 
@@ -538,6 +553,8 @@ cp "$KC_TARGET_DIR/recovered-backup-result.json" "$WORK_DIR/evidence/keycloak-re
 ```
 
 ## Reinstall Forgejo with retained state
+
+This is additional target lifecycle qualification, not a step required to make the reconstructed Forgejo usable. It remains part of the complete reference exercise because the following readback checks its post-reinstall data and backup.
 
 Exercise retained-state reinstall on C while ordinary access remains restricted and the source remains off. In the Forgejo terminal resume its target directory, save the current PVC inventory and execute [Removal and retained-state reinstall](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#removal-and-retained-state-reinstall) in full. This is a separate authorized application interruption after completed publication:
 
