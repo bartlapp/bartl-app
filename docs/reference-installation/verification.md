@@ -10,36 +10,27 @@ Pause source captures below, then complete the [Forgejo browser checks](forgejo.
 
 ## Pause source captures for acceptance
 
-Forgejo and Paperless captures interrupt intake. Their five-minute test schedules must not race browser administration, Git pushes or API mutations. On the workstation, after both sources are installed and any admitted capture/publication has finished, retain their actual schedules and pause new scheduled admission. Do not cancel active work or retry an uncertain write:
+Forgejo and Paperless captures interrupt intake. Their five-minute test schedules must not race browser administration, Git pushes or API mutations. In each package's own direnv-hooked terminal, load its retained deployment context and inspect status through the selected package's procedure. Complete any admitted capture/publication before continuing; do not cancel active work or retry an uncertain write. Retain that deployment's actual schedule and pause new scheduled admission:
 
 ```bash
-for app in forgejo paperless; do
-  direnv exec "$WORK_DIR/clusters/cluster-2/applications/$app" bash --noprofile --norc -s <<'SH'
 set -euo pipefail
 umask 077
-test -d "$CHART"
-kubectl --context "$KUBE_CONTEXT" -n "$NS" get "${INSTANCE}application/$INSTANCE" -o json |
-  jq -e '.metadata.generation as $g | .status.observedGeneration == $g and
-    any(.status.conditions[]; .type == "Ready" and .status == "True" and .observedGeneration == $g) and
-    .status.operation.phase == "Succeeded" and
-    (.status.backup.phase == null or .status.backup.phase == "Published") and
-    all(.status.conditions[]; .type != "BackupFailed" or .status != "True")'
 if [ ! -e "$INSTALL_DIR/backup-schedule-before-acceptance" ]; then
   (set -o noclobber; yq -r '.services[strenv(INSTANCE)].backup.schedule // ""' "$VALUES" \
     > "$INSTALL_DIR/backup-schedule-before-acceptance")
 fi
 yq -i '.services[strenv(INSTANCE)].backup.schedule = ""' "$VALUES"
-helm upgrade "$RELEASE" "$CHART" --server-side=false --kube-context "$KUBE_CONTEXT" -n "$NS" \
-  --reset-values -f "$VALUES" --set-string deployment="$DEPLOYMENT" --wait=legacy --timeout=5m
-kubectl --context "$KUBE_CONTEXT" -n "$NS" wait "${INSTANCE}application/$INSTANCE" --for=condition=Ready --timeout=5m
-kubectl --context "$KUBE_CONTEXT" -n "$NS" get "${INSTANCE}application/$INSTANCE" -o json |
-  jq -e '.metadata.generation as $g | .status.observedGeneration == $g and
-    any(.status.conditions[]; .type == "Ready" and .status == "True" and .observedGeneration == $g)'
-SH
-done
 ```
 
-If the precondition fails, inspect and finish the admitted operation through its package procedure before returning here. If a prior write failed, inspect its native result before deciding whether any write remains necessary. Keep these temporary schedule inputs until source acceptance is complete; restore them at [the source schedule checkpoint](#restore-source-schedules-after-acceptance). This coordinates admission, not a change to native capture or ingestion semantics.
+Apply the change through [Forgejo's Apply static configuration](https://github.com/bartlapp/bartl-forgejo/blob/v0.3.0-dev.4/README.md#apply-static-configuration) or [Paperless's Apply changes to a running deployment](https://github.com/bartlapp/bartl-paperless/blob/v0.3.0-dev.10/README.md#apply-changes-to-a-running-deployment), including its chart-backed preparation. Use the package's Helm flags; the two procedures are not interchangeable. Then verify the selected deployment:
+
+```bash
+kubectl --context "$KUBE_CONTEXT" -n "$NS" wait "${INSTANCE}application/$INSTANCE" --for=condition=Ready --timeout=5m
+test -z "$(kubectl --context "$KUBE_CONTEXT" -n "$NS" get "${INSTANCE}application/$INSTANCE" -o jsonpath='{.spec.backup.schedule}')"
+kubectl --context "$KUBE_CONTEXT" -n "$NS" get pods,jobs
+```
+
+Require no executing capture/publication work, and complete this pause for both consumers before acceptance. If a precondition fails, finish the admitted operation through its package procedure before returning here. If a prior write failed, inspect its native result before deciding whether any write remains necessary. Keep these temporary schedule inputs until source acceptance is complete; restore them at [the source schedule checkpoint](#restore-source-schedules-after-acceptance). This coordinates admission, not a change to native capture or ingestion semantics.
 
 ## Prepare the remote test client
 
@@ -356,26 +347,22 @@ In a fresh browser session verify reader OIDC login, visible baseline content, s
 
 ### Restore source schedules after acceptance
 
-Only after all source browser, data and permission checks pass, return to the workstation and restore the retained schedules:
+Only after all source browser, data and permission checks pass, return to each source's retained deployment in its own package terminal and restore that deployment's saved schedule:
 
 ```bash
-for app in forgejo paperless; do
-  direnv exec "$WORK_DIR/clusters/cluster-2/applications/$app" bash --noprofile --norc -s <<'SH'
 set -euo pipefail
 export BACKUP_SCHEDULE
 BACKUP_SCHEDULE=$(cat "$INSTALL_DIR/backup-schedule-before-acceptance")
 yq -i '.services[strenv(INSTANCE)].backup.schedule = strenv(BACKUP_SCHEDULE)' "$VALUES"
-helm upgrade "$RELEASE" "$CHART" --server-side=false --kube-context "$KUBE_CONTEXT" -n "$NS" \
-  --reset-values -f "$VALUES" --set-string deployment="$DEPLOYMENT" --wait=legacy --timeout=5m
+```
+
+Apply the change through the same package-owned configuration procedure used to pause it, then verify:
+
+```bash
 kubectl --context "$KUBE_CONTEXT" -n "$NS" wait "${INSTANCE}application/$INSTANCE" --for=condition=Ready --timeout=5m
-kubectl --context "$KUBE_CONTEXT" -n "$NS" get "${INSTANCE}application/$INSTANCE" -o json |
-  jq -e '.metadata.generation as $g | .status.observedGeneration == $g and
-    any(.status.conditions[]; .type == "Ready" and .status == "True" and .observedGeneration == $g)'
 test "$(kubectl --context "$KUBE_CONTEXT" -n "$NS" get "${INSTANCE}application/$INSTANCE" -o jsonpath='{.spec.backup.schedule}')" = "$BACKUP_SCHEDULE"
 kubectl --context "$KUBE_CONTEXT" -n "$NS" get "${INSTANCE}application/$INSTANCE" -o json |
   jq '.status.backup' > "$INSTALL_DIR/backup-before-schedule-resume.json"
-SH
-done
 ```
 
 Observe a subsequent successful scheduled capture for each source through its package status commands, with a new request and full snapshot identity compared with `backup-before-schedule-resume.json`. Then remove those two temporary inputs from each source directory. Do not treat the restored schedule field or an earlier completed capture as proof that scheduling resumed.
