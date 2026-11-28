@@ -12,8 +12,8 @@ export function getStaticPaths() {
 const lang = Astro.params.lang as Lang;
 const description =
   lang === "de"
-    ? "Eine Betriebsphilosophie für nutzbare Services und echte Wahlmöglichkeiten. Bartl verbindet Anwendungsverfahren, Infrastruktur und Verantwortung."
-    : "An operating philosophy for usable services and real alternatives. Bartl connects application procedures, infrastructure and responsibility.";
+    ? "Bartl macht das Betriebswissen eines kompetenten Operators ausführbar. Upstream-Verfahren nutzen, notwendige Schritte automatisieren und eigenständig bedienbare Anwendungen liefern."
+    : "Bartl makes a competent operator's application knowledge executable. Use upstream procedures, automate necessary steps and deliver independently operable applications.";
 ---
 
 <MainLayout title={SITE.title} lang={lang} description={description}>

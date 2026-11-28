@@ -1,105 +1,65 @@
 <!-- SPDX-License-Identifier: CC-BY-4.0 -->
 
-# Bartl: retaining the ability to act
+# Bartl: deliver operating knowledge
 
-What would operating IT look like if we took resilience and sovereignty seriously?
+Bartl makes a competent operator's application-specific work executable. Start with supported upstream procedures for ordinary lifecycle operations, backup, restore and upgrades. Use what the application already provides and add only missing automation or necessary coordination.
 
-1. **We need the service, not its current arrangement.**  
-   Securely, reliably and economically. Even when something fails or must no longer be used, or we choose to stop using it.
+Operating capability becomes part of the delivered solution. People need to use the service securely, reliably and economically, even when its current arrangement fails, must no longer be used, or they choose to stop using it. The intended team must therefore be able to operate, change, recover and move the application within agreed limits.
 
-2. **We change our systems constantly. Yet we treat recovery as an exception.**  
-   The path we depend on under the most difficult conditions is the one we use least in everyday operation.
+## Deliver the operating knowledge with the application
 
-3. **Installation, updating and recovery involve much of the same technical work:** bringing together the application, configuration, data and connectivity. Machine interfaces allow us to develop the application, infrastructure and operating procedures together as code. We can apply software engineering to operation: version, review and improve, rather than repeat the same specialist work by hand. **Executable operating knowledge becomes part of the delivered solution.** The gain is not merely speed, but more dependable quality across repeated execution.
+Start with the application-specific work a competent administrator would do using the application's supported upstream procedures. Which data belongs together? How is it captured consistently, restored and brought to the selected software version? What must run or stop, and how do we know that the application is useful again? Infrastructure alone cannot answer these questions.
 
-4. **Why modify the existing installation when we can produce the next version by rebuilding it?**  
-   We build a replacement from a backup, update and check it before it takes over. The recovery path delivers the next production version. We use it for necessary work instead of reserving it for emergencies. The shared implementation connects continuing improvement with regular use that tests whether it works.
+Bartl turns that work into a maintained operating package. It uses native initialization, backup, restore and migration rather than inventing a parallel lifecycle. Where something is missing, it adds the automation or coordination needed to complete the supported procedure. Each additional mechanism needs a concrete administrator action to automate or a demonstrated native gap to close. Machine interfaces let us develop, version, review and improve this operating work as software instead of repeating specialist assembly for every installation. **Executable operating knowledge becomes part of the delivered solution.**
 
-5. **Why must that replacement run at the existing provider?**  
-   If it can run elsewhere and users can actually continue their work there, we also have a usable way out. Data, keys, infrastructure and required services must be independently available; people need access, authority and resources. If specialists have to assemble these prerequisites afresh each time, we have merely moved the manual work elsewhere.
+The operator's experience is part of that result, not documentation added after implementation. The intended administrator must be able to use each package independently through its README and linked public procedures, with obtainable release artifacts, the declared environment and their own configuration, credentials and compatible external services. A company-specific onboarding process or management wrapper must not be needed to supply missing operating knowledge. This is a delivery standard, not a claim that every existing release already meets it.
 
-   **Someone must be responsible for the complete result.** The path must be executed under the claimed conditions through to useful service, checked against agreed interruption, data-loss and protection limits, and maintained in operation. We can then continue working when the existing provider fails and reject its conditions when it still works.
+People make the genuine choices: the required service, destination release, operating location, timing and accepted risk. The package performs its internal application work and checks the result. Instructions select real inputs once, derive what can be derived and read retained choices when work resumes. They separate normal operation from preparation, migration and repair. A handoff supplies the next entry point, inputs, expected result and continuation; it does not leave the administrator to assemble disconnected fragments or invent missing engineering.
 
-6. **We need to share the procedures, not necessarily the installation.**  
-   The same maintained procedures can operate separate customer environments. This can make independent changes, recovery and moves more economical; effective isolation can limit the impact of failures. Automation does not merely save manual steps: it changes which operating models are viable. **Whether the design is worthwhile depends on its benefit relative to its total cost**, including resources, development, coordination and continuing maintenance of the automation itself.
+This standard applies through linked prerequisites as well. Passing an unnecessary step to another package or a consultant does not make it necessary. A successful run shows that a path works, not that every imposed step belongs in it. Conversely, a deliberately broad qualification exercise is not excessive merely because it checks the complete promise. The [application contract](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md) defines the required behavior and evidence; the [implementation guide](https://github.com/bartlapp/bartl-app/blob/main/docs/how-to-bartlize.md) owns the development and operator-procedure method.
 
-Bartl is an operating philosophy, not a particular runtime or a claim that these practices are new. Taking resilience and sovereignty seriously does not mean eliminating every dependency or surviving every conceivable failure. It means specifying what we need to withstand, making the necessary arrangements, demonstrating that they work, and being honest about the dependencies we retain.
+## Share the work that is actually the same
 
-## Possible effects and their prerequisites
+Installation, updating and recovery bring together much of the same application, configuration, data and connectivity. We change systems constantly, yet often reserve reconstruction for the emergency in which it is hardest to perform. Sharing the actual technical work makes corrections available to every use of it and reduces separate maintenance of installation, update and restore logic.
 
-Multiplied single tenancy is only one possible consequence. What matters is how each effect arises.
+For application startup, existing data is used. If it is absent, an available backup is restored. When both data and backup are confirmed absent, native initialization supplies the initial state. Failed observation does not authorize initialization. **Existing and restored data pass through the same native startup and supported data migration for the chosen version.** The operator selects the destination release, not the application's internal migration steps.
 
-| Possible impact | How it arises |
-| --- | --- |
-| **More dependable execution** | Verified procedures replace repeated manual assembly. Quality depends more on the shared, maintained implementation and less on each individual execution. |
-| **Less separate maintenance work** | Shared technical work is implemented together. Corrections need not be maintained independently in installation, update and restore procedures. |
-| **Lower change risk** | A replacement can be built and checked before it takes over. Failures during preparation need not damage the running installation. State transfer and cutover still carry their own risks. |
-| **More credible recovery** | Reconstruction is actually used. Problems become visible during planned work rather than only in an emergency. This does not yet establish every failure scenario or recovery time. |
-| **Less dependence on individuals, easier handover** | Repeated application knowledge lives in executable procedures. A successor has fewer internal steps to reconstruct. Available artifacts, access and understandable operating interfaces remain prerequisites. |
-| **More installations without proportionally more individual work** | The same procedures can be reused. Growth need not produce the same increase in manual technical work. Special configurations and maintenance of shared automation can consume that advantage. |
-| **More freedom to change and negotiate** | A usable exit path makes other operating locations accessible and unacceptable conditions rejectable. This improves the ability to act, but guarantees neither lower prices nor better offers. |
-| **Better traceability** | Versioned code and configuration make changes more comparable, reviewable and reproducible. This supports handover and audits, but is not proof of compliance. |
+The package owns knowledge of complete, consistent application state and its compatibility. Backup storage preserves and retrieves it; storage need not understand the application schema. Release artifacts, target configuration and independently usable keys complete the necessary inputs. The application contract defines the precise state, backup and failure-handling requirements.
 
-## Contributions, operating choices and limits
+## Use reconstruction for planned replacement
 
-### What must the application provide?
+Why modify the current deployment when we can build and check its replacement first? A replacement restores application data into independent target state and lets the native procedure bring it to the selected version. This is supported reconstruction used for an update, not a second data-upgrade path. The target can have new deployment and management resources without migrating the old installation's controller resources. Application data still receives its necessary supported migration.
 
-The infrastructure cannot infer which application data belongs together or how a software version changes it. The application must therefore know its complete state, how to capture it consistently, how to reconstruct it and which migrations it supports. It must distinguish what needs preserving from what can be rebuilt or discarded, and check the result. That knowledge belongs in executable procedures, not in instructions that someone must reinterpret for each installation.
+Using reconstruction for planned work gives the recovery path regular use instead of keeping it solely for emergencies. A preparation failure need not damage the source. The target can be on the same machine or cluster if capacity permits.
 
-A recovery point contains the application's complete, consistent state, with inventory, compatibility information and integrity checks. Its components form one explicitly identified set and are restored together; an operator must not have to match separate database and file backups. Preserve native formats. Additional packaging needs a concrete benefit, not merely fewer files. The immutable release and target-specific configuration remain separate; required application identity must survive recovery.
+There is a price: extra capacity, copying and migration time, and coordination of production writes. A candidate prepared while the source changes needs a final consistent restore and renewed checks, or a supported catch-up path. The administrator coordinates the source, target and production activation through the documented service procedure. Preparing the target does not authorize it to take over. Once it accepts new production writes, the old copy is no longer a lossless fallback.
 
-The application also declares what its environment must supply: runtime, storage semantics, connectivity and dependencies. Its recovery mechanism should consume that contract rather than depend on a particular provider's implementation.
+Replacement is worthwhile where these costs buy useful separation and recovery evidence. An in-place update can also be a valid native procedure, but it does not use restore. Required reconstruction capability does not require an additional migration of old deployment resources.
 
-### What must the infrastructure provide?
+## Reconstruct elsewhere when the service requires it
 
-Those procedures need an environment in which they can run. The infrastructure must supply the application's declared capabilities through supported machine interfaces. Provider-specific provisioning establishes the target environment without changing the application's reconstruction procedure. Any environment satisfying the contract can be a target, but credentials, capacity, access and provisioning must actually be usable within the required time.
+Why must the replacement run at the current provider? If it can run elsewhere and users can actually continue their work there, reconstruction also gives us a usable exit. We can continue when the provider fails and reject its conditions when it still works. This improves our ability to act; it guarantees neither a lower price nor a better offer.
 
-Storage preserves and retrieves the recovery artifact. It need not understand the application. An independent path or object store can suffice if access, durability, overwrite/deletion protection and regulatory requirements are met. Keys must remain available. A checksum cannot prove that the application captured a consistent state.
+That consequence requires independent inputs and an executable path. Data, immutable releases, configuration, keys, procedures and credentials must remain available under the claimed failure conditions. The target needs the declared runtime, storage, connectivity and dependencies, with usable access, authority and capacity. Provider-specific provisioning supplies that environment without changing the application's reconstruction procedure. Approval and procurement belong to readiness; whatever cannot be obtained within the allowed interruption must be prepared beforehand.
 
-For provider-loss recovery, both the inputs and the execution path must survive the failure being claimed. A backup unlocked only by the lost provider, or a recovery runner available only inside the lost cluster, fails that test. Moving the dependency into a central control service does not remove it; normal service must not depend on that coordinator's continuous availability either.
+The execution path and required services must remain usable under these conditions too. A central management service must not become a new irreplaceable prerequisite. The promised service and the failures it must withstand determine the required redundancy.
 
-Self-healing is not the same as high availability. A single node can restart failed workloads, not survive its own disappearance. The required availability determines redundancy. Neither replacement upgrades nor provider-independent reconstruction universally requires an HA deployment.
+## Own and demonstrate the complete result
 
-### What must the organization provide?
+**Someone must remain responsible for the complete service.** Application, infrastructure, user access and external dependencies divide the work, not the outcome. The organization sets the required functionality and limits for protection, interruption, data loss and cost, and supplies the authority and resources to meet them. We need not operate everything ourselves, but must be able to judge and replace what we buy.
 
-Working application procedures and available infrastructure do not decide which service is needed or who may change it. Someone must remain responsible for the complete service: application, infrastructure, user access and dependencies, including contributions supplied by others. The organization sets the required functionality, protection, interruption, data-loss and cost limits, and provides the authority and resources to meet them. Approval and procurement are part of target readiness. Prepare beforehand whatever cannot be obtained during the permitted interruption.
+A service containing several applications does not make them one update or recovery unit. Actual state dependencies determine what must recover together; the complete operating responsibility includes their integration. Reconstruction succeeds only when people can do the agreed work with the required data, identity, access and dependencies. Safe activation also has to prevent the predecessor from continuing unauthorized production work. The contract's [service recovery and activation requirements](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#service-recovery-and-activation) govern those boundaries, including source loss and interrupted activation. A safely stopped target is necessary after some failures, but is not successful recovery.
 
-People decide what should happen, when and at which risk. Each bartlized application executes its supported internal procedures without manual technical intervention, verifies the result and reports success or stops safely. An installation administrator may install and maintain the customer installation by copying and executing documented commands with its versioned customer configuration and checking the documented results. The administrator must not have to invent missing application procedures or manually assemble the application's internal initialization, restore or migration steps.
+Today the administrator coordinates the installation through documented procedures. Application-internal work must not become manual merely because the installation has a human operator. Automating installation-wide coordination is a separate longer-term goal, not a prerequisite or a new controller required by this philosophy. Human decision and execution time still count towards interruption.
 
-Automating that administrator's work across the complete customer installation with an installation controller is the long-term goal, not a prerequisite for the current human-operated model. Whether that controller is implemented as a Kubernetes operator or otherwise remains open. Automatic incident decisions are a separate choice; human decision and execution time still count towards the interruption.
+Demonstrate the delivered path with the exact artifacts and interfaces the intended operator uses. Check useful application behavior, not merely that a process started. Exercise the complete claimed failure conditions, including withheld source access where source loss is promised, and record when users can work again and which data returned. Test independent handover with the required artifacts, protected inputs and access, not just delivery of documents. A successor must not depend on the former provider's private machinery.
 
-Use the same logic and verified artifacts wherever the work is the same. A correction belongs in that shared implementation so the next administrator does not have to rediscover it. Exceptions can require judgment; ordinary cases repeatedly labelled exceptions indicate unfinished engineering.
+A demonstration establishes what worked under its conditions, not permanent capability. Versions, dependencies, credentials and people change. Keeping procedures, evidence and handover usable therefore belongs to ordinary operation, with assigned responsibility and resources. Changed prerequisites create uncertainty until the affected path is checked. Versioned code and configuration help make changes reviewable and reproducible; they support traceability and audits without proving compliance.
 
-We need not operate everything ourselves, but must retain the ability to judge and replace what we buy. A successor must be able to operate the environment without depending on the former service provider's central machinery.
+## Reuse procedures where the economics hold
 
-### How do the contributions become a working service?
+We need to share the procedures, not necessarily the installation. The same maintained package can operate separate customer environments. Independent changes, recovery and moves can become affordable without proportionally more specialist work, while effective isolation can limit failure propagation. Multiplied single tenancy is one possible result, not a universal topology requirement.
 
-The boundaries above divide the work, not the outcome. We have to check that the contributions fit together and deliver what people need.
+Automation changes which operating models are viable, but its development, coordination and continuing maintenance are costs too. Special configurations can consume the benefit of reuse; fleet management adds shared authority and its own failure risks. **Whether the design is worthwhile depends on its benefit relative to its total cost**, including infrastructure, temporary replacement capacity and the work needed to keep the promised capability usable.
 
-A complete service can contain several applications without making them one upgrade or restore unit. Updating a forge need not reconstruct the same customer's file service. Actual state dependencies determine what must recover together; the complete operating responsibility covers their integration and handover.
-
-Reconstruction alone is not enough. Users still need access, identity and working dependencies. The old installation may also still be serving requests or running background work. Changing DNS does not necessarily withdraw its authority.
-
-Promotion must leave one authoritative production generation. The old copy can remain running if effectively isolated, but must not accept production work or cause unauthorized effects through live dependencies. The application exposes its writers and effects; the surrounding infrastructure enforces the relevant boundaries. Interrupted promotion must not blindly restart the old copy.
-
-If activation cannot be made safe without the source provider's help, the installation does not yet support that provider-loss recovery claim. Stopping safely is necessary, not success. Accepting an older recovery point does not permit continuing split-brain.
-
-### How do we keep that capability usable?
-
-Software versions, dependencies, credentials and the people operating them change. A procedure that worked once can stop being usable even while the current service still runs. Maintaining the capability therefore belongs in ordinary operation: keep procedures current when changing the service, exercise them and correct what no longer works.
-
-Replacement-based updates are a chosen operating practice, not an inevitable consequence of automation. The candidate reconstructed from a backup needs its own mutable state, but can run on the same machine or cluster if capacity permits.
-
-There is a price: extra capacity, copying and migration time, and coordination of writes. If production continues changing, the candidate needs a final restore and renewed checks or a supported catch-up path. After it accepts new writes, the old slot is no longer a lossless fallback.
-
-Use replacement-based upgrades where that cost buys worthwhile recovery evidence. In-place upgrades may also be supported, but do not test restoration; exercise it separately. Neither proves provider independence merely by succeeding inside the same provider.
-
-A demonstration proves what worked under its conditions, not permanent capability. Assign ownership and resources to keeping procedures, dependencies and evidence current. Exercise the complete service under the claimed failure conditions, including withheld source access. Measure when people can work again and which data returned. Test handover rather than merely handing over documents.
-
-### Is it worth maintaining?
-
-Fleet management coordinates the repetition, but brings its own costs and shared authority risks. Separate customer installations are a tradeoff, not a universal topology requirement.
-
-If we cannot sustain the promised capability, change the service profile or explicitly accept the dependency. Do not advertise a capability that exists only when the right specialist intervenes. The measure is whether the intended team can operate, change, recover and leave within the agreed limits, not a preferred technology or the amount of automation.
-
-Bartl's startup pattern is one implementation mechanism: use existing state through normal native startup; when state is absent, restore an available backup or initialize. Native startup performs supported migration. Failed observation or a failed native transition stops the affected startup or transition visibly rather than authorizing initialization or automatic repair. The [detailed contracts](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md) distinguish application duties, service recovery requirements and the additional goal of automated execution; implementations still have to demonstrate the capability they claim.
+Bartl is an operating philosophy, not a particular runtime or a claim that these practices are new. It does not promise freedom from every dependency or survival of every conceivable failure. Specify what must be withstood, make the arrangements, demonstrate their effect and be honest about what remains. If the capability cannot be sustained, change the service profile or explicitly accept the dependency. The measure is whether the intended team can operate, change, recover and leave within the agreed limits, not a preferred technology or the amount of automation.

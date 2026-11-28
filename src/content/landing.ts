@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: CC-BY-4.0
 export const landingCopy = {
   en: {
-    eyebrow: "Bartl / an operating philosophy",
-    title: "What would operating IT look like if we took resilience and sovereignty seriously?",
-    lead: "If we treat them as requirements, what must change in how we build applications, provide infrastructure and organize responsibility?",
+    eyebrow: "Bartl / operating knowledge in code",
+    title: "Deliver the application with the knowledge to operate it.",
+    lead: "Bartl executes the application-specific work a competent operator would perform using upstream procedures. Reuse what the application already knows; automate only the missing steps and coordination.",
     requirements: {
       conclusion: "Application procedures, prepared infrastructure, authority and resources follow from these requirements. They must meet at the same useful result.",
       boundary: "Specify what the service must withstand and the accepted interruption, data-loss and protection limits. Prepare for those conditions, not every conceivable failure; be explicit about the dependencies you retain.",
@@ -11,21 +11,21 @@ export const landingCopy = {
     approachLink: "Explore the approach",
     problem: {
       label: "01 / Start with the result",
-      title: "Working parts are not yet a working service.",
-      lead: "If we require resilience, keeping components running is insufficient. People must be able to continue the required work, or resume it within limits we can actually meet.",
-      consequence: "For a shared document, that means being able to find, read and save it. Application, data, access and permissions must work together. Responsibility for the parts does not replace responsibility for the useful result.",
+      title: "The operator chooses the task. The package performs the internal steps.",
+      lead: "Starting, stopping, backing up, restoring and upgrading are ordinary application operations. They should not require someone to assemble the same specialist knowledge every time.",
+      consequence: "People choose the destination, release and timing. The package follows native procedures, coordinates dependencies and checks the result. A usable document service means people can find, read and save their documents, not merely that its processes started.",
     },
     choice: {
       label: "02 / Retain the ability to act",
-      title: "Permission to leave is not a usable alternative.",
-      lead: "If we require sovereignty, having a choice on paper is insufficient. If leaving means losing the service, you cannot freely reject a provider's new terms.",
-      consequence: "Prepare an approved destination with usable data, access and dependencies, ready within the accepted interruption, data-loss and protection limits. The point is not to move constantly, but to be able to say no without giving up the work.",
+      title: "Rebuild elsewhere using the same application procedures.",
+      lead: "A provider change does not need another application lifecycle. Bartl restores the data; the same native startup performs supported migrations.",
+      consequence: "Prepare an approved destination, independent recovery inputs, access and dependencies within the agreed operating limits. The operator coordinates the move through supplied interfaces; the package does not rediscover or reimplement upstream behavior.",
     },
     capability: {
       label: "03 / Make it repeatable",
-      title: "Not only when the specialist is there.",
-      lead: "If either capability depends on a particular specialist improvising, we have not yet made it a dependable organizational capability.",
-      consequence: "Put recurring technical knowledge into maintained, executable procedures. An authorized operator can follow documented commands and check the result without inventing the application's internal steps. Human operation is a supported model.",
+      title: "Working code needs a usable operating path.",
+      lead: "A competent administrator must be able to operate the package without private company tools, undocumented intervention or knowledge of its implementation.",
+      consequence: "Ask for genuine choices once, derive the remaining values and provide complete handoffs. Keep routine operation separate from preparation and repair. Apply the same scrutiny to every linked prerequisite; a successful run does not justify unnecessary steps.",
     },
     contributions: {
       label: "05 / The operating model",
@@ -46,10 +46,10 @@ export const landingCopy = {
     demonstration: {
       label: "06 / An illustration, not the definition",
       title: "An ordinary update can exercise reconstruction.",
-      lead: "Installation, updates and recovery need much of the same knowledge. One way to reuse it is to build the next release as a replacement, then verify the same document, permissions and editing before switching service.",
-      recoverySummary: "Coordinate writes so the switch does not lose changes. Supply temporary capacity and authorize the interruption and data-loss limits. If replacement costs too much, update in place and exercise reconstruction separately.",
-      lossSummary: "Provider loss adds independent inputs and execution, a usable destination, working access and dependencies, and a way to withdraw the old installation's production authority without its provider. Reconstruction alone does not establish that path.",
-      lesson: "Neither replacement nor a successful same-provider restore proves provider independence. Exercise the complete service under the failure conditions you claim.",
+      lead: "The new release upgrades application data through its native procedure, whether that data was already present or has just been restored. Reconstructing a replacement also exercises recovery.",
+      recoverySummary: "Building the target and transferring production access are separate from data migration. Coordinate source writes, final capture, verification and activation; provide temporary capacity and authorize the operating limits.",
+      lossSummary: "The same reconstruction can run at another provider when the environment, recovery inputs, access and dependencies are independently available.",
+      lesson: "The operator coordinates the complete service through supplied procedures. Exercise that path under the claimed failure conditions, through to useful work.",
     },
     pictures: {
       capture: "Capture together", onePoint: "One consistent recovery point",
@@ -78,7 +78,7 @@ export const landingCopy = {
       sourceDetail: "Coordinate writes; capture document files and database state consistently.",
       targetDetail: "Same document and permissions. Selected new release.",
       condition: "Do not lose writes between backup and switch. Plan the write pause or supported final synchronization; one installation must hold production authority.",
-      cost: "Infrastructure supplies temporary capacity and usable dependencies. People authorize the interruption and data-loss limits. If replacement is not worth the cost, update in place and exercise restore separately.",
+      cost: "Infrastructure supplies temporary capacity and usable dependencies. People authorize interruption and data-loss limits. The replacement uses the same native data migration as a start against existing data; it does not need a second upgrade mechanism.",
     },
     loss: {
       title: "Can you still reach everything you need?",
@@ -110,16 +110,16 @@ export const landingCopy = {
     },
     closing: {
       title: "Keep the ability, not just the plan.",
-      detail: "Start with the work people need to do. Make the necessary contributions fit, prepare meaningful alternatives and keep using the procedures that make them real.",
+      detail: "Deliver the competent operator's application knowledge as executable procedures. Keep native capabilities, remove unnecessary work and verify that an independent administrator can use the result.",
       approach: "Why this approach",
       implement: "Bartlize an application",
       contract: "Read the application contract",
     },
   },
   de: {
-    eyebrow: "Bartl / eine Betriebsphilosophie",
-    title: "Wie sähe IT-Betrieb aus, wenn wir Resilienz und Souveränität ernst nähmen?",
-    lead: "Wenn wir sie als Anforderungen behandeln, was muß sich daran ändern, wie wir Anwendungen bauen, Infrastruktur bereitstellen und Verantwortung organisieren?",
+    eyebrow: "Bartl / Betriebswissen in Code",
+    title: "Die Anwendung liefern. Ihr Betriebswissen gleich mit.",
+    lead: "Bartl führt die anwendungsspezifische Arbeit aus, die ein kompetenter Operator nach den Upstream-Verfahren erledigen würde. Vorhandene Fähigkeiten benutzen; nur fehlende Schritte und notwendige Koordination automatisieren.",
     requirements: {
       conclusion: "Anwendungsverfahren, vorbereitete Infrastruktur, Befugnisse und Ressourcen folgen aus diesen Anforderungen. Sie müssen dasselbe nutzbare Ergebnis ermöglichen.",
       boundary: "Legen Sie fest, was der Service bewältigen muß und welche Grenzen für Unterbrechung, Datenverlust und Schutz gelten. Bereiten Sie diese Bedingungen vor, nicht jeden denkbaren Ausfall. Benennen Sie die Abhängigkeiten, die bleiben.",
@@ -127,21 +127,21 @@ export const landingCopy = {
     approachLink: "Den Ansatz verstehen",
     problem: {
       label: "01 / Vom Ergebnis ausgehen",
-      title: "Funktionierende Teile sind noch kein nutzbarer Service.",
-      lead: "Wenn wir Resilienz verlangen, genügt es nicht, Komponenten am Laufen zu halten. Menschen müssen die erforderliche Arbeit fortsetzen oder innerhalb von Grenzen wiederaufnehmen können, die wir tatsächlich einhalten können.",
-      consequence: "Bei einem gemeinsamen Dokument heißt das, es finden, lesen und speichern zu können. Anwendung, Daten, Zugang und Berechtigungen müssen zusammenwirken. Verantwortung für die Teile ersetzt nicht die Verantwortung für das nutzbare Ergebnis.",
+      title: "Der Operator bestimmt die Aufgabe. Das Paket erledigt die internen Schritte.",
+      lead: "Starten, Stoppen, Sichern, Wiederherstellen und Aktualisieren sind gewöhnliche Betriebsaufgaben. Dafür sollte nicht jedesmal jemand dasselbe Spezialwissen neu zusammensetzen müssen.",
+      consequence: "Menschen wählen Ziel, Version und Zeitpunkt. Das Paket benutzt native Verfahren, koordiniert Abhängigkeiten und prüft das Ergebnis. Eine nutzbare Dokumentenablage bedeutet, Dokumente finden, lesen und speichern zu können, nicht bloß gestartete Prozesse.",
     },
     choice: {
       label: "02 / Handlungsfähig bleiben",
-      title: "Gehen dürfen heißt noch nicht gehen können.",
-      lead: "Wenn wir Souveränität verlangen, genügt eine Wahlmöglichkeit auf dem Papier nicht. Wer beim Wechsel den Service verliert, kann neue Bedingungen eines Providers nicht frei ablehnen.",
-      consequence: "Bereiten Sie ein freigegebenes Ziel mit nutzbaren Daten, Zugang und Abhängigkeiten vor, einsatzbereit innerhalb der akzeptierten Grenzen für Unterbrechung, Datenverlust und Schutz. Es geht nicht darum, ständig umzuziehen, sondern Nein sagen zu können, ohne die Arbeit aufzugeben.",
+      title: "Anderer Betriebsort. Dieselben Anwendungsverfahren.",
+      lead: "Ein Providerwechsel braucht keinen anderen Anwendungs-Lifecycle. Bartl stellt die Daten wieder her; derselbe native Start führt unterstützte Migrationen aus.",
+      consequence: "Ein freigegebenes Ziel, unabhängige Wiederherstellungsgrundlagen, Zugang und Abhängigkeiten innerhalb der vereinbarten Betriebsgrenzen vorbereiten. Der Operator koordiniert den Umzug über gelieferte Schnittstellen; das Paket erfindet das Upstream-Verhalten nicht neu.",
     },
     capability: {
       label: "03 / Wiederholbar machen",
-      title: "Nicht nur, wenn der Spezialist da ist.",
-      lead: "Wenn eine dieser Fähigkeiten davon abhängt, daß ein bestimmter Spezialist improvisiert, haben wir daraus noch keine verläßliche Fähigkeit der Organisation gemacht.",
-      consequence: "Wiederkehrendes technisches Wissen gehört in gepflegte, ausführbare Verfahren. Ein autorisierter Betreiber kann dokumentierte Befehle ausführen und das Ergebnis prüfen, ohne die internen Anwendungsverfahren zu erfinden. Menschliche Ausführung ist ein unterstütztes Betriebsmodell.",
+      title: "Funktionierender Code braucht einen brauchbaren Bedienweg.",
+      lead: "Ein kompetenter Administrator muß das Paket ohne private Firmenwerkzeuge, undokumentierte Eingriffe oder Kenntnis seiner Implementierung betreiben können.",
+      consequence: "Echte Entscheidungen einmal abfragen, übrige Werte ableiten und vollständige Übergaben liefern. Gewöhnlichen Betrieb von Vorbereitung und Reparatur trennen. Auch jede verlinkte Voraussetzung prüfen; ein erfolgreicher Durchlauf rechtfertigt keine unnötigen Schritte.",
     },
     contributions: {
       label: "05 / Das Betriebsmodell",
@@ -162,10 +162,10 @@ export const landingCopy = {
     demonstration: {
       label: "06 / Ein Beispiel, nicht die Definition",
       title: "Ein gewöhnliches Update kann die Rekonstruktion üben.",
-      lead: "Installation, Updates und Wiederherstellung brauchen zu großen Teilen dasselbe Wissen. Eine Möglichkeit der Nachnutzung ist, das nächste Release als Ersatz aufzubauen und vor der Umschaltung dasselbe Dokument, seine Berechtigungen und die Bearbeitung zu prüfen.",
-      recoverySummary: "Schreibzugriffe so abstimmen, daß die Umschaltung keine Änderungen verliert. Vorübergehende Kapazität bereitstellen und die Grenzen für Unterbrechung und Datenverlust genehmigen. Kostet der Ersatz zu viel, erfolgt das Update in-place und die Rekonstruktion wird gesondert geübt.",
-      lossSummary: "Providerverlust erfordert zusätzlich unabhängige Grundlagen und Ausführung, ein nutzbares Ziel, funktionierenden Zugang und Abhängigkeiten sowie einen Weg, der alten Installation ohne ihren Provider die produktive Berechtigung zu entziehen. Rekonstruktion allein belegt diesen Weg nicht.",
-      lesson: "Weder ein Ersatz noch ein gelungener Restore beim selben Provider belegt Providerunabhängigkeit. Den vollständigen Service unter den beanspruchten Ausfallbedingungen erproben.",
+      lead: "Die neue Version aktualisiert Anwendungsdaten mit ihrem nativen Verfahren, unabhängig davon, ob die Daten schon vorhanden waren oder gerade wiederhergestellt wurden. Der Aufbau eines Ersatzes benutzt zusätzlich den Recovery-Weg.",
+      recoverySummary: "Zielaufbau und Übernahme des produktiven Zugangs sind von der Datenmigration getrennt. Schreibzugriffe, abschließende Sicherung, Prüfung und Freigabe koordinieren; vorübergehende Kapazität bereitstellen und Betriebsgrenzen genehmigen.",
+      lossSummary: "Derselbe Wiederaufbau kann bei einem anderen Provider stattfinden, wenn Umgebung, Wiederherstellungsgrundlagen, Zugang und Abhängigkeiten unabhängig verfügbar sind.",
+      lesson: "Der Operator koordiniert den vollständigen Service über die gelieferten Verfahren. Diesen Weg unter den beanspruchten Ausfallbedingungen bis zur nutzbaren Arbeit erproben.",
     },
     pictures: {
       capture: "Zusammen erfassen", onePoint: "Ein konsistenter Wiederherstellungspunkt",
@@ -194,7 +194,7 @@ export const landingCopy = {
       sourceDetail: "Schreibzugriffe abstimmen; Dokumentdateien und Datenbankzustand konsistent erfassen.",
       targetDetail: "Dasselbe Dokument und dieselben Berechtigungen. Ausgewähltes neues Release.",
       condition: "Zwischen Sicherung und Umschaltung dürfen keine Schreibvorgänge verlorengehen. Schreibpause oder unterstützte abschließende Synchronisation einplanen; nur eine Installation darf als produktiver Service wirken.",
-      cost: "Die Infrastruktur stellt vorübergehende Kapazität und nutzbare Abhängigkeiten bereit. Menschen genehmigen die Grenzen für Unterbrechung und Datenverlust. Lohnt sich der Ersatz nicht, erfolgt das Update in-place und der Restore wird gesondert geübt.",
+      cost: "Die Infrastruktur stellt vorübergehende Kapazität und nutzbare Abhängigkeiten bereit. Menschen genehmigen Unterbrechung und Datenverlust. Der Ersatz benutzt dieselbe native Datenmigration wie ein Start gegen vorhandene Daten, keinen zweiten Upgrade-Mechanismus.",
     },
     loss: {
       title: "Ist alles Nötige weiterhin erreichbar?",
@@ -226,7 +226,7 @@ export const landingCopy = {
     },
     closing: {
       title: "Die Fähigkeit erhalten, nicht nur den Plan.",
-      detail: "Bei der Arbeit beginnen, die Menschen erledigen müssen. Die nötigen Beiträge verbinden, sinnvolle Alternativen vorbereiten und die Verfahren weiter nutzen, die sie praktisch möglich machen.",
+      detail: "Das Anwendungswissen des kompetenten Operators ausführbar mitliefern. Native Fähigkeiten erhalten, unnötige Arbeit vermeiden und prüfen, ob ein unabhängiger Administrator das Ergebnis benutzen kann.",
       approach: "Warum dieser Ansatz",
       implement: "Eine Anwendung bartlisieren",
       contract: "Den Anwendungsvertrag lesen",

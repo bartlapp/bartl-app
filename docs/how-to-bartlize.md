@@ -2,7 +2,7 @@
 
 # How to bartlize an application
 
-Turn the supported procedures a competent administrator would perform into a maintained operating package. Preserve the application's native work; automate the missing steps and coordination.
+Turn the application-specific work a competent administrator would perform using upstream procedures into a maintained operating package. Preserve the application's native work; automate only the missing steps and necessary coordination, not a parallel lifecycle.
 
 The [application contract](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md) defines the behavior. This guide explains how to implement it, without prescribing Kubernetes or a shared runtime.
 
@@ -10,7 +10,7 @@ Developers start with the procedure below. Administrators start with [installati
 
 ## Start with one supported configuration
 
-Name the release, persistence, dependencies, target requirements and supported source backup/data versions. The required update path replaces the installation on an independent target through the same reconstruction machinery used for disaster recovery; do not design an additional in-place package-update path or migration of old CRs, resources or controller state. Preserve native data migration. Establish the useful behavior that must survive reconstruction, covered failures, permitted interruption and data loss, and the dependencies and operating effort the team can accept. Choose the smallest native procedure meeting those limits, counting implementation, operation and maintenance. Start with a configuration someone needs, not a speculative compatibility matrix.
+Name the release, persistence, dependencies, target requirements and supported source backup/data versions. Support reconstruction and replacement on an independent target through the same reconstruction procedure used for disaster recovery. This does not require compatibility updates for old deployment resources, CRs or controller state, and it does not prohibit native migration of existing application data. Whether data is already present or restored, run the same native startup and data-upgrade procedure for the selected release. Establish the useful behavior that must survive reconstruction, covered failures, permitted interruption and data loss, and the dependencies and operating effort the team can accept. Choose the smallest native procedure meeting those limits, counting implementation, operation and maintenance. Start with a configuration someone needs, not a speculative compatibility matrix.
 
 Separate owned mutable state, derived or disposable state, immutable software and target configuration. Identify external keys and dependencies needed for recovery.
 
@@ -20,7 +20,7 @@ For startup, capture, restore and the selected upgrade, identify the native comm
 
 Use upstream documentation and source, then exercise uncertain behavior. Reuse exact-version evidence where it answers the question. A successful container start does not establish a usable application procedure. Native initialization or migration may need to run internally before ordinary access is permitted; observe enough to choose and complete that procedure, not to certify the entire schema.
 
-The operator selects the destination release, not a sequence of intermediate releases. The target package declares compatible source backup/data versions and automatically runs any intermediate native versions needed for those supported transitions. Retain independently obtainable immutable artifacts for every required hop. Intermediate work stays on independent target state; its failure must neither change the source nor expose an incomplete destination.
+The operator selects the destination release, not a sequence of intermediate releases. The package declares compatible source backup/data versions and automatically runs any intermediate native versions needed for those supported transitions, whether the data was already present or restored. Retain independently obtainable immutable artifacts for every required hop. During replacement, intermediate work stays on independent target state; its failure must neither change the source nor expose an incomplete destination.
 
 ## Add only the missing coordination
 
@@ -76,7 +76,7 @@ ACME is the repeatable reference litmus test. Execute the documented defaults wi
 
 The current Keycloak, Paperless, Forgejo and Restic packages use Kubernetes and Helm. This is their selected implementation, not a requirement for every Bartl application. Start from a package's supported profile and native procedures, not by copying its controller wholesale. [Keycloak's design](https://github.com/bartlapp/bartl-keycloak/blob/main/DESIGN.md) explains one implementation; the other packages document their different state and capture boundaries.
 
-**Governing target, not released capability:** Helm owns immutable package selection and static configuration, never live runtime `running` or `replicas`. The application custom resource (CR) owns durable runtime intent. Its creation procedure initializes that intent once; same-installation configuration changes and controller restarts MUST preserve it. Helm MUST NOT continuously render or reapply those live fields from values, defaults or operational overrides. Package updates use replacement, not an assumed compatible `helm upgrade` of the old installation.
+**Governing target, not released capability:** Helm owns immutable package selection and static configuration, never live runtime `running` or `replicas`. The application custom resource (CR) owns durable runtime intent. Its creation procedure initializes that intent once; same-installation configuration changes and controller restarts MUST preserve it. Helm MUST NOT continuously render or reapply those live fields from values, defaults or operational overrides. Packages must support replacement without assuming a compatible `helm upgrade` of old deployment resources or controller state. This resource boundary does not change or prohibit the native data upgrade.
 
 One namespace-scoped application controller implements each deployment's intent for its application and dedicated database and supporting components. It reconciles workloads, finite native Jobs and access; native tools retain initialization, migration, capture and restore semantics. Entrypoints, Jobs and Helm hooks must not make competing lifecycle decisions. Keep intent, observed generation and completed operation distinct; a successful Helm command is not application acceptance.
 
@@ -313,7 +313,7 @@ For a planned replacement upgrade, the operator follows this order through the o
 
 1. Select the destination version and target; retain the effective static configuration, compatible artifacts and independently usable recovery inputs. Ensure capacity and required intermediate native-version artifacts are available.
 2. Close production access and let the package quiesce source writes and background work. Keep the database and other native capture prerequisites available until capture is complete.
-3. Create and verify the final consistent backup, without briefly resuming source writers, and leave the source ordinarily stopped. Install the independent target from that point; it automatically restores and performs supported native migrations and does not contact or retire the source.
+3. Create and verify the final consistent backup, without briefly resuming source writers, and leave the source ordinarily stopped. Install the independent target from that point; it automatically restores, then runs the same native startup and supported data migrations used with already-present data. It does not contact or retire the source.
 4. Check data, identity, dependencies and agreed useful application behavior. Internal readiness and restore completion do not switch production routing and require no second technical restore-release command.
 5. Activate production through the documented routing and authority controls, then remove the old installation under its retention decision. Account for every old access/write path and prevent unintended return; DNS changes alone are not retirement.
 6. Perform new work through the production access path and produce another usable backup.
@@ -334,6 +334,6 @@ The Keycloak operating package pairs native Keycloak with PostgreSQL and declare
 | --- | --- |
 | PostgreSQL starts and exposes the owned database. | Determine whether application state exists. Existing state goes to native Keycloak startup; only absence selects backup lookup. |
 | PostgreSQL reconstructs a native dump transactionally. | Select and verify the latest matching backup, keep conflicting writers stopped and bind exclusion to the restore transaction. One finite Job performs the work. |
-| `kc.sh start` initializes or performs native migration. | Start after required reconstruction succeeds; withhold ordinary access until native readiness, without independent schema certification. |
+| `kc.sh start` initializes or performs native migration. | Use the same native startup with existing data or after required reconstruction succeeds; withhold ordinary access until native readiness, without independent schema certification. |
 
 Failed or uncertain mutation leaves the target unavailable with diagnostics. Preserved recovery inputs permit reconstruction on another empty target instead of automatic repair. Recovery retains native session semantics; it does not add privileged realm administration as a startup dependency. Authentication and authorization changes after the selected backup may be lost. Source retirement, private startup and verified reconstruction remain required.
