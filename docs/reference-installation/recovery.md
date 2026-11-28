@@ -80,7 +80,7 @@ yq -i '.operations.deployments.keycloak.backupSuspend = true |
   .services.forgejo.backup.schedule = ""' "$VALUES"
 ```
 
-In each source application terminal, follow its **Apply changes to a running deployment** procedure: [Keycloak](https://github.com/bartlapp/bartl-keycloak/blob/main/README.md#apply-changes-to-a-running-deployment), [Paperless](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#apply-changes-to-a-running-deployment), [Forgejo](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#apply-changes-to-a-running-deployment). Confirm the effective pause and no newly admitted or still-running capture before interrupting Restic. Keep these schedules paused through the retained-Restic reinstall below.
+In each source application terminal, apply the scheduling change through its package procedure: [Keycloak](https://github.com/bartlapp/bartl-keycloak/blob/main/README.md#apply-changes-to-a-running-deployment), [Paperless](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#apply-changes-to-a-running-deployment), or [Forgejo static configuration](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#apply-static-configuration). Confirm the effective pause and no newly admitted or still-running capture before interrupting Restic. Keep these schedules paused through the retained-Restic reinstall below.
 
 In the Restic shell, [resume](https://github.com/bartlapp/bartl-restic/blob/main/README.md#resume-an-existing-deployment) `restic` and execute only the stop half of [Stop and start](https://github.com/bartlapp/bartl-restic/blob/main/README.md#stop-and-start). Require current-generation Stopped and no serving/lifecycle/copy Pods. Keep A itself and its test client running.
 
@@ -205,7 +205,7 @@ hcloud firewall describe "$B_FIREWALL" --output json
 
 If an inspected rule differs or is already absent, reconcile that exact rule instead of blindly repeating deletion. Removing firewall admission does not prove that established connections ended: confirm clients disconnected, then require the package's drained source and no remaining writer before accepting the final boundary. Failed stop/drain blocks replacement.
 
-1. In the Forgejo shell, resume `forgejo` and execute **all** of [Capture final writes before source stop](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#capture-final-writes-before-source-stop). Keep its writer running for the capture; do not stop it first. Require successful final publication, then current-generation Stopped/drain, CR finalization and Helm removal while its controller is available. Confirm retired HTTP and SSH routing objects are gone. Preserve package-specific handoff:
+1. In the Forgejo shell, resume `forgejo` and execute **all** of [Capture final writes before source stop](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#capture-final-writes-before-source-stop). Request fresh final capture and durable stop atomically. Require successful final publication and current-generation Stopped/drain. Retain the stopped CR, controller, claims and Secrets through target acceptance and activation; do not finalize or uninstall the source now. Its managed HTTP route must be absent and the retained SSH Service must have no serving endpoints. Keep external HTTP/SSH restrictions enforced and preserve the package-specific handoff:
 
    ```bash
    cp "$FJ_SOURCE_DIR/backup-result.json" "$WORK_DIR/evidence/forgejo-final-backup.json"
@@ -446,7 +446,7 @@ Continue the package's resource-preparation block, which reads this intent befor
 
 At Forgejo's DNS boundary, before **Reconstruct and accept**, follow [Move a consumer hostname](#move-a-consumer-hostname) in the infrastructure terminal with `HOST="$FORGEJO_HOST"`. Handle a separately selected SSH hostname as its own authorized record; this reference uses the same hostname. Keep Restic on A.
 
-Before installation, [open challenge access](#open-challenge-access), preserving Keycloak maintenance and Paperless's HTTPS-only review route. In the Forgejo shell execute [Reconstruct and accept](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#reconstruct-and-accept) only through certificate/current-generation Ready checks and PVC inspection; stop before its final HTTPS probe. Require the exact `.status.backup.snapshot` from `evidence/forgejo-final-backup.json`, native 17.0.1 and independent storage.
+Before installation, [open challenge access](#open-challenge-access), preserving Keycloak maintenance and Paperless's HTTPS-only review route. In the Forgejo shell [create the target application once](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#create-the-application-once), then execute [Reconstruct and accept](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#reconstruct-and-accept) through certificate/current-generation Ready checks and PVC inspection; stop before its final HTTPS probe. Require the exact `.status.backup.snapshot` from `evidence/forgejo-final-backup.json`, native 17.0.1 and independent storage.
 
 Then [close challenge access](#close-challenge-access). In the selected Forgejo target directory, enable its acceptance route:
 
@@ -454,7 +454,7 @@ Then [close challenge access](#close-challenge-access). In the selected Forgejo 
 yq -i '.operations.deployments[strenv(DEPLOYMENT)].ingressEnabled = true' "$VALUES"
 ```
 
-Run the package's **Load retained context** and **Apply changes to a running deployment** procedures so declarations and runtime resources use the selected deployment's recorded intent, then perform its HTTPS probe and acceptance checks, including the preserved SSH host key. **Stop before Activate the replacement.** Keep schedules suspended and the provider firewall restricted.
+Run the package's **Load retained context**, **Prepare a chart-backed operation** and **Apply static configuration** procedures so declarations and runtime resources use the selected deployment's recorded intent without changing `spec.running`. Then perform its HTTPS probe and acceptance checks, including the preserved SSH host key. **Stop before Activate the replacement.** Keep schedules suspended and the provider firewall restricted.
 
 Before data checks, verify the provider boundary without another client host. Pause A's acceptance requests, confirm all three ports are reachable from A, temporarily withdraw A, require connection timeouts, then restore only its acceptance rules:
 
@@ -545,7 +545,7 @@ Exercise retained-state reinstall on C while ordinary access remains restricted 
 kubectl --kubeconfig "$KC" -n forgejo-green get pvc -o json > "$WORK_DIR/evidence/forgejo-before-reinstall-pvc.json"
 ```
 
-Require no pending publication, confirmed current-generation stop/drain, CR deletion/finalization with controller alive, then Helm uninstall. Retain both claims, TLS, identity/configuration and repository Secrets. Reset retained stop intent through the package's reinstall block and install ordinarily with the same recorded native version and inputs; do not recreate claims or credentials.
+Require no pending publication, confirmed current-generation stop/drain, CR deletion/finalization with controller alive, then Helm uninstall. Retain both claims, TLS, identity/configuration and repository Secrets. Follow the package's reinstall sequence, including creation of the new CR with explicit start intent, and install with the same recorded native version and inputs; do not recreate claims or credentials.
 
 Require current-generation Ready, unchanged PVC UIDs, retained identity/content and fresh useful HTTP/SSH/OIDC access. Repeat the [read-only recovered-data checks](verification.md#verify-the-same-data-after-recovery) with `reinstalled-http` instead of `recovered-http`. Then create and read new work through a fresh SSH clone on A:
 
