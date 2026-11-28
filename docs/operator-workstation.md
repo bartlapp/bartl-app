@@ -21,7 +21,7 @@ Prepare the common tools for the selected package procedure, then add only the t
 | hcloud | Hetzner project operations | Only when creating or administering Hetzner resources |
 | curl and dig | HTTPS client calls and DNS checks | Common package procedures; DNS administration uses the selected provider's interface |
 
-Helm 4.3.0 is the recorded tested baseline for the current journey and reference installation. It is our minimum supported recipe version, not a demonstrated technical minimum of Keycloak or K3s. The recipes use Helm 4's `--wait=legacy` syntax; Helm 3's boolean `--wait` is not compatible with these commands. Selecting a newer Helm version does not extend the existing qualification evidence: record the actual version and exercised path when verifying an installation.
+These recipes require Helm 4.3.0 or later and use its `--wait=legacy` syntax; Helm 3's boolean `--wait` is not compatible. This is a recipe compatibility constraint, not a technical minimum of Keycloak or K3s. Record the actual tool versions with an exercised installation.
 
 ## Install and configure
 
@@ -58,6 +58,8 @@ Base and the package recipes use direnv to select retained cluster and deploymen
 
 When using a `pass` store, select `PASSWORD_STORE_DIR` explicitly (use `/dev/null` until selection succeeds). A missing store or failed decryption must stop the operation, not select a personal default. Use your own GPG identity and explicitly select its keyring. Each authorized operator needs the recipient public keys and their own usable private key; never share private keys. On macOS, a terminal-independent prompt can be selected with `pinentry-program /usr/local/bin/pinentry-mac` in the relevant keyring's `gpg-agent.conf` (use the actual installed path, commonly `/opt/homebrew/bin/pinentry-mac` on Apple Silicon). Reload that dedicated agent after configuration changes. An execution environment with a sandbox needs access to its own keyring and agent sockets, not another operator's personal keyring.
 
+If the installation uses a sibling encrypted store, read its location from `credentials.passStore` and entries from the retained `passEntry` references. Instance-specific secrets retain their identity when applications move between clusters. Private keys remain outside installation and secret repositories. Keep application data and backups on their designated volumes and backup targets, not in workstation working directories.
+
 ### Verify recipient identities
 
 Only for GPG-backed custody: use the selected `GNUPGHOME` and approved `RECIPIENT_FILE`; for an existing password store, use its `.gpg-id`. Select your own certification key:
@@ -83,6 +85,20 @@ done
 
 These certifications stay in the operator's keyring and are non-exportable. They establish recipient identity without assigning recipients ownertrust. Use ordinary `pass` encryption and verify decryption through the installation procedure; no `--trust-model always` override is needed.
 
+
+## Working files and context
+
+For an existing installation, select its actual absolute `WORK_DIR`; derive `VALUES="$WORK_DIR/installation.yaml"`. Do not reconstruct its location from customer names. For a new standalone installation, the Base recipe selects `WORK_DIR_ROOT` (default `$HOME/bartl`) and creates `$WORK_DIR_ROOT/$CUSTOMER_ID/${INSTALLATION_ID}-installation`. Neither the working directory nor a supplied credential file requires a Git repository.
+
+Package procedures create deployment selectors under `clusters/<cluster>/applications/<instance>/`. A deployment whose key differs from its instance uses that directory's `deployments/<deployment>/` subdirectory. Namespace, release and artifact selection come from `installation.yaml`, not directory names.
+
+The root `.envrc` supplies Base's `load_cluster` and `load_deployment` functions. Cluster selectors source it and select a cluster key; deployment selectors source their cluster selector and select a deployment key. The loader checks cluster membership and directory identity and exports `DEPLOYMENT`, `INSTANCE`, `NS`, `RELEASE`, `PACKAGE`, `PACKAGE_VERSION`, `CHART_REF`, `INSTALL_DIR` and `CHART`. For an external cluster, use [supplied cluster access](#use-supplied-cluster-access); no VM or provider credentials are needed. Hetzner machine administration instead enters `base/`, whose selector calls `load_hetzner`.
+
+Wait for the next shell prompt after changing directory so direnv selects the new context. Returning to cluster scope clears deployment fields; installation scope clears cluster selection; leaving restores the previous environment. Directory entry reads context only. It does not contact infrastructure, download charts, retrieve credentials or create files. Credential restoration writes to the selected `KUBECONFIG`.
+
+`CHART` names the disposable unpacked cache `packages/<package>/<version>`. The package procedure acquires the exact recorded artifact explicitly for installation, replacement or static configuration work and exposes it only after download completes. Ordinary runtime control needs no chart. Rendered connection declarations are derived working files, not competing configuration. Independently available release artifacts and recovery inputs remain necessary; a local cache is not their durable custody.
+
+Retain `installation.yaml`, root/cluster/deployment selectors and, for Base machine administration, `base/.envrc`. Preserve protected access independently of the covered failure. On another workstation, retrieve these inputs through the installation's access procedure, review selectors before `direnv allow`, then resume through the package README rather than rerunning creation. Git-backed installations track selectors but exclude plaintext credentials and disposable runtime files.
 
 ## Use supplied cluster access
 

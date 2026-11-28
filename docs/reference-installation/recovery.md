@@ -44,8 +44,8 @@ Keep the same installation root and `VALUES` when a package example selects its 
 | Package procedure | Source | Replacement choices |
 | --- | --- | --- |
 | Keycloak RECOVERY, step 1 | `SOURCE_DEPLOYMENT=keycloak`, `SOURCE_DIR=$KC_SOURCE_DIR` | `TARGET_DEPLOYMENT=keycloak-replacement`, `TARGET_PACKAGE=keycloak-replacement`, `TARGET_CLUSTER=cluster-3`, `TARGET_NAMESPACE=keycloak-green` |
-| Forgejo, replacement acquisition / Prepare the replacement | `SOURCE_DEPLOYMENT=forgejo`, `SOURCE_DIR=$FJ_SOURCE_DIR` | `TARGET_PACKAGE=forgejo-replacement`, `DEPLOYMENT=forgejo-replacement`, `TARGET_CLUSTER=cluster-3`, `TARGET_NAMESPACE=forgejo-green`, native `TARGET_VERSION=17.0.1` |
-| Paperless, replacement acquisition / Prepare the independent target | `SOURCE_DEPLOYMENT=paperless`, `SOURCE_DIR=$PL_SOURCE_DIR` | `TARGET_PACKAGE=paperless-replacement`, `DEPLOYMENT=paperless-replacement`, `TARGET_CLUSTER=cluster-3`, `TARGET_NAMESPACE=paperless-green`; select native 3.3.1 only after source retirement |
+| Forgejo, replacement acquisition / Prepare the replacement | `SOURCE_DEPLOYMENT=forgejo`, `SOURCE_DIR=$FJ_SOURCE_DIR` | `TARGET_PACKAGE=forgejo-replacement`, `DEPLOYMENT=forgejo-replacement`, `TARGET_CLUSTER=cluster-3`, `TARGET_NAMESPACE=forgejo-green`; use the acquired package's native default |
+| Paperless, replacement acquisition / Prepare the independent target | `SOURCE_DEPLOYMENT=paperless`, `SOURCE_DIR=$PL_SOURCE_DIR` | `TARGET_PACKAGE=paperless-replacement`, `DEPLOYMENT=paperless-replacement`, `TARGET_CLUSTER=cluster-3`, `TARGET_NAMESPACE=paperless-green`; use the acquired package's native default |
 | Restic, Resume an existing deployment | Enter `$RESTIC_DIR`, then resume | No replacement; retain the recorded package, claim, repositories and credentials |
 
 Choose/check unused deployment keys **at the package's creation step**. The table's package names are fallback keys for a different artifact; keep the package procedure's resolved existing key when the chart and version already match. Do not precreate deployment/package entries and then rerun that creation block. On resumption after successful preparation, use recorded entries and resume at the next unfinished step; namespace/Secret/claim creation is not a retry interface.
@@ -99,7 +99,7 @@ In each source application terminal, apply the scheduling change through its pac
 
 In the Restic shell, [resume](https://github.com/bartlapp/bartl-restic/blob/main/README.md#resume-an-existing-deployment) `restic` and execute only the stop half of [Stop and start](https://github.com/bartlapp/bartl-restic/blob/main/README.md#stop-and-start). Require current-generation Stopped and no serving/lifecycle/copy Pods. Keep A itself and its test client running.
 
-In each selected source shell, execute the package's native restart: [Keycloak](https://github.com/bartlapp/bartl-keycloak/blob/main/README.md#restart-keycloak), [Forgejo](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#restart) and [Paperless](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#restart). Do not run their persistent stop/start procedures. Verify the existing library and [Paperless retained-data checks](verification.md#paperless-retained-data-checks) while Restic is unavailable.
+In each selected source shell, execute the package's native restart: [Keycloak](https://github.com/bartlapp/bartl-keycloak/blob/main/README.md#restart-keycloak), [Forgejo](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#restart) and [Paperless's application component](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#restart-an-independent-component). Do not run persistent stop/start or restart companion components. Verify the existing library and [Paperless retained-data checks](verification.md#paperless-retained-data-checks) while Restic is unavailable.
 
 Require retained realm/user/client identities, native Keycloak login, Forgejo native login and useful HTTP/SSH reads from A while Restic is stopped. Neither service may initialize or restore.
 
@@ -168,7 +168,7 @@ rm "$CAPTURE_SETTINGS"
 
 In the Keycloak shell execute [RECOVERY step 1](https://github.com/bartlapp/bartl-keycloak/blob/main/RECOVERY.md#1-retain-source-inputs-and-choose-the-target), using the mapping above. This retains source inputs and acquires the current target package before interruption; it prepares the selector but does not enter C or install the application. Leave B selected for final capture. Retain its recovered-realm administrator and repository credentials independently.
 
-In the still-selected Forgejo and Paperless source terminals, execute only their replacement-chart acquisition blocks now. Supply the table's fallback package names, then keep any matching existing package key resolved by those procedures. Keep their `TARGET_STAGE` and resolved target package versions in those shells. Acquisition must succeed before interruption; target creation and native-version changes wait for retirement.
+In the still-selected Forgejo and Paperless source terminals, execute their planned-replacement acquisition blocks now, resolving latest stable once before interruption. Supply the table's fallback package names, then keep any matching existing package key resolved by those procedures. Keep `TARGET_STAGE` and the resolved target versions in those shells. Verify source-data compatibility before interruption; target creation waits for retirement. If the artifact has not changed, this exercises same-release recovery.
 
 The runbook's single administrator CIDR is insufficient for this composition. Initially allow the actual administrator/browser, C's public IPv4 and C's allocated pod subnet. Same-node consumer-to-ingress traffic in this K3s profile retains pod addresses rather than C's public IP. C is dedicated to this installation; a shared or untrusted pod network requires a narrower separately verified policy. Keep A excluded for the independent denial check, then admit it at the acceptance checkpoint below:
 
@@ -370,17 +370,11 @@ In the selected Keycloak target terminal, run **Apply changes to a running deplo
 
 ## Recover Paperless before Forgejo
 
-In the Paperless terminal, keep `SOURCE_DEPLOYMENT=paperless`, `SOURCE_DIR=$PL_SOURCE_DIR` and the package acquisition variables. After B is confirmed off, run **Prepare the independent target** using the table's C choices. Once its creation block has entered the target deployment directory and direnv has selected that target, choose the supported native version before target declaration rendering:
-
-```bash
-yq -i '.operations.deployments[strenv(DEPLOYMENT)].version = "3.3.1"' "$VALUES"
-```
-
-Keep the source's service version unchanged. Restore the original Paperless key and OIDC client input; supply the existing A repository's reader/writer files, not newly generated keys.
+In the Paperless terminal, keep `SOURCE_DEPLOYMENT=paperless`, `SOURCE_DIR=$PL_SOURCE_DIR` and the package acquisition variables. After B is confirmed off, run **Prepare the independent target** using the table's C choices and the package's native default. Restore the original Paperless key and OIDC client input; supply the existing A repository's reader/writer files, not newly generated keys.
 
 At the package's DNS boundary, follow [Move a consumer hostname](#move-a-consumer-hostname) with `HOST="$PAPERLESS_HOST"`. Before installation, [open challenge access](#open-challenge-access), keeping Keycloak in maintenance and Paperless's ordinary ingress disabled. Execute **Reconstruct, review and activate** through its certificate/current-generation Ready checks and PVC inspection, then pause. [Close challenge access](#close-challenge-access) before creating the restricted review route. Stop before new-work capture and ordinary activation.
 
-Require the final source receipt's repository/full `.status.backup.snapshotID`, native 3.3.1, independent claims and current-generation Ready. Set the package's `REVIEW_CIDR` to `"$ADMIN_IP/32"` before creating its review Middleware. Initially only the administrator is admitted.
+Require the final source receipt's repository/full `.status.backup.snapshotID`, the package's native-version check, independent claims and current-generation Ready. Set the package's `REVIEW_CIDR` to `"$ADMIN_IP/32"` before creating its review Middleware. Initially only the administrator is admitted.
 
 A already reaches C through the restricted provider firewall but is not yet in Paperless's application allowlist. From the infrastructure terminal, verify that A is independently addressed and test its denial, including a forged forwarding header:
 
@@ -411,24 +405,7 @@ ssh -F "$WORK_DIR/clusters/cluster-1/base/ssh.config" cluster-1-node1 \
 
 Require the post-change request to succeed. The firewall remains restricted throughout; no temporary ordinary-client exception is introduced. On resumption, inspect whether the deny/admit transition already completed before replaying it. A source mismatch or inability to establish both outcomes stops activation.
 
-Reissue native Paperless tokens against C because import excludes them. On the workstation:
-
-```bash
-source "$WORK_DIR/operations/paperless-users.env"
-CLIENT_SSH="$WORK_DIR/clusters/cluster-1/base/ssh.config"
-for actor in admin reader denied; do
-  case "$actor" in
-    admin) username=$PAPERLESS_ADMIN ;;
-    reader) username=$PAPERLESS_READER ;;
-    denied) username=$PAPERLESS_DENIED ;;
-  esac
-  kubectl --kubeconfig "$KC" -n paperless-green exec deployment/paperless -c paperless -- \
-    uv run --no-project python manage.py drf_create_token "$username" |
-    jq -Rer 'select(startswith("Generated token ")) |
-      capture("^Generated token (?<token>[0-9a-f]+) for user ").token' |
-    ssh -F "$CLIENT_SSH" cluster-1-node1 "umask 077; cat > /root/bartl-reference/paperless/tokens/$actor"
-done
-```
+Use the retained Paperless tokens on A. Complete database reconstruction preserves them; regenerating them would hide a recovery defect.
 
 Run [Paperless retained-data checks](verification.md#paperless-retained-data-checks) from A and fresh OIDC login from the administrator browser. Verify the same user IDs, grants, content, search and original bytes. Complete the package's records review; this synthetic run has no unrecorded later business decisions, and that assumption must be checked, not applied to real customer records.
 
@@ -461,7 +438,7 @@ Continue the package's resource-preparation block, which reads this intent befor
 
 At Forgejo's DNS boundary, before **Reconstruct and accept**, follow [Move a consumer hostname](#move-a-consumer-hostname) in the infrastructure terminal with `HOST="$FORGEJO_HOST"`. Handle a separately selected SSH hostname as its own authorized record; this reference uses the same hostname. Keep Restic on A.
 
-Before installation, [open challenge access](#open-challenge-access), preserving Keycloak maintenance and Paperless's HTTPS-only review route. In the Forgejo shell [create the target application once](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#create-the-application-once), then execute [Reconstruct and accept](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#reconstruct-and-accept) through certificate/current-generation Ready checks and PVC inspection; stop before its final HTTPS probe. Require the exact `.status.backup.snapshot` from `evidence/forgejo-final-backup.json`, native 17.0.1 and independent storage.
+Before installation, [open challenge access](#open-challenge-access), preserving Keycloak maintenance and Paperless's HTTPS-only review route. In the Forgejo shell [create the target application once](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#create-the-application-once), then execute [Reconstruct and accept](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#reconstruct-and-accept) through certificate/current-generation Ready checks, native-version verification and PVC inspection; stop before its final HTTPS probe. Require the exact `.status.backup.snapshot` from `evidence/forgejo-final-backup.json` and independent storage.
 
 Then [close challenge access](#close-challenge-access). In the selected Forgejo target directory, enable its acceptance route:
 
@@ -625,7 +602,7 @@ actual=$(git --git-dir="$repo" show main:recovered.txt)
 test "$actual" = 'New write on recovered C'
 test "$(git --git-dir="$repo" show main:reinstalled.txt)" = 'New write after retained reinstall'
 cd /root/bartl-reference/reinstalled-restore/capture
-jq -e '.format == 1 and .instance == "forgejo" and .version == "17.0.1" and
+jq -e '.format == 1 and .instance == "forgejo" and
   (.installation | length > 0) and (.operation | length > 0) and (.members | length > 0)' manifest.json
 jq -e --slurpfile state state/.bartl/state.json \
   '.installation == $state[0].installation and .instance == $state[0].instance and
@@ -747,9 +724,9 @@ CAPTURE_PATH=$(jq -er '.paths | select(length==1) | .[0] |
 test ! -e paperless-readback
 ./restic restore "$SNAPSHOT" --target /root/bartl-reference/paperless-readback --verify
 cd "/root/bartl-reference/paperless-readback$CAPTURE_PATH"
-jq -e --arg installation "$INSTALLATION_ID" '.format==1 and .version=="3.3.1" and
+jq -e --arg installation "$INSTALLATION_ID" '.format==2 and
   .identity.installation==$installation and .identity.instance=="paperless" and
-  (.files | has("export/manifest.json"))' bartl-manifest.json
+  .files["database.dump"].bytes > 0' bartl-manifest.json
 jq -r '.files | to_entries[] | "\(.value.sha256)  \(.key)"' bartl-manifest.json \
   > /root/bartl-reference/paperless-members.sha256
 sha256sum --check /root/bartl-reference/paperless-members.sha256
@@ -763,8 +740,9 @@ for name in baseline recovered; do
     cmp "/root/bartl-reference/paperless/$name.pdf" "$member"
   done < /root/bartl-reference/paperless-matching-members
 done
-jq -e '[.. | objects | .title? // empty] | index("Synthetic Recovered") != null' export/manifest.json
+pg_restore --data-only --file=/root/bartl-reference/paperless-database.sql database.dump
+jq -Rse 'contains("Synthetic Recovered")' /root/bartl-reference/paperless-database.sql
 exit
 ```
 
-The layout is owned by Paperless's [native capture/reconstruction procedure](https://github.com/bartlapp/bartl-paperless/blob/main/runtime/native.py), not a common Bartl backup format. Require manifest hashes, both original PDFs and the new document's exported title to pass. This proves content in the subsequent point; the earlier restored-service checks prove application behavior. Remove plaintext restore outputs when the run's data-disposition decision permits it, and return to the Paperless checkpoint in this chapter.
+The layout is owned by Paperless's [native capture/reconstruction procedure](https://github.com/bartlapp/bartl-paperless/blob/main/runtime/native.py), not a common Bartl backup format. Require manifest hashes, both original PDFs and the new document's title in the native database dump to pass. The PostgreSQL client prepared on A reads the archive without starting a database. These checks prove captured content; the earlier restored-service checks prove application behavior. Remove the plaintext dump and restore tree under the run's data-disposition decision, then return to the Paperless checkpoint.

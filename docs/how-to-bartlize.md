@@ -6,9 +6,7 @@ Turn the application-specific work a competent administrator would perform using
 
 The [application contract](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md) defines the behavior. This guide explains how to implement it, without prescribing Kubernetes or a shared runtime.
 
-Developers start with the procedure below. Administrators start with [installation inputs](#installation-inputs) and [operation and handover](#operate-and-hand-over-an-installation). Shared procedures live in the `bartlapp` repositories and their referenced upstream documentation. Keep actual installation values and protected inputs separate from shared source.
-
-The package implementation and standalone operating path are distinct from a composed installation and its qualification exercises. The Kubernetes section selects a packaging architecture, not a universal Bartl runtime. Installation inputs and handover describe integration through the supplied interfaces. The reference walkthrough demonstrates one such composition; its topology, provider choices and additional outage/reinstall exercises are not general package prerequisites.
+Developers start with the procedure below, then the selected implementation's interface. Administrators use their package README, the [operator workstation](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-workstation.md) and [operation and handover](#operate-and-hand-over-an-installation). Shared procedures live in the `bartlapp` repositories and their referenced upstream documentation; actual installation values and protected inputs stay separate from shared source.
 
 ## Start with one supported configuration
 
@@ -56,7 +54,7 @@ Prefer the application's ordinary durable stop and explicit start for the source
 
 ## Qualify the delivered path
 
-Exercise the actual package and administrator interface against every applicable [contract evidence case](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#supported-configuration-and-catalogue-evidence), not another implementation checklist. This includes standalone public README operation with exact artifacts and a compatible operator-supplied external backup repository, empty-state initialization, native restart without backup access, source-independent restore, supported data migrations, failure and retry, durable stop, foreign-state protection and useful-result checks. Restore qualification performs new work and produces a subsequent usable backup. Check the limits on our intervention too: restart must not acquire recovery dependencies, failed work must not silently initialize or replay, and completion must not override stop. Qualification accounts and functional probes do not automatically become startup dependencies.
+Exercise the actual package and administrator interface against every applicable [contract evidence case](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#supported-configuration-and-catalogue-evidence). Qualification accounts and functional probes must not become startup dependencies.
 
 Keep qualification-only actions separate from the ordinary procedure being qualified. A backup-endpoint outage, retained-state reinstall or inspection of synthetic data in an archive can establish a particular capability without becoming a prerequisite for every restart or replacement. Preserve those cases in qualification where applicable, with explicit inputs and dependent checks; do not make an operator repeat them merely to use an already qualified procedure.
 
@@ -74,8 +72,6 @@ Qualification consumes those retained bytes. Once the required checks pass, publ
 
 Test the claimed failure boundary: another namespace does not establish survival of host or provider loss, and a successful planned replacement does not qualify source-loss recovery. Exercise actual write-authority enforcement, a returning predecessor and interrupted activation within each claimed failure model; human operation does not waive those checks. Blue/green success alone does not qualify the application contract. Renew affected evidence when the package changes. Purely editorial or routing changes require document verification, not an unrelated deployment exercise.
 
-ACME is the repeatable reference litmus test. Execute the documented defaults without editing variables, using the supplied infrastructure and DNS credentials, verify useful behavior through the real service address, then remove the run's disposable resources. Within an already authorized run, obtain missing inputs rather than repeatedly asking for permission to execute. Changed scope, accepted risk, spending or lifetime requires the corresponding decision before continuing. Supplying access is a prerequisite, not a credential-procurement exercise repeated on every run. Keep reusable operator identities and bootstrap credentials intact. A base-plus-Keycloak run establishes that path only, not backup, recovery or qualification of other packages.
-
 ## Kubernetes operating packages
 
 The current Keycloak, Paperless, Forgejo and Restic packages use Kubernetes and Helm. This is their selected implementation, not a requirement for every Bartl application. Start from a package's supported profile and native procedures, not by copying its controller wholesale. [Keycloak's design](https://github.com/bartlapp/bartl-keycloak/blob/main/DESIGN.md) explains one implementation; the other packages document their different state and capture boundaries.
@@ -86,21 +82,19 @@ One namespace-scoped application controller implements each deployment's intent 
 
 Routine stop, start, scale, status and component restart use native Kubernetes interfaces without chart acquisition, connection rendering or edits to local installation values. The controller remains available while the application is stopped. Package acquisition belongs to installation, replacement and deliberate static-configuration work.
 
-Whole-application `running: false` dominates all replica settings. Stop withdraws ordinary access, safely drains or ends owned background work and stops dedicated components, including the owned database; it does not stop external or shared databases. Stale Jobs, schedules, completion signals or reconciliation MUST NOT awaken the application. While the whole application remains enabled, setting only Keycloak's replica count to zero leaves its dedicated PostgreSQL available. Independent native Keycloak and PostgreSQL restarts do not require tandem restarts and must respect a stopped application's intent.
-
-For Keycloak, the `v1alpha2` API uses Kind `KeycloakApplication` and object name `keycloak`. It owns whole-application `running` and the application-serving replica count, including planned scaling. Source and replacement use that same Kind and name in the `keycloak-blue` and `keycloak-green` namespaces, with independent volumes, stable logical application identity and the same production hostname. The slots exchange roles; an occupied old slot must not be overwritten or deleted without the retention decision. Do not introduce blue/green-specific CRDs. This is sequential replacement, not automatic parallel-active failover.
+Implement the contract's [runtime and stop boundaries](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#application-responsibilities) through the application CR. Source and replacement use the same API with independent management resources and storage; do not introduce replacement-specific CRDs. Package design owns component counts, resource names and placement conventions.
 
 The CRD is cluster-wide: its served API must work for the package/controller versions that need it during replacement. If those APIs cannot coexist safely, require a new target cluster rather than adding mandatory conversion, compatibility shims or adoption of old management state. The target installs new management resources and reconstructs supported application data from backup.
 
-Use package instructions matching the selected release, not a default-branch procedure for another API. Select prereleases explicitly when required. Consult the package README and release records for supported profiles, artifact identities, qualification results and limitations: [Keycloak](https://github.com/bartlapp/bartl-keycloak) ([releases](https://github.com/bartlapp/bartl-keycloak/releases)), [Paperless](https://github.com/bartlapp/bartl-paperless) ([releases](https://github.com/bartlapp/bartl-paperless/releases)), [Restic](https://github.com/bartlapp/bartl-restic) ([releases](https://github.com/bartlapp/bartl-restic/releases)) and [Forgejo](https://github.com/bartlapp/bartl-forgejo) ([releases](https://github.com/bartlapp/bartl-forgejo/releases)). Record the chosen artifacts in the installation configuration and the applicable integration record, not as a release-status ledger in this guide. Schema acceptance is not qualification; package acceptance does not qualify a composed installation or additional failure models.
+New installations and replacement targets resolve latest stable once through native package acquisition and retain the exact artifact selection. Resumption reuses it; an incompatible stable interface blocks the operation rather than silently selecting a prerelease. Candidates and prereleases belong to explicit qualification. Use procedures matching the resolved release. Package instructions and release records own supported profiles and limits: [Keycloak](https://github.com/bartlapp/bartl-keycloak), [Paperless](https://github.com/bartlapp/bartl-paperless), [Restic](https://github.com/bartlapp/bartl-restic) and [Forgejo](https://github.com/bartlapp/bartl-forgejo). Follow the shared [documentation ownership rule](https://github.com/bartlapp/bartl-app/blob/main/AGENTS.md#documentation-ownership).
 
 Use generation-aware native condition waits. For these packages, `kubectl wait --for=condition=Ready` (or `Stopped`) checks the condition's `observedGeneration` against the live object's generation; see [kubectl's condition implementation](https://github.com/kubernetes/kubectl/blob/v0.36.3/pkg/cmd/wait/condition.go). Do not first freeze a generation number and wait for equality with it: reconciliation can advance the generation before that wait completes. Retain package-specific result, identity and drainage checks after the condition wait.
 
-Use a separate cluster for each independently handed-over customer installation in this operating model. Applications within it retain independent releases, state and lifecycles. Additional clusters, HA, replicated storage and database failover follow the agreed failure model, not a fixed node count. [base-k3s](https://github.com/bartlapp/base-k3s) supplies a single-node Hetzner recipe, not a general HA or provider-loss guarantee. Runtime, storage semantics, networking, TLS, credentials and resource capacity must satisfy each selected package.
+Runtime, storage semantics, networking, TLS, credentials and capacity must satisfy each selected package. The operator chooses cluster boundaries and any HA, replicated storage or database failover from the installation's access and failure requirements. [base-k3s](https://github.com/bartlapp/base-k3s) supplies a single-node Hetzner recipe, not a general HA or provider-loss guarantee.
 
 The [Restic package](https://github.com/bartlapp/bartl-restic) owns backup storage, protection, replication and endpoint recovery; each application owns consistent capture and reconstruction. Give each application its own repository, encryption key and scoped reader/writer credentials. Keep destructive maintenance authority separate. Native reader locks require narrowly permitted lock writes, not backup-content mutation. For primary-provider loss, independently usable secondary history, keys and access must already exist. Primary publication alone does not establish that protection.
 
-The installation administrator coordinates applications, infrastructure, endpoints and source retirement through their documented interfaces. No company or installation controller is required. A future controller may automate that sequence; it must not become necessary for ordinary application operation or successor handover. Required application controllers, native procedures, backup interfaces and scheduling remain with the installation.
+The installation administrator coordinates applications, infrastructure, endpoints and source retirement through their documented interfaces. Required application controllers, native procedures, backup interfaces and scheduling remain with the installation.
 
 ## Installation inputs
 
@@ -108,7 +102,7 @@ Each customer installation has exactly one authoritative `installation.yaml` for
 
 Normally, one installation covers one customer's environment and operational credentials; its ID defaults to the customer ID. Separate installations where administrative access must be kept separate, not merely because another cluster, application or upgrade slot is needed. Each installation's protected store and access grants follow that boundary. Separate stores do not isolate installations if their provider credentials grant access across the intended boundary.
 
-The installation repository is the operational customer instance, not an execution log or qualification report. Keep the following inputs and bindings available:
+Keep the following installation inputs and bindings independently available, whether or not they are stored in a Git repository:
 
 | Record | Required installation content |
 | --- | --- |
@@ -199,61 +193,11 @@ The repository's [validation command](https://github.com/bartlapp/bartl-app#vali
 
 Operational checks still establish accessible credentials, usable capacity, current ownership and the prerequisites of the requested operation. The validator does not check application dependency cycles or package-owned connection semantics; the selected package procedures remain responsible for those checks. Schema defaults do not populate configuration, and validation does not derive or rewrite values.
 
-**Schema boundary:** use matching schema and procedure revisions. Schema version 1 can describe more infrastructure profiles than a selected provisioner supports; declaration does not supply provisioning capability. Older unversioned records require moving VM configuration and observations, adding node references, provider scope/credential references and explicit ownership, and updating every consumer before setting `schemaVersion: 1`. Verify the selected provisioner's supported profile through its own instructions.
+**Schema boundary:** use matching schema and procedure revisions. Schema version 1 can describe more infrastructure profiles than a selected provisioner supports; declaration does not supply provisioning capability. Use the selected provisioner's instructions to establish its supported profile. These procedures do not adopt older unversioned installation records.
 
 ### Working files and protected storage
 
-Select the absolute installation root as `WORK_DIR`, then derive `VALUES="$WORK_DIR/installation.yaml"`. `WORK_DIR` contains the installation record and local working files, not the package source checkout. For new standalone installations, select `WORK_DIR_ROOT` (default `$HOME/bartl`) and derive `$WORK_DIR_ROOT/$CUSTOMER_ID/${INSTALLATION_ID}-installation`. Operators may choose `$HOME/repos` or another storage root; no Git repository is required. For existing installations or a company-workflow handoff, select the actual `WORK_DIR` directly rather than reconstructing its location. Local storage paths are not installation configuration. Every package procedure uses the derived `VALUES` path, including operation and recovery. A rendered `connections.yaml` contains derived declarations, not another configuration source. Only materialize local files where the invoked tools need them.
-
-For the Git-backed arrangement with a sibling GPG-backed `pass` store, the layout is:
-
-```text
-acme-installation/
-  installation.yaml
-  README.md
-  .gitignore
-  .envrc                            # Installation context and shared context loaders
-  packages/                         # Explicitly downloaded chart cache; ignored
-  clusters/
-    cluster-1/
-      .envrc                        # Two-line cluster selector
-      base/                         # kubeconfig and SSH working files
-      applications/
-        keycloak/
-          .envrc                    # Deployment selector; tracked
-          deployments/
-            keycloak-recovery/
-              .envrc                # Replacement selector; tracked
-        paperless/
-    cluster-2/
-      .envrc
-      base/
-      applications/
-        restic/
-acme-secrets/                       # Independently retained encrypted store
-  .gpg-id
-  providers/
-  clusters/                         # Cluster-specific protected access
-  applications/                     # Stable instance-specific secrets
-```
-
-The actual namespace is recorded in the deployment mapping, not introduced as a local directory category. A deployment whose ID equals its instance uses `clusters/<cluster>/applications/<instance>/`; other deployments use its `deployments/<deployment>/` subdirectory. Source and replacement directories select their own namespace and package without changing application identity.
-
-Base's root `.envrc` defines `load_cluster` and `load_deployment`. A cluster selector sources the root and selects its cluster key. A deployment selector sources its cluster selector and calls `load_deployment` with the recorded deployment key. The loader checks cluster membership and directory identity, then exports `DEPLOYMENT`, `INSTANCE`, `NS`, `RELEASE`, `PACKAGE`, `PACKAGE_VERSION`, `CHART_REF`, `INSTALL_DIR` and `CHART`. It reads `installation.yaml`; selectors contain only keys, not copied configuration.
-
-Cluster selection requires only the recorded Kubernetes context and local kubeconfig path, not VM fields. Hetzner machine operations use a separate `base/.envrc`, sourcing the cluster selector and calling `load_hetzner`. It requires one self-managed Hetzner VM. Returning to cluster or application scope clears machine fields. Prepare external access through the shared workstation's [supplied cluster access](operator-workstation.md#use-supplied-cluster-access) procedure without provisioning or adopting its machines.
-
-At the next shell prompt, entering a deployment selects its context; returning to cluster scope clears deployment fields, and returning to installation scope clears cluster selection too. Leaving the installation restores the previous environment. Activation reads context only: it neither creates working files, downloads charts, contacts Kubernetes nor retrieves credentials. Credential restoration still writes to the selected `KUBECONFIG`.
-
-`CHART` identifies the normalized unpacked chart cache at `packages/<package>/<version>`. Package procedures acquire it explicitly when absent and expose it only after a complete download. Reuse package entries for the same recorded chart/version; selecting a different artifact requires a new package entry. Cache files are disposable, not independently retained recovery inputs. Installation and replacement record the exact selected destination release, using the latest stable release as the default. Deliberate static-configuration work reacquires that recorded version when necessary; ordinary runtime operations do not require the chart. The selected package must support the source backup/data version and supply any necessary intermediate native artifacts. Public registry availability is a recovery dependency, not a requirement for every operator to maintain a private chart archive.
-
-Retain root, cluster and deployment `.envrc` files, plus `base/.envrc` for Base machine administration, tracking them in Git-backed installations while ignoring runtime files. The current creation procedures generate these selectors; resumption uses the retained files. Package READMEs own creation and entry paths; the customer workflow owns retrieval and approval on another workstation.
-
-In this arrangement, each installation has its own sibling store named by `credentials.passStore`; `passEntry` names an entry within that store. Select the store explicitly; never fall back to the operator's personal store. Its recipients identify authorized GPG keys; private keys remain outside both repositories. Cluster and application secret paths need no additional installation prefix within this store, and application references remain independent of cluster placement. Existing store and entry references remain authoritative. Restrict local plaintext access, keep it out of Git and remove it when no longer needed. Application data and backups live on their designated volumes and backup targets, not in these working directories.
-
-The customer workflow owns repository access, retention and handover. Package READMEs own executable procedures and accept supplied protected inputs without requiring this particular storage arrangement.
-
-The [reference walkthrough](https://github.com/bartlapp/bartl-app/blob/main/docs/reference-installation/README.md) uses a working directory for configuration, protected access files and small operational records. The required inputs must remain accessible during the covered failure and transferable to a successor. Shared package documentation describes reusable procedures, not a particular installation's values or risk decisions.
+The [workstation's working-context procedure](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-workstation.md#working-files-and-context) owns directory selection, context activation and retained access. Package READMEs create their selectors and accept supplied protected inputs; they must not require a particular Git or secret-store arrangement.
 
 ### Helm configuration and connections
 

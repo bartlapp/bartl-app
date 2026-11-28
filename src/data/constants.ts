@@ -4,7 +4,7 @@ export const SITE = {
   author: "Florian Kessler GmbH",
   url: "https://bartl.app",
   description:
-    "Keep a complete service usable and retain useful alternatives through how we build applications, provide infrastructure and organize responsibility.",
+    "Deliver executable application-specific operating knowledge using supported upstream procedures and independently usable operating packages.",
   github: "https://github.com/bartlapp/bartl-app",
 } as const;
 

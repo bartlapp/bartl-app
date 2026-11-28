@@ -22,7 +22,7 @@ fi
 yq -i '.services[strenv(INSTANCE)].backup.schedule = ""' "$VALUES"
 ```
 
-Apply the change through [Forgejo's Apply static configuration](https://github.com/bartlapp/bartl-forgejo/blob/v0.3.0-dev.4/README.md#apply-static-configuration) or [Paperless's Apply changes to a running deployment](https://github.com/bartlapp/bartl-paperless/blob/v0.3.0-dev.10/README.md#apply-changes-to-a-running-deployment), including its chart-backed preparation. Use the package's Helm flags; the two procedures are not interchangeable. Then verify the selected deployment:
+Apply the change through [Forgejo's Apply static configuration](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#apply-static-configuration) or [Paperless's Apply changes to a running deployment](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#apply-changes-to-a-running-deployment), using the procedures matching the recorded releases, including chart-backed preparation. Their Helm flags are not interchangeable. Then verify the selected deployment:
 
 ```bash
 kubectl --context "$KUBE_CONTEXT" -n "$NS" wait "${INSTANCE}application/$INSTANCE" --for=condition=Ready --timeout=5m
@@ -146,7 +146,6 @@ At the recovery chapter's restricted-acceptance checkpoint, after controlled hos
 ```bash
 cd /root/bartl-reference/forgejo
 source client.env
-forgejo_api "$FORGEJO_URL/api/v1/version" | jq -e '.version|startswith("17.0.1")'
 GIT_LFS_SKIP_SMUDGE=1 git clone "$FORGEJO_URL/reference-admin/reference.git" recovered-http
 cd recovered-http
 git lfs install --local
@@ -307,7 +306,7 @@ jq --arg reader "$PAPERLESS_READER" --arg denied "$PAPERLESS_DENIED" '.results |
 jq -e 'length==2 and all(.[]; .is_active and (.is_staff|not) and (.is_superuser|not))' baseline-users.json
 ```
 
-Run the next read/permission checks now. Repeat them after reconstruction with newly issued tokens; they compare the restored service, not cached client files.
+Run the next read/permission checks now and again after reconstruction with the retained tokens. They compare the restored service, not cached client files.
 
 ### Paperless retained-data checks
 

@@ -27,11 +27,7 @@ export const landingCopy = {
     evidence: {
       label: "An implementation example",
       title: "Make the knowledge executable.",
-      package: "Keycloak",
-      version: "Qualified package 0.8.0",
-      lead: "The qualified Keycloak package shows how application knowledge becomes a repeatable procedure. PostgreSQL's native tools reconstruct state; Keycloak's normal startup initializes or migrates it. Ordinary access opens after successful preparation, rather than requiring an operator to supply missing technical steps.",
-      cases: ["Installation and backup", "Recovery onto a fresh target", "Supported upgrades", "Browser sign-in with restored identities"],
-      remainingDetail: "This evidence applies to the named package version, not the illustrative document service or every Bartl package.",
+      lead: "Keycloak illustrates the division of work: PostgreSQL's native tools reconstruct state; Keycloak's startup initializes or migrates it. The package coordinates those steps and opens application access after successful preparation. Its release records identify supported transitions, exercised behavior and limitations.",
       link: "Inspect the Keycloak implementation",
     },
     closing: {
@@ -69,11 +65,7 @@ export const landingCopy = {
     evidence: {
       label: "Ein Umsetzungsbeispiel",
       title: "Das Wissen ausführbar machen.",
-      package: "Keycloak",
-      version: "Qualifiziertes Paket 0.8.0",
-      lead: "Das qualifizierte Keycloak-Paket zeigt, wie Anwendungswissen zu einem wiederholbaren Verfahren wird. Native PostgreSQL-Werkzeuge rekonstruieren den Zustand; der normale Keycloak-Start initialisiert oder migriert ihn. Gewöhnlicher Zugriff öffnet sich nach erfolgreicher Vorbereitung, statt fehlende technische Schritte dem Betreiber zu überlassen.",
-      cases: ["Installation und Sicherung", "Wiederherstellung auf einem frischen Ziel", "Unterstützte Updates", "Browser-Anmeldung mit wiederhergestellten Identitäten"],
-      remainingDetail: "Dieser Nachweis gilt für die benannte Paketversion, nicht für den beispielhaften Dokumentenservice oder jedes Bartl-Paket.",
+      lead: "Keycloak zeigt die Arbeitsteilung. Native PostgreSQL-Werkzeuge rekonstruieren den Zustand; Keycloaks Start initialisiert oder migriert ihn. Das Paket koordiniert diese Schritte und öffnet den Anwendungszugriff nach erfolgreicher Vorbereitung. Seine Release-Nachweise benennen unterstützte Übergänge, geprüftes Verhalten und Grenzen.",
       link: "Die Keycloak-Implementierung ansehen",
     },
     closing: {

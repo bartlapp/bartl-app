@@ -2,17 +2,19 @@
 
 # Anwendungsvertrag
 
-Die [Betriebsphilosophie](https://github.com/bartlapp/bartl-app/blob/main/docs/philosophy.de.md) erklärt ausführbares Operatorwissen, eigenständig benutzbare Verfahren und den gemeinsamen nativen Start samt Migration. Dieser Vertrag bestimmt die zugehörigen Anwendungspflichten und ihre Qualifikation. Die Abschnitte zur Service-Recovery regeln die Integrationspflichten beim Wiederaufbau und der Aktivierung eines vollständigen Service; der letzte Abschnitt beschreibt das zusätzliche Ziel automatischer providerunabhängiger Ausführung. Diese Ebenen schreiben weder die Topologie des Referenzlabors vor noch machen sie installationsweite Automation zur Paketvoraussetzung. [Eine Anwendung bartlisieren](https://github.com/bartlapp/bartl-app/blob/main/docs/how-to-bartlize.md) erklärt Umsetzung und Betrieb. Die Website rendert dieses Dokument; die Anwendungspakete führen ihre unterstützte Konfiguration, Verfahren und Nachweise. Maßgeblich ist die [englische Fassung](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md).
+Dieser Vertrag bestimmt Anwendungsverhalten, eigenständig benutzbare Verfahren und ihre Qualifikation. [Service-Recovery und Aktivierung](#service-recovery-und-aktivierung) regelt die technische Übergabe zwischen Paket und Betreiber beim Ersatz einer Installation. Die [Philosophie](https://github.com/bartlapp/bartl-app/blob/main/docs/philosophy.de.md) erklärt den Zweck; [Eine Anwendung bartlisieren](https://github.com/bartlapp/bartl-app/blob/main/docs/how-to-bartlize.md) erklärt die Umsetzung. Pakete verantworten ihre unterstützten Konfigurationen, Verfahren und Release-Nachweise. Maßgeblich ist die [englische Fassung](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md).
 
-Menschen genehmigen Ergebnis und akzeptierte Risiken. Die Anwendung oder ihr Betriebspaket automatisiert die anwendungsspezifische Arbeit, die ein fachkundiger Administrator nach Upstream-Verfahren ausführen würde. Ergänzt werden nur fehlende Automation und notwendige Koordination, kein paralleler Lifecycle. Ein Installation Administrator betreibt die gesamte Kundeninstallation durch dokumentierte Befehle mit ihrer versionierten Konfiguration, prüft Ergebnisse und steuert Quellstillsetzung und Produktionsaktivierung. Er darf dabei keine fehlende Anwendungsmechanik erfinden müssen. Installationsweite Automation ist ein gesondertes langfristiges Ziel.
+Menschen wählen Ziel, Version, Zeitpunkt und akzeptiertes Risiko. Die Anwendung oder ihr Betriebspaket führt die anwendungsspezifische Arbeit mit unterstützten Upstream-Verfahren aus und ergänzt nur fehlende Automation und notwendige Koordination. Der Betreiber liefert die erklärte Umgebung und koordiniert Abhängigkeiten, Quellstillsetzung und Produktionsaktivierung über dokumentierte Schnittstellen, ohne fehlende Anwendungsmechanik erfinden zu müssen.
 
 ## Anwendungsvertrag und Qualifikation
 
 Der Vertrag gilt für eine logische Anwendungsinstanz, nicht unabhängig für jeden Prozeß oder jede Replika. Er schreibt weder Kubernetes noch gemeinsame Runtime, Controller oder Sidecar vor. Native Skalierung, unabhängige Komponenten-Restarts und unterstützte native Daten-Upgrades bleiben erhalten. Pakete müssen Rekonstruktion und Ablösung auf einem unabhängigen Ziel unterstützen. Diese Pflicht verbietet weder native Migration vorhandener Anwendungsdaten noch verlangt sie Kompatibilitätsupdates alter Deployment-Ressourcen, CRs oder Controller-Zustände. Produktgrenzen und begründete Paketeinschränkungen werden im unterstützten Profil benannt.
 
+Dies sind Anforderungen, keine Zusicherung, daß jedes veröffentlichte Paket sie bereits erfüllt. Die Release-Nachweise benennen tatsächlich verfügbares Verhalten und verbleibende Lücken.
+
 ### Eigenständiger Betrieb
 
-Jedes Paket muß über sein README und ausdrücklich verlinkte öffentliche Anleitungen ein vollständiges Verfahren für eigenständigen Betrieb bereitstellen. Mit den dokumentierten Zielvoraussetzungen und den vom Betreiber gelieferten Eingaben muß dieses Verfahren Installation, Betrieb, Backup, Rekonstruktion und unterstützte Upgrades ermöglichen, ohne firmenspezifische Onboarding- oder Orchestrierungswerkzeuge, ohne Installationsrepo und ohne andere Bartl-Pakete, soweit kompatible externe Dienste die erklärten Abhängigkeiten erfüllen. Anwendungsinterne Initialisierung, Restore und Migration bleiben automatisch.
+Jedes Paket muß über sein README und ausdrücklich verlinkte öffentliche Anleitungen ein vollständiges Verfahren für eigenständigen Betrieb bereitstellen. Mit den dokumentierten Zielvoraussetzungen und den vom Betreiber gelieferten Eingaben muß dieses Verfahren Installation, Betrieb, Backup, Rekonstruktion und Replacement-Upgrades ermöglichen, ohne firmenspezifische Onboarding- oder Orchestrierungswerkzeuge, ohne Installationsrepo und ohne andere Bartl-Pakete, soweit kompatible externe Dienste die erklärten Abhängigkeiten erfüllen. Es muß beschaffbare unveränderliche Release-Artefakte und, soweit Backup unterstützt wird, die Bereitstellung eines kompatiblen externen Backup-Repository samt Credentials und Schlüsseln benennen. Anwendungsinterne Initialisierung, Restore und Migration bleiben automatisch.
 
 ### Wie die Anwendung startet
 
@@ -46,7 +48,7 @@ Nur fehlender lokaler Zustand erfordert `observe_backup()`. Die Funktion liefert
 
 `restore()` nutzt das unterstützte native Verfahren; unvollständige Rekonstruktion darf nicht zum nutzbaren Ziel werden. `native_start()` führt bei Bedarf native Initialisierung oder unterstützte Migration für das gewählte Release aus, unabhängig davon, ob die Daten bereits vorhanden waren oder gerade wiederhergestellt wurden. Nicht unterstützte Übergänge und Downgrades dürfen Zustand nicht destruktiv verändern. Native Schutzmechanismen nutzen und nur nachgewiesene Lücken ergänzen.
 
-`await_native_success()` prüft das native Übergangsergebnis und normale Readiness. Die Anwendung darf intern laufen, während gewöhnlicher Zugriff gesperrt bleibt. `serving()` öffnet ihn nach Erfolg. Ein gewöhnlicher Prozeß- oder Kubernetes-Neustart bleibt nativer Start, kein Recovery-Workflow und keine privilegierte Abnahme.
+`await_native_success()` prüft das native Übergangsergebnis und normale Readiness. Die Anwendung darf intern laufen, während gewöhnlicher Zugriff gesperrt bleibt. `serving()` öffnet ihn nach Erfolg. Dieser interne Abschluß ändert weder Produktionsrouting noch Produktionsautorität. Der Operator aktiviert das Ziel durch das Serviceverfahren, ohne zweiten technischen Restore-Freigabebefehl. Ein gewöhnlicher Komponenten-Restart bleibt nativer Start, kein Recovery-Workflow und keine privilegierte Abnahme.
 
 Fehlgeschlagene Initialisierung, Rekonstruktion oder Migration bleibt über Neustarts sichtbar gestoppt. Das fehlgeschlagene Ziel darf nur ersetzt und die gewöhnliche Installation wiederholt werden, wenn unabhängig erhaltene Eingaben den erforderlichen Zustand innerhalb der akzeptierten Datenverlustgrenze wiederherstellen können. Automatische Reparatur, Wiederholung oder Rekonstruktion unklaren Fortschritts ist nicht erforderlich.
 
@@ -57,6 +59,12 @@ Das Inventar erfaßt alle eigenen veränderlichen Daten und Metadaten, ihre Kons
 Die Anwendung oder ihr gepflegtes Betriebspaket verantwortet konsistente Erfassung, Rekonstruktion, Migration und anwendungsbezogene Prüfung. Automatisiert werden die nativen Verfahren eines fachkundigen Administrators. Jeder eigene Mechanismus muß die Administratorhandlung benennen, die er automatisiert, oder die nachgewiesene native Lücke, die er schließt.
 
 Jeder zustandsverändernde Schritt erhält einen Verantwortlichen; konkurrierende Ausführung wird ausgeschlossen. Weitere Repliken treten über native State-Sharing- oder Replikationsverfahren bei. Sie initialisieren oder rekonstruieren gemeinsamen Zustand nicht unabhängig. Komponenten dürfen über Entrypoint oder ausdrückliches Protokoll zusammenarbeiten. Fertigmeldungen müssen aber aktuelle Installation und Operation identifizieren. Neustart, wartende Arbeit und Abschluß dürfen einen bewußten Stop nicht übergehen oder Zugriff durch veraltete Ergebnisse freigeben.
+
+Runtime-Absicht hat einen dauerhaften Verantwortlichen, getrennt von Release und statischer Konfiguration. Defaults initialisieren nur eine neue Instanz. Konfigurationsänderungen derselben Installation und Neustarts von Koordinator oder Komponenten dürfen weder einen bewußten Stop noch gewählte Replikazahlen zurücksetzen. Der Neustart einer Komponente bleibt nativ, verlangt keinen Neustart ihrer Begleitkomponenten und weckt keine gestoppte Anwendung. Ein Ersatz erhält neue Zielabsicht wie unten beschrieben; daraus folgt keine In-place-Kompatibilitätszusage für Paketressourcen.
+
+Gewöhnlicher Stop, Start, Status und unterstützter Komponenten-Restart dürfen weder erneute Paketbeschaffung noch Rekonstruktion der Installationseingaben verlangen. Ein Stop der gesamten Anwendung erhält persistente Daten und Konfiguration. Die Lifecycle-Steuerung bleibt für einen späteren Start erreichbar.
+
+Ein Stop der gesamten Anwendung muß eigene Hintergrundarbeit sicher abschließen oder beenden und alle dedizierten Komponenten einschließlich eigener Datenbank stoppen. Externe oder gemeinsam genutzte Datenbanken bleiben außerhalb dieser Grenze. Der Anwendungsstop hat Vorrang vor sämtlichen Replikazahlen. Wird dagegen bei eingeschalteter Anwendung nur ihre ausliefernde Komponente auf null reduziert, bleibt die dedizierte Datenbank verfügbar. Ein angeforderter Stop ist erst abgeschlossen, wenn eigene Arbeit und Komponenten tatsächlich gestoppt sind.
 
 Zulassung, laufender Betrieb und Entzug der Betriebsberechtigung sind verschiedene Entscheidungen. Fehlende Beobachtung allein entzieht einer laufenden Anwendung nicht ihre Berechtigung. Jedes Paket erklärt sein Betriebs- und Stop-Verhalten bei nicht verfügbarer Beobachtung einschließlich der Verfügbarkeits- und Sicherheitsgrenzen. Eine unbestätigte Stop-Anforderung beweist kein Ausführungsende. Fortlaufende Schema-Überwachung ist nicht erforderlich.
 
@@ -80,8 +88,6 @@ Das Backup-System speichert, schützt, erhält und liefert erfaßte Daten. Es mu
 - Verschlüsselung, unabhängige Schlüssel und Wiederherstellung ohne Quellinstallation;
 - automatisierbare Schnittstellen, erkennbare unvollständige Backups und Fehler sowie vollständige Übergabe an einen Nachfolgebetreiber.
 
-Gewünscht sind Übertragung und zusätzliche Speicherung nur geänderter Daten, Deduplication und sinnvolle Kompression, schneller Restore ohne manuelle Kettenzusammenstellung, geringer Betriebsaufwand, vorhersehbare Kosten und Speicherproviderwechsel mit Erhalt der benötigten Historie.
-
 Ein externer Pfad oder Objectstore kann diese Grenze erfüllen, wenn Unabhängigkeit, Zugang, Verschlüsselung, Retention und regulatorische Bedingungen genügen. Versionierung reicht nicht, wenn Produktionszugänge sämtliche Versionen löschen können. Ein Speicherlabel belegt keine Compliance. Aus diesen Anforderungen folgt weder ein anwendungsbewußter Backup-Server noch eine Workflow-Plattform.
 
 ### Unterstützte Konfiguration und Katalog-Nachweise
@@ -93,6 +99,7 @@ Mit einer begründeten Konfiguration beginnen. Unterstützte Releases und Überg
 | Eigenständiges Betriebsverfahren | Die Qualifikation muß das README-Verfahren für Installation, Betrieb, Backup, Rekonstruktion und unterstützte Upgrades mit den exakten veröffentlichten Artefakten erproben, während firmenspezifische Repos und Werkzeuge nicht verfügbar sind. Unterstützt ein Paket externes Backup, muß die Prüfung ein vom Betreiber bereitgestelltes kompatibles Repository und unabhängig aufbewahrte Credentials und Schlüssel verwenden. |
 | Erstinitialisierung | Nutzbare Vanilla-Installation auf leerem eigenen Zustand, sowohl ohne konfigurierten Speicher als auch mit einem Speicher ohne Backup. |
 | Normaler Neustart | Zustand und Identität bleiben ohne Backup-Zugriff, erneute Initialisierung oder unnötigen Restore erhalten. |
+| Dauerhafte Runtime-Absicht | Ein bewußter Anwendungsstop und gewählte Replikazahlen überstehen Konfigurationsänderungen derselben Installation und Koordinator-Neustarts. Der Anwendungsstop hat Vorrang vor Komponentenzahlen und stoppt eigene Datenbank und Hintergrundarbeit sicher, nicht jedoch externe oder gemeinsame Dienste. Null Repliken nur der ausliefernden Komponente lassen die dedizierte Datenbank bei eingeschalteter Anwendung verfügbar. Unabhängige native Komponenten-Restarts verlangen weder gemeinsame Neustarts noch wecken sie eine gestoppte Anwendung. Ein Ersatz verwendet ausdrücklich gewählte Zielabsicht statt kopiertem Quellzustand. |
 | Restore ohne Quelle | Mit dem Paket einen Punkt erzeugen, auf leerem Ziel ohne Quelle oder zweiten technischen Freigabebefehl wiederherstellen, Daten, Identität und Nutzbarkeit prüfen, neue Arbeit ausführen und einen weiteren nutzbaren Recovery-Punkt erzeugen. |
 | Unterstützter Versionswechsel | Jede unterstützte Quelldatenversion durchläuft denselben nativen Start und dasselbe Daten-Upgrade, ob der Zustand bereits vorhanden oder wiederhergestellt ist. Replacement erprobt quellenunabhängige Rekonstruktion einschließlich automatisch ausgeführter notwendiger Zwischenversionen. Ihre exakten Artefakte sind verfügbar; fehlgeschlagene Replacement-Schritte dürfen weder die Quelle verändern noch ein unvollständiges Ziel zugänglich machen. Unzulässige Übergänge und Downgrades werden ohne destruktiven Ersatzpfad abgewiesen. |
 | Fehlgeschlagener Übergang und Wiederholung | Fehlgeschlagene Initialisierung, Rekonstruktion oder Migration bleibt über Neustarts sichtbar gestoppt; gewöhnliche Wiederholung auf unabhängigem Ziel gelingt innerhalb der akzeptierten Datenverlustgrenze. Konkurrierende Ausführung, veraltete Fertigmeldungen und Arbeit gegen Stop-Absicht sind ausgeschlossen. |
@@ -104,11 +111,13 @@ Diese Fälle schreiben keinen universellen Test-Runner vor. Implementierungen we
 
 ## Service-Recovery und Aktivierung
 
-Anwendungsrekonstruktion braucht eine nutzbare Umgebung, Zugangswege und durchgesetzte Produktionsautorität. Die Gesamtinstallation muß sie liefern, unabhängig davon, ob Mensch oder Automation das Verfahren ausführt. Sichere Aktivierung gilt bereits heute, nicht erst nach Einführung eines Installation Controllers.
+Anwendungsrekonstruktion braucht eine nutzbare Umgebung, Zugangswege und durchgesetzte Produktionsautorität. Der Betreiber liefert diese über Infrastruktur- und Abhängigkeitsschnittstellen; das Paket liefert seine anwendungsspezifischen Verfahren und Kontrollen.
 
 ### Eingaben und Autorisierung
 
 Installation, exakte Releases und wirksame Konfiguration, vollständigen geprüften Recovery-Punkt oder autorisierte Auswahlregel, geschützte Credentials und Schlüssel sowie Zielprofil identifizieren. Zulässige Unterbrechung, Datenverlust und Behandlung der alten Schreibautorität festhalten. Ein geändertes Ziel oder Risiko außerhalb dieser Autorisierung verlangt eine neue Entscheidung. Entscheidungszeit zählt zur gesamten Unterbrechung.
+
+Ein Ersatzziel erhält ausdrücklich gewählte neue Runtime-Absicht, statt Stop oder Replikazahlen der Quelle blind zu übernehmen. Installation und Rekonstruktion müssen ohne Ermittlung, Kontakt oder Stillsetzung eines Vorgängers funktionieren. Quellstillsetzung, Produktionsaktivierung und endgültige Entfernung verantwortet der Operator über gesondert dokumentierte Schnittstellen. Vorbereitung oder Start des Ziels führt diese Schritte weder aus noch autorisiert es sie.
 
 ### Ziel- und Providergrenze
 
@@ -122,7 +131,7 @@ Beim geplanten Wechsel prüft der Operator Eingaben und Zielfähigkeiten und sch
 
 Gewöhnlicher dauerhafter Stop und ausdrücklicher Start sind die bevorzugten Kontrollen, nicht eine irreversible Quellsperre oder ein gesondertes Cancellation-Protokoll. Wird der Wechsel vor produktiver Zielarbeit oder produktiven Zielwirkungen abgebrochen, kann der Operator den Stop des Ziels bestätigen und die intakte Quelle ausdrücklich wieder starten. Zusätzliche Lifecycle-Mechanik verlangt vor der Implementierung eine konkrete native Lücke und die Klärung ihrer betrieblichen Folgen; sie folgt nicht allein aus der Pflicht zur sicheren Ablösung.
 
-Nach Autorisierung werden Eingaben und Zielfähigkeiten geprüft, die Umgebung hergestellt, Anwendungen in Abhängigkeitsreihenfolge rekonstruiert und migriert, ihre Funktion geprüft, Schreibautorität übertragen und Zugang aktiviert. Erfolg bedeutet, daß Nutzer mit erforderlichen Daten und Abhängigkeiten innerhalb der genehmigten Grenzen arbeiten können. Tatsächliche Recovery-Zeit, gewählten Punkt, Abnahmeergebnisse und aktive Ressourcenidentitäten festhalten.
+Bei Quellverlust nutzt der Operator unabhängig erhaltene Eingaben und den gewählten geprüften Punkt, stellt die Umgebung her, rekonstruiert und migriert in Abhängigkeitsreihenfolge, prüft die Anwendungen und setzt die Übertragung der Schreibautorität ohne die unerreichbare Quelle durch, bevor er Zugang aktiviert. Erfolg bedeutet, daß Nutzer mit erforderlichen Daten und Abhängigkeiten innerhalb der genehmigten Grenzen arbeiten können. Tatsächliche Recovery-Zeit, gewählten Punkt, Abnahmeergebnisse und aktive Ressourcenidentitäten festhalten. Menschliche Ausführung schwächt keine der folgenden Autoritäts- oder Nachweispflichten.
 
 ### Serviceautorität und Promotion
 
@@ -143,13 +152,3 @@ Geplante Ablösung kann bestätigten Stop und Drain der Quelle sowie Verhinderun
 Ein isolierter Kandidat darf vorbereitet werden, während die Quelle läuft. Vor Produktionsaktivierung müssen spätere Writes durch abschließenden Capture und Rekonstruktion mit erneuter Prüfung oder einen unterstützten Aufholpfad innerhalb der autorisierten Datenverlustgrenze berücksichtigt werden. Ein älterer Punkt akzeptiert nur den erlaubten Verlust zwischenzeitlicher Arbeit, keinen Split-Brain oder stillen Merge aufgegebenen Zustands. Könnte der Ersatz bereits Writes oder Wirkungen erzeugt haben, darf der Vorgänger nicht automatisch reaktiviert werden.
 
 Nachweise umfassen veraltete Zugänge, Hintergrundwirkungen, unterbrochene Aktivierung und Rückkehr des Vorgängers innerhalb des behaupteten Fehlermodells. Sie identifizieren aktive Generation und beobachtete Durchsetzung. Kein universelles Lease-Protokoll, Watchdog oder Fencing-Produkt ist vorgeschrieben.
-
-## Providerunabhängiger Recovery-Ausführungsvertrag
-
-Das zusätzliche langfristige Automationsziel ist die vollständige autorisierte Service-Recovery ohne manuelle technische Eingriffe. Das heutige menschlich ausgeführte Betriebsmodell muß diese Folge nicht automatisieren. Seine Anwendungs- und Servicepflichten bleiben unverändert.
-
-Ein Provideradapter liefert und prüft das Ziel über unterstützte Maschinenschnittstellen. Er gibt Ressourcenidentitäten, Endpunkte und geschützte Zugangsreferenzen zurück. Diese Zuordnung muß beim Provider-Onboarding stehen, bevor unbeaufsichtigte Recovery zugesagt wird.
-
-Die Ausführung erhält genug dauerhafte Absicht und beobachteten Fortschritt, um sicher fortzusetzen oder ohne unklare Zuständigkeit und destruktive Wiederholung zu stoppen. Fehlende oder inkonsistente Eingaben führen zum Abbruch. Technische Routineschritte dürfen keine manuelle Rekonstruktion verlangen. Ausnahmen liefern den beobachteten Zustand und eine ausdrückliche Entscheidung. Für Aktivierung gelten weiterhin die Anforderungen an Serviceautorität.
-
-Der vollständige Anspruch wird ohne Quellzugriff erprobt, einschließlich Bereitstellung, Abhängigkeiten und Benutzerzugang. Unabhängige Backups allein reichen nicht. Automatische Incident-Erkennung und autonome Failover-Entscheidungen bleiben gesonderte Serviceentscheidungen, keine Voraussetzung automatischer Ausführung nach Autorisierung.

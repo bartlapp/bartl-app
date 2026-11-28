@@ -8,15 +8,14 @@ Enter B's cluster directory and wait for the next prompt. This selects Base acce
 cd "$WORK_DIR/clusters/cluster-2"
 ```
 
-At the next prompt follow the [Forgejo README](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#supported-profile-and-release), explicitly selecting prerelease `0.3.0-dev.4`; unversioned acquisition still selects the historical stable interface. Keep the existing `WORK_DIR` and `VALUES`, not its sample paths. In **Configure a new deployment**, choose `DEPLOYMENT=forgejo`, `INSTANCE=forgejo`, `NS=forgejo`, `RELEASE=forgejo` and `PACKAGE=forgejo`. After the grouped creation block enters its directory, wait for the next prompt.
+At the next prompt follow the [Forgejo README](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#supported-profile-and-release) from latest-stable acquisition. Keep the existing `WORK_DIR` and `VALUES`, not its sample paths. In **Configure a new deployment**, choose `DEPLOYMENT=forgejo`, `INSTANCE=forgejo`, `NS=forgejo`, `RELEASE=forgejo` and `PACKAGE=forgejo`. After the grouped creation block enters its directory, wait for the next prompt.
 
 Run [Select the test issuer](README.md#test-tls-profile) in the selected Forgejo deployment directory before rendering its declarations.
 
-Before the next declaration-rendering block, record the source native version and composition choices:
+Before declaration rendering, record the composition choices:
 
 ```bash
-yq -i '.operations.deployments.forgejo.version = "16.0.7" |
-  .services.forgejo.identityProvider = "keycloak" |
+yq -i '.services.forgejo.identityProvider = "keycloak" |
   .services.forgejo.backup.endpoint = "restic" |
   .services.forgejo.backup.schedule = "*/5 * * * *" |
   .services.forgejo.backup.timeZone = "Europe/Berlin" |
@@ -24,7 +23,7 @@ yq -i '.operations.deployments.forgejo.version = "16.0.7" |
   .services.forgejo.ssh.nodePort = 30222' "$VALUES"
 ```
 
-The package's selected-deployment procedure applies this native version during rendering and installation. Do not reproduce its Helm argument mapping here. Continue declaration rendering and independent state/staging claim creation; 20Gi each is a synthetic sizing choice subject to the approved capacity.
+Use the selected package's native default. Continue declaration rendering and independent state/staging claim creation; 20Gi each is a synthetic sizing choice subject to the approved capacity.
 
 At **DNS, TLS and SSH exposure**, use the [DNS checkpoint](applications.md#dns-checkpoint) with `HOST="$FORGEJO_HOST"` and `IP="$B_IP"` after sourcing the workstation helper. Continue the package's managed/external TLS path. The SSH firewall checkpoint below supplies the actual NodePort route.
 

@@ -11,7 +11,7 @@ ssh -F "$WORK_DIR/clusters/cluster-1/base/ssh.config" cluster-1-node1 bash -s <<
 set -euo pipefail
 umask 077
 apt-get update
-apt-get install -y jq git git-lfs bzip2 sqlite3
+apt-get install -y jq git git-lfs bzip2 sqlite3 postgresql-client-17
 mkdir -p /root/bartl-reference
 cd /root/bartl-reference
 test ! -e restic
@@ -41,7 +41,7 @@ Enter A's cluster directory and wait for the next prompt so Base selects its acc
 cd "$WORK_DIR/clusters/cluster-1"
 ```
 
-At the next prompt follow the [Restic README](https://github.com/bartlapp/bartl-restic/blob/v0.4.0-dev.2/README.md#prerequisites-and-release) from explicit-release acquisition through **Configure a new endpoint**, keeping this selected cluster. In its creation block choose `DEPLOYMENT=restic`, `INSTANCE=restic`, `NS=backup`, `RELEASE=backup`, `PACKAGE=restic`, `REPOSITORY=keycloak` and `CAPACITY=25Gi`. Capacity is a synthetic exercise choice: verify that the selected histories fit before provisioning. The grouped block enters Restic's deployment directory; wait for its next prompt before rendering.
+At the next prompt follow the [Restic README](https://github.com/bartlapp/bartl-restic/blob/main/README.md#prerequisites-and-release) from latest-stable acquisition through **Configure a new endpoint**, keeping this selected cluster. In its creation block choose `DEPLOYMENT=restic`, `INSTANCE=restic`, `NS=backup`, `RELEASE=backup`, `PACKAGE=restic`, `REPOSITORY=keycloak` and `CAPACITY=25Gi`. Verify that the selected histories fit this synthetic capacity. The grouped block enters Restic's deployment directory; wait for its next prompt before rendering.
 
 After that prompt, run [Select the test issuer](README.md#test-tls-profile) before declaration rendering. For `acme.fke.systems`, continue with managed staging issuance and the independently prepared test CA trust.
 
@@ -111,7 +111,7 @@ Enter B and wait for the next prompt:
 cd "$WORK_DIR/clusters/cluster-2"
 ```
 
-Follow the [Keycloak new-deployment procedure](https://github.com/bartlapp/bartl-keycloak/blob/main/README.md#install-a-new-deployment), starting at **Obtain the release**, only with the exact v1alpha2 artifact required by this walkthrough's availability gate. In **Configure the installation**, choose `DEPLOYMENT=keycloak`, `INSTANCE=keycloak`, `NS=keycloak-blue`, `RELEASE=keycloak` and `PACKAGE=keycloak`; Base has selected `CLUSTER_ID=cluster-2`.
+Follow the [Keycloak new-deployment procedure](https://github.com/bartlapp/bartl-keycloak/blob/main/README.md#install-a-new-deployment), starting at **Obtain the release**. In **Configure the installation**, choose `DEPLOYMENT=keycloak`, `INSTANCE=keycloak`, `NS=keycloak-blue`, `RELEASE=keycloak` and `PACKAGE=keycloak`; Base has selected `CLUSTER_ID=cluster-2`.
 
 Run the complete Configure creation block and wait for the next prompt in its deployment directory. It creates an empty `services.keycloak` entry. Only **after that block**, and before its declaration rendering or installation, supply the composition choices:
 
@@ -169,17 +169,16 @@ In its own direnv-hooked terminal, enter B's cluster directory:
 cd "$WORK_DIR/clusters/cluster-2"
 ```
 
-At the next prompt follow the [Paperless README](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#select-cluster-access-and-obtain-the-release) from chart acquisition. In **Configure a new deployment**, choose `DEPLOYMENT=paperless`, `INSTANCE=paperless`, `NS=paperless`, `RELEASE=paperless` and `PACKAGE=paperless`. After the grouped creation block and next prompt, select the source native version and capture schedule before declaration rendering:
+At the next prompt follow the [Paperless README](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#select-cluster-access-and-obtain-the-release) from latest-stable acquisition. In **Configure a new deployment**, choose `DEPLOYMENT=paperless`, `INSTANCE=paperless`, `NS=paperless`, `RELEASE=paperless` and `PACKAGE=paperless`. After the grouped creation block and next prompt, select the capture schedule before declaration rendering:
 
 Run [Select the test issuer](README.md#test-tls-profile) in the selected Paperless deployment directory before continuing.
 
 ```bash
-yq -i '.services.paperless.version = "3.3.0" |
-  .services.paperless.backup.schedule = "*/5 * * * *" |
+yq -i '.services.paperless.backup.schedule = "*/5 * * * *" |
   .services.paperless.backup.timeZone = "Europe/Berlin"' "$VALUES"
 ```
 
-This deliberately exercises the supported 3.3.0 → 3.3.1 replacement later. Continue declaration rendering and four-claim creation, using the approved capacities. At **DNS and external TLS**, source `operations/workstation.env` and use the [DNS checkpoint](#dns-checkpoint) with `HOST="$PAPERLESS_HOST"` and `IP="$B_IP"`, then resume Paperless's TLS procedure.
+Use the selected package's native default. Continue declaration rendering and four-claim creation with the approved capacities. At **DNS and external TLS**, source `operations/workstation.env` and use the [DNS checkpoint](#dns-checkpoint) with `HOST="$PAPERLESS_HOST"` and `IP="$B_IP"`, then resume Paperless's TLS procedure.
 
 At **Compose with an existing Keycloak**, choose `KC_DEPLOYMENT=keycloak` and `KC_CONNECTIONS="$WORK_DIR/clusters/cluster-2/applications/keycloak/connections.yaml"`. Supply the current administrator username/password as Paperless's `protected/keycloak-admin/{username,password}`. In this synthetic exercise these are the unchanged Keycloak `credentials/bootstrap/` files, not a separate recovery directory. Complete the package-owned realm/client preparation; do not create a second identity provider or select a direct issuer as well.
 
@@ -187,7 +186,7 @@ At **External backup inputs**, use **Select a composed Restic repository** with 
 
 At **Supply repository credentials**, pause the Paperless terminal. In the separate Restic terminal, resume its selected deployment and use **Connect an application** with `REPOSITORY=paperless` and `CONSUMER_DIR="$WORK_DIR/clusters/cluster-2/applications/paperless"`. Its output is the scoped reader/writer directories, not administrative access. Return to Paperless and create its credential Secrets through the remainder of **Supply repository credentials**.
 
-Before **Render configuration**, copy the [test client CA bundle](README.md#prepare-test-client-trust) to Paperless's retained input and complete its **Custom client CA trust** handoff. Then complete configuration and **Install and verify**. Preserve the independent Paperless key and OIDC client secret. Require current-generation Ready, native 3.3.0, trusted HTTPS and fresh native administrator login. Keep ordinary capture/ingestion semantics unchanged; the cross-service document and permission fixtures are in [service acceptance](verification.md#paperless-source-acceptance).
+Before **Render configuration**, copy the [test client CA bundle](README.md#prepare-test-client-trust) to Paperless's retained input and complete its **Custom client CA trust** handoff. Then complete configuration and **Install and verify**. Preserve the independent Paperless key and OIDC client secret. Require current-generation Ready, the package's native-version check, trusted HTTPS and fresh native administrator login. The cross-service document and permission fixtures are in [service acceptance](verification.md#paperless-source-acceptance).
 
 Continue with [Forgejo integration](forgejo.md), then exercise all source applications before retirement.
 

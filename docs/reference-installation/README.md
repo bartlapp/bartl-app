@@ -20,7 +20,7 @@ Run the workstation's [common check](../operator-workstation.md#check-the-workst
 
 The administrator and A must have distinct, verified public source addresses. A first acts as the denied Paperless client, then becomes an allowed acceptance client; no fourth host or additional client location is required. During the denial test A reaches C through the existing firewall rule but must receive HTTP 403 from the application allowlist. Confirm released artifacts, protected input custody, capacity and the agreed spending/lifetime/teardown scope before provisioning; no local source candidate substitutes for a selected public release.
 
-The [selected-release preflight](#selected-prerelease-baseline) identifies an unresolved Paperless native-source/capture handoff. Resolve that exercised-scope decision before provisioning; the historical 3.3.0 source override is not accepted by the selected dev.10 release.
+Before provisioning, complete the [release selection gate](#release-selection). The walkthrough uses latest stable packages, not prerelease overrides or an artificial older native source.
 
 After initializing the working directory below, prepare the [test CA bundle](#prepare-test-client-trust) before provisioning. The selected Paperless and Forgejo releases supply the linked native client-trust handoffs. Changing the issuer URL alone does not establish trust in staging certificates.
 
@@ -112,7 +112,7 @@ Staging certificates are not publicly trusted. Keep certificate and hostname ver
 | Backup operations | Repository credential directories support `ca.crt`; native Restic supports `--cacert`. Supply the test CA bundle through that existing handoff. |
 | Operator and A | curl supports `CURL_CA_BUNDLE`/`--cacert`, Git supports `GIT_SSL_CAINFO`, and Restic supports `--cacert`. Keep this configuration scoped to the isolated test environment. |
 | Browser | Use an isolated browser trust store with staging roots, not certificate-error bypasses. A new profile is insufficient if it still shares ordinary OS trust. |
-| Paperless and Forgejo OIDC | Supply the complete test CA bundle through [Paperless's native client trust](https://github.com/bartlapp/bartl-paperless/blob/v0.3.0-dev.10/README.md#custom-client-ca-trust) and [Forgejo's native client trust](https://github.com/bartlapp/bartl-forgejo/blob/v0.3.0-dev.4/README.md#custom-client-ca-trust) before creating their configuration Secrets. Verify the selected chart and runtime image identities against their accepted release records; do not repeat accepted package qualification merely to supply staging trust. |
+| Paperless and Forgejo OIDC | Supply the complete test CA bundle through [Paperless's native client trust](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#custom-client-ca-trust) and [Forgejo's native client trust](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#custom-client-ca-trust) before creating their configuration Secrets. Use the procedures matching the resolved stable artifacts. |
 
 ### Prepare test client trust
 
@@ -207,6 +207,24 @@ Connect existing browser automation to `http://127.0.0.1:29222`; neither the deb
 At teardown, close the browser through CDP or terminate only its verified main process/profile, then close the SSH forward and remove the owned profile/trust files. Never terminate processes by account UID on a Kubernetes host: unrelated containers can use that same numeric UID. A disposable VM's account disappears with the VM; do not force account removal while other processes use its UID.
 
 
+## Release selection
+
+Before provisioning, check that latest stable supplies the required interface using the read-only commands below. At each package's installation step, native Helm acquisition resolves the stable artifact and retains that exact selection in `installation.yaml`; use its matching release procedures. On resumption, reuse the recorded selection. Before planned replacement, resolve the target once and check its declared data compatibility before interrupting the source.
+
+This exercise starts with the selected packages' native defaults and tests their composed operation and replacement. Do not install an older native version merely to manufacture an upgrade. If source and target resolve to the same release, the result is same-release recovery, not upgrade evidence. No compatibility with historical installations is required for this fresh lab.
+
+The procedures below require the application-owned `v1alpha2` runtime interface, native client-CA support and Paperless's complete database/file capture. If stable acquisition returns an incompatible interface, stop before infrastructure creation. Do not substitute a prerelease, use newer commands against an older package, or claim that editing documentation delivered the required stable artifact. The [integration preflight record](#selected-prerelease-baseline) retains the observed delivery boundary.
+
+```bash
+for package in keycloak paperless restic forgejo; do
+  helm show crds "oci://ghcr.io/bartlapp/bartl-$package" |
+    yq -e '.spec.versions[] | select(.name == "v1alpha2" and .served == true) |
+      .schema.openAPIV3Schema.properties.spec.properties.running.type == "boolean"' >/dev/null
+done
+```
+
+This checks artifact availability without Kubernetes access. It does not create an installation selection or qualify the package. Stop on failure; after it passes, check the matching release procedures for client trust and capture support before [building the bases](#build-three-independent-k3s-bases).
+
 ## Package handoffs
 
 Create deployments only through their package's new-installation procedure: Restic on A, Keycloak and Paperless on B, then Forgejo on B. Do not pre-create service, package or replacement records: the package creation blocks initialize those entries.
@@ -218,11 +236,7 @@ Create deployments only through their package's new-installation procedure: Rest
 | Forgejo | `forgejo` | `cluster-2` | `forgejo` | `forgejo` |
 | Paperless | `paperless` | `cluster-2` | `paperless` | `paperless` |
 
-The selected procedures use directory selectors and normalized disposable chart caches. Fresh installation/replacement selects an exact artifact; static configuration work reacquires its recorded version when needed. Package and native application versions are distinct: Forgejo permits the documented native-version selection, while Paperless `0.3.0-dev.10` fixes its target at native `3.3.1`. Pass the selected `deployment` to the package chart for placement and static declarations. All four selected packages use v1alpha2 with runtime intent owned by the CR, not chart values.
-
-The current package callers select Keycloak `0.9.0-dev.7`, Paperless `0.3.0-dev.10`, Restic `0.4.0-dev.2` and Forgejo `0.3.0-dev.4` explicitly. Use the exact matching procedures and resolve the pre-provisioning handoff conflict in [Selected prerelease baseline](#selected-prerelease-baseline). Their accepted standalone profiles do not qualify this changed composition. Keep the earlier qualification matrix below bound to its recorded versions; do not substitute it for acceptance of this package set.
-
-See [Qualification](#qualification) for the exercised immutable artifacts, outcomes and limits.
+Package procedures own directory selectors, chart acquisition and native-version selection. Pass the selected `deployment` to the chart for placement and static declarations. Use the package's native defaults; runtime intent belongs to the application CR, not chart values. See [Qualification](#qualification) for historical exercised compositions, not a list of versions to install.
 
 Use empty application targets. This composition is not a qualified upgrade from the historical walkthrough. Choose `keycloak-replacement`, `forgejo-replacement` and `paperless-replacement` only at their package replacement steps. A package or handoff mismatch stops the affected path: correct its owner, then exercise the corrected procedure rather than improvising past it.
 
@@ -332,17 +346,17 @@ Preflight on 2026-11-28 independently acquired all four charts through native He
 | [Restic 0.4.0-dev.2](https://github.com/bartlapp/bartl-restic/releases/tag/v0.4.0-dev.2) | [8ef96adf9ba7f746acf48696195cdd2521d1a50f](https://github.com/bartlapp/bartl-restic/tree/8ef96adf9ba7f746acf48696195cdd2521d1a50f) | `432f5e406e9561c6050f0fd060729b6f55c947ad20fb77507f6adca528a45aa6` | `eea3185c470e2a1b1dc93442f4db51eb04e5e7a033d0034f2f3ed67085b3c721` |
 | [Forgejo 0.3.0-dev.4](https://github.com/bartlapp/bartl-forgejo/releases/tag/v0.3.0-dev.4) | [260fe65291bac2d3201aeb8e4388a47028e82fa6](https://github.com/bartlapp/bartl-forgejo/tree/260fe65291bac2d3201aeb8e4388a47028e82fa6) | `b4e54a82333fe1c1d1cd640af6d4c855cedfb813d11d75215216f3e48e4ffcf8` | `b0a95b3c1185d2d17e444d00618e2b963c84b970f0dc2def365f022f2a90725c` |
 
-All four have accepted selected-profile standalone evidence, with direct and reused cases separately attributed in their records. Keycloak, Restic and Forgejo also record public-artifact live installation; Paperless records public acquisition but no additional public-registry live installation. Paperless's versioned README still describes its assessed prepublication state; its release record owns current publication status. The two historical Keycloak dev.6 startup causes remain unresolved, not diagnosed by later successful runs.
+This is the historical prerelease acquisition preflight, not the latest-stable selection for a new run. Package acceptance and unresolved version-specific failures remain in the linked release records.
 
-**Pre-provisioning scope conflict:** the historical Paperless source handoff selects native `3.3.0`, then the target handoff overrides `3.3.1`. Offline rendering of the exact released dev.10 chart rejected both with `services.paperless.version is unknown` and `operations.deployments.paperless.version is unknown`; unmodified package defaults render native `3.3.1`. This is a walkthrough/release mismatch, not a broken supported package interface. The selected release can automatically migrate a genuine format-2 3.3.0 recovery point, but this walkthrough does not supply a released, procedure-supported 3.3.0 source for producing that point. Its historical format-1 export readback also does not match dev.10's complete PostgreSQL/file format-2 capture.
+The preflight rejected the former Paperless native-version overrides and identified its obsolete format-1 readback. The maintained exercise now uses package defaults and complete database/file capture; it no longer requires a manufactured 3.3.0 source. The package's separately recorded native-transition proof is not a new composed upgrade result.
 
-Do not provision this package set until the Paperless exercise is resolved: either explicitly reuse its accepted native-upgrade evidence and exercise fresh 3.3.1 operation/replacement here, or establish an exact supported 3.3.0 source and matching capture procedure for a new transition. The former changes the walkthrough's exercised native transition; it must not be silently described as a fresh upgrade. Neither choice authorizes a private fixture, a native-version override, a new package build or reopening a retired qualification environment.
+**Stable acquisition preflight, 2026-11-28:** native unversioned Helm pulls with an absent registry credential file resolved Keycloak 0.8.0, Paperless 0.2.1, Restic 0.3.1 and Forgejo 0.2.3. All four failed the maintained `v1alpha2`/CR-owned-running interface check; the local maintained chart definitions passed it. This establishes a stable-delivery blocker, not a runtime qualification failure. No infrastructure was provisioned and no release was published.
 
 The composed interrupted-activation and returning-predecessor cases remain unexercised for this package set. They require the current package-owned controls and actual integration-path observations, not another blanket package matrix. The Forgejo qualification authorization is closed; any new run needs its own resource, budget, lifetime and disposal approval.
 
 ### November 25–26 staging profile
 
-The documented maintainer candidate checks and unchanged publication completed on 2026-11-25 for [Restic 0.3.1](https://github.com/bartlapp/bartl-restic/releases/tag/v0.3.1), [Paperless 0.2.1](https://github.com/bartlapp/bartl-paperless/releases/tag/v0.2.1) and [Forgejo 0.2.3](https://github.com/bartlapp/bartl-forgejo/releases/tag/v0.2.3). Their release records retain exact build sources, chart/image identities, exercised cases and limits. These candidate checks used one host with independent application storage; they are distinct from the released-package acceptance below. Neither set of results establishes complete qualification against every application-contract requirement.
+Package-specific candidate evidence belongs to the [Restic](https://github.com/bartlapp/bartl-restic/releases/tag/v0.3.1), [Paperless](https://github.com/bartlapp/bartl-paperless/releases/tag/v0.2.1), [Forgejo](https://github.com/bartlapp/bartl-forgejo/releases/tag/v0.2.3) and [Keycloak](https://github.com/bartlapp/bartl-keycloak/releases/tag/v0.8.0) release records. The following record owns only their exercised composition.
 
 The selected planned-retirement path of the three-host LE-staging walkthrough passed after corrective work on 2026-11-25–26 using Debian 13 amd64, K3s `v1.36.5+k3s1`, cert-manager `v1.21.3` and Helm `v4.3.2`. Fresh public downloads, not substituted local build outputs, supplied these OCI charts under `ghcr.io/bartlapp/bartl-<package>`. Running container identities matched the released pins.
 
@@ -371,26 +385,13 @@ All reachable applications finalized through their package procedures before dis
 
 #### Contract coverage and remaining qualification
 
-The governing [evidence cases](../application-contract.md#supported-configuration-and-catalogue-evidence) remain unchanged. “Maintainer candidate checks passed” does not mean that the standalone README was exercised with company repositories and tooling unavailable. “Planned replacement passed” does not cover every authority-failure case. The release records support the following distinctions:
-
-| Package | Retained evidence that remains valid | Remaining evidence boundary |
-| --- | --- | --- |
-| Restic 0.3.1 | Exact-candidate lifecycle, endpoint authorization, maintenance, replication and observation-loss runners; released endpoint operation and retained-state reinstall on A. | No recorded complete standalone released-README exercise with company repositories/tooling unavailable. Independent storage in one cluster does not establish failure-domain independence. |
-| Paperless 0.2.1 | No-store/empty-store initialization, restart without backup access, publication failure/retry, failed lookup remaining stopped, independent retry, native 3.3.0→3.3.1 reconstruction, useful data/permission checks and subsequent backup readback. | No recorded complete isolated standalone released-README exercise. The retained live results do not establish the full damaged-backup, interrupted/native-failed-transition and unsupported-transition matrix; passing source checks must not be relabelled as those live results. |
-| Forgejo 0.2.3 | Fifteen exact-candidate package-proof cases, including corrupt lookup/recovery, interrupted mutation, publication retry, stop precedence and downgrade refusal; released HTTP/SSH/OIDC operation, migration and retained-state reinstall. | The maintainer proof is not the standalone released-README exercise. Company-unavailable operation through that README remains unestablished. |
-| Keycloak 0.8.0 | Its [release record](https://github.com/bartlapp/bartl-keycloak/releases/tag/v0.8.0) explicitly records standalone operation on an isolated operator VM without company repositories, external backup inputs, independent-host reconstruction and native migration. The staging composition adds current integration evidence. | The release explicitly reuses unchanged-controller A4 failure evidence and does not claim every stable A5 interruption case was rerun. Preserve that distinction; do not mark the existing standalone proof absent merely because this later run used the Journey. |
-
-The catalogue also requires foreign-state noninterference, declared continued operation during observation loss, and exclusion of conflicting execution or stale completion. Restic's observation-loss runner and Forgejo's stop-precedence proof cover specific cases; Keycloak names its reused controller evidence. The records do not establish a complete package-by-package mapping of these obligations, particularly for Paperless. This is an evidence gap, not a finding that those implementations violate the contract. Resolve it from retained exact-version results and their test definitions before selecting additional runtime cases; source-test totals alone do not close it.
+This run establishes the composed behavior described above, not complete standalone qualification of every package. Consult the linked release records for their exact cases, reused evidence and limitations; do not infer package failure or full contract acceptance from this integration result.
 
 The composed authority evidence is confirmed source stop and power-off, restricted target acceptance, dependency-first activation and continued source retirement through disposal. It does not exercise a lost activation acknowledgement, interrupted promotion or an attempted return of the predecessor. Those are remaining integration evidence cases under the [service-authority requirements](../application-contract.md#service-authority-and-promotion), not proof of a defective application implementation. Component-level lost-acknowledgement or stop-precedence evidence does not establish the complete promotion path.
 
 Provider-loss recovery and independence from a compromised provider-administration domain were explicitly outside this run: A, B and C used the same provider/project. Portability of native artifacts and independent credentials does not establish those service-level claims. A future claim needs independently available history, target access and authority enforcement before an exercise is authorized. No such infrastructure change or additional failure model follows from this reconciliation.
 
-The corrected handoffs were exercised, but the run was not a fresh, uninterrupted execution of the final combined instructions. Such a replay is not automatically required for every editorial change. What remains is the operating guide's [recursive necessity review](../how-to-bartlize.md#deliver-a-usable-package): check the selected standalone paths and their linked prerequisites for missing derivation, company-only dependencies or unnecessary operator work. The remote browser/proxy was a chosen lab access path, not an application startup requirement; its complexity alone does not justify a new application mechanism. Undocumented operator intervention cannot count as a passing procedure.
-
-The matrix above describes the November 25–26 package set, not the current status of later releases. Subsequent [Keycloak 0.9.0-dev.7](https://github.com/bartlapp/bartl-keycloak/releases/tag/v0.9.0-dev.7) and [Paperless 0.3.0-dev.10](https://github.com/bartlapp/bartl-paperless/releases/tag/v0.3.0-dev.10) have selected-profile acceptance with version-bound results and limits. Retain that evidence rather than reopening completed package qualification. Their newer APIs and procedures have not been qualified as this combined installation merely by publishing them.
-
-The selected Forgejo `0.3.0-dev.4` release now establishes runtime alignment and its standalone path; those are no longer open package gaps. The remaining composition work is reconciliation of the selected releases and handoffs, including the Paperless conflict above, followed by the complete reference exercise and composed interrupted-activation/returning-predecessor checks. Reuse accepted package results; no blanket rebuild or full-matrix repetition follows. New paid execution needs its own budget and lifetime authorization. The historical recovery points and published artifacts above remain valid for their recorded scope.
+The corrected handoffs were exercised, but the run was not a fresh, uninterrupted execution of the final combined instructions. Its exact artifacts and recovery points remain valid only for the recorded scope. Later package releases and edits do not extend that evidence to a new composition.
 
 ### Prior production-CA run
 

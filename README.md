@@ -5,7 +5,7 @@
 Source of [bartl.app](https://bartl.app), the bilingual website for Bartl. Development, issues and pull requests belong on [GitHub](https://github.com/bartlapp/bartl-app).
 
 - [Operating philosophy](docs/philosophy.md): executable operator knowledge, independently usable procedures, and the same native startup and migration for existing and restored data.
-- [Application contract](docs/application-contract.md): required application behavior, complete-service recovery and the additional automation goal.
+- [Application contract](docs/application-contract.md): required application behavior, qualification and the technical handoff for service recovery and activation.
 - [How to bartlize and operate](docs/how-to-bartlize.md): native procedures, the selected Kubernetes package architecture, installation inputs, qualification and handover.
 - [Installation schema](schemas/installation.schema.json): versioned shared resource structure; [resource and ownership rules](docs/how-to-bartlize.md#versioned-resource-contract) define its operating boundary.
 - [Operator workstation setup](docs/operator-workstation.md): ordinary tools, directory context, explicit customer access selection and independently usable operator identities.
@@ -13,11 +13,11 @@ Source of [bartl.app](https://bartl.app), the bilingual website for Bartl. Devel
 
 Application repositories own their supported configurations, operator instructions, design and release evidence. Historical experiments do not govern current implementation.
 
-For development, start with the contract and implementation guide, then the relevant package's design, source and release evidence. For operation, use the selected packages' procedures with the effective installation configuration. Handover requires independently available artifacts, protected inputs and infrastructure access, not a separate installation repository or chat history. Cross-application work is performed by the administrator until an installation controller exists.
+For development, start with the contract and implementation guide, then the relevant package's design, source and release evidence. For operation, use the selected packages' procedures with the effective installation configuration. Handover requires independently available artifacts, protected inputs and infrastructure access, not a separate installation repository or chat history. The administrator coordinates cross-application work through documented interfaces.
 
 ## Validate an installation record
 
-The version-1 resource graph is used by the coordinated Base/application recipes, reference walkthrough and customer template. Use their matching retained revisions together; older unversioned records require an explicit structural migration, not just a version field. From this checkout, using the Node version in `.nvmrc`:
+The version-1 resource graph is used by the coordinated Base/application recipes and reference walkthrough. Use matching retained schema and procedure revisions. From this checkout, using the Node version in `.nvmrc`:
 
 ```sh
 npm ci
@@ -34,7 +34,7 @@ Keep the philosophy and homepage focused on three subjects: the application-spec
 
 Both languages share the homepage, navigation and four-page structure. Approach and Contract render their maintained Markdown documents and German translations. Implement renders the canonical English operating guide in both language routes, without a translated copy. The English contract is normative; the website does not maintain another account. The interactive decision uses that contract's pseudocode.
 
-The implementation guide owns durable methods and interface requirements, not a release-status ledger. Keep package availability, acceptance, historical failures and publication progress in package release records; keep exact installation selections and composed-run results in their installation/integration records. Link those owners rather than copying their status. Version identifiers remain appropriate when they define an interface or pin technical source evidence.
+Apply the [documentation ownership rule](AGENTS.md#documentation-ownership) to every maintained source, including website copy and standing package instructions.
 
 | Page or responsibility | Source |
 | --- | --- |
@@ -46,7 +46,7 @@ The implementation guide owns durable methods and interface requirements, not a 
 | Interactive decision | `src/components/InteractivePseudoCode.astro`, `src/content/startup-code.ts` |
 | Legal content | `src/legal/` |
 
-Astro provides static routing, shared components and Markdown rendering without a client application shell. Only the decision example needs client-side interaction. A single-binary generator was considered, but would require more custom wiring for this interaction and shared structure.
+Astro provides static routing, shared components and Markdown rendering. The startup decision example adds client-side interaction.
 
 ### Local narrative preview
 

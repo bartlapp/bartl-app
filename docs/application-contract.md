@@ -2,9 +2,9 @@
 
 # Application contract
 
-The [philosophy](https://github.com/bartlapp/bartl-app/blob/main/docs/philosophy.md) explains executable operator knowledge, independently usable procedures and shared native startup/migration. This contract defines the corresponding application duties and qualification. Its service-recovery sections define the integration obligations when a complete service is reconstructed or activated; the final section describes the additional goal of automated provider-independent execution. These layers do not prescribe the reference lab's topology or make installation-wide automation a prerequisite for a package. [How to bartlize](https://github.com/bartlapp/bartl-app/blob/main/docs/how-to-bartlize.md) explains implementation and operation. The website renders this document; application packages own their supported configuration, procedures and evidence.
+This contract defines application behavior, independently usable procedures and their qualification. [Service recovery and activation](#service-recovery-and-activation) defines the technical handoff between the package and the operator when replacing an installation. The [philosophy](https://github.com/bartlapp/bartl-app/blob/main/docs/philosophy.md) explains the purpose; [How to bartlize](https://github.com/bartlapp/bartl-app/blob/main/docs/how-to-bartlize.md) explains implementation. Packages own their supported configurations, procedures and release evidence.
 
-People authorize the outcome and accepted risks. The application or its operating package automates the application-specific work a competent administrator would perform using upstream procedures, adding only missing automation and necessary coordination, not a parallel lifecycle. An installation administrator operates the complete customer installation by executing documented commands with its versioned configuration, checking results and controlling source withdrawal and production activation. They must not have to invent missing application machinery. Installation-wide automation is a separate, longer-term goal.
+People choose the destination, version, timing and accepted risk. The application or its operating package executes the application-specific work using supported upstream procedures, adding only missing automation and necessary coordination. The operator supplies the declared environment and coordinates dependencies, source withdrawal and production activation through documented interfaces, without inventing missing application machinery.
 
 ## Application contract and qualification
 
@@ -88,8 +88,6 @@ The backup system stores, protects, retains and retrieves captured data. It need
 - encryption, independent keys and recovery without the source installation;
 - automatable interfaces, detectable incomplete backups and failures, and complete handover to a successor provider.
 
-Desired capabilities are changed-data transfer/storage, deduplication and useful compression, fast restore without manual chain assembly, low operating effort, predictable cost and storage-provider changes that preserve required history.
-
 An external path or object store can meet this boundary if it satisfies the required independence, access, encryption, retention and regulatory conditions. Versioning is insufficient when production credentials can erase every version. A storage label does not establish compliance. No application-aware backup server or workflow platform follows from these requirements.
 
 ### Supported configuration and catalogue evidence
@@ -113,7 +111,7 @@ These cases prescribe no universal test runner. Reuse implementations where resp
 
 ## Service recovery and activation
 
-Application reconstruction needs a usable environment, access paths and enforced production authority. The complete installation must supply them whether a human or automation executes the procedure. Safe activation is a present obligation, not work deferred until an installation controller exists.
+Application reconstruction needs a usable environment, access paths and enforced production authority. The operator supplies these through the infrastructure and dependency interfaces; the package supplies its application-specific procedures and controls.
 
 ### Inputs and authorization
 
@@ -154,13 +152,3 @@ Planned replacement may use confirmed source stop/drain and prevention of uninte
 An isolated candidate may be prepared while the source runs. Before production activation, account for subsequent writes through final capture and reconstruction with renewed checks, or a supported catch-up path, within the authorized data-loss boundary. Selecting an older point accepts only the permitted loss of intervening work, not split-brain or silent merging of abandoned state. If the replacement may have accepted writes or produced effects, do not automatically reactivate the predecessor.
 
 Evidence covers stale access, background effects, interrupted activation and return of the old generation within the claimed failure model. It identifies the active generation and observed enforcement. No universal lease protocol, watchdog or fencing product is prescribed.
-
-## Provider-independent recovery execution contract
-
-The additional, long-term automation goal is to execute the complete authorized service-recovery sequence without manual technical intervention. The current human-operated model need not automate that sequence; its application and service obligations above remain unchanged.
-
-A provider adapter supplies and verifies the target through supported machine interfaces, returning resource identities, endpoints and protected access references. Establish that mapping during provider onboarding before promising hands-free recovery.
-
-Execution retains enough durable intent and observed progress to resume safely or stop without ambiguous ownership or destructive repetition. Missing or inconsistent inputs fail closed. Routine technical steps must not require manual reconstruction; exceptions return the observed state and an explicit decision. Activation remains subject to the service-authority requirements above.
-
-Exercise the complete claim with source access withheld, including provisioning, dependencies and user access. Independent backups alone are insufficient. Automatic incident detection and autonomous failover decisions remain separate service choices, not prerequisites for automatic execution after authorization.
