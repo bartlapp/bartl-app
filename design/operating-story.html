@@ -4,226 +4,189 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>Ein Update. Ein anderer Betriebsweg. · Bartl</title>
+<title>Ein Update anders gedacht · Bartl</title>
 <style>
 @font-face { font-family: Inter; font-style: normal; font-weight: 100 900; font-display: swap; src: url('../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2'); }
 :root { color-scheme: light dark; --fg: light-dark(#18292d,#e6eeef); --muted: light-dark(#53666b,#acbdc1); --border: light-dark(#b8c9cb,#52676c); --surface: light-dark(#f0f5f4,#203237); --accent: light-dark(#35666d,#9cc2c4); --success: light-dark(#28704b,#9bd6b1); --warning: light-dark(#a55c43,#e5a58b); }
 * { box-sizing: border-box; }
-body { margin: 0; font-family: Inter, system-ui, sans-serif; color: var(--fg); line-height: 1.6; }
-button, a { -webkit-tap-highlight-color: transparent; }
-button { font: inherit; color: inherit; cursor: pointer; }
-a { color: var(--accent); text-underline-offset: .25em; }
-:focus-visible { outline: 3px solid var(--accent); outline-offset: 5px; }
+body { margin: 0; color: var(--fg); font-family: Inter, system-ui, sans-serif; }
+header, main, footer { max-width: 1160px; margin: auto; padding-inline: 32px; }
+header { padding-block: 18px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); font-size: .8rem; gap: 16px; }
+header strong { font-size: 1rem; }
+header span, footer { color: var(--muted); }
+main { padding-top: 28px; }
+.eyebrow { color: var(--accent); font-size: .75rem; text-transform: uppercase; letter-spacing: .1em; margin: 0 0 14px; }
+h1 { font-size: clamp(1.7rem,3.5vw,2.7rem); line-height: 1.16; letter-spacing: -.035em; font-weight: 550; margin: 0; max-width: 1000px; min-height: 2.35em; text-wrap: balance; }
+figure { margin: 12px 0 0; }
+svg { display: block; width: 100%; height: auto; overflow: visible; }
+svg text { font-family: Inter, system-ui, sans-serif; fill: var(--fg); font-size: 18px; }
+svg .small { font-size: 15px; fill: var(--muted); }
+svg .label { font-size: 16px; fill: var(--muted); }
+svg .heavy { font-weight: 600; }
+svg .accent-text { fill: var(--accent); }
+svg .success-text { fill: var(--success); }
+.box { fill: var(--surface); stroke: var(--border); stroke-width: 1.5; }
+.paper { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+.boundary { fill: none; stroke: var(--border); stroke-width: 1.5; }
+.link { fill: none; stroke: currentColor; stroke-width: 2.5; color: var(--accent); marker-end: url(#arrow); }
+.reserve { stroke-dasharray: 6 6; color: var(--warning); }
+.person { fill: none; stroke: currentColor; stroke-width: 2; color: var(--accent); }
+.origin { transform: translate(55px,170px); }
+.backup { transform: translate(420px,185px); }
+.target { transform: translate(715px,170px); }
+.people { transform: translate(70px,20px); }
+.release { transform: translate(420px,25px); }
+.operator { transform: translate(425px,385px); }
+.provider-a { transform: translate(30px,125px); }
+.provider-b { transform: translate(690px,125px); }
+.provider-a rect { width: 940px; height: 245px; }
+.provider-b rect { width: 280px; height: 245px; }
+.origin .heavy, .target .heavy { font-size: 16px; }
+.backup .paper + text { font-size: 13px; }
+.mobile { display: none; }
+.backup, .target, .provider-b, .operator, .capture, .update-inplace, .restore-reserve, .reconstruct, .update-target, .users-target, .result, .handover { display: none; }
+[data-frame="2"] .backup, [data-frame="2"] .capture, [data-frame="2"] .update-inplace, [data-frame="2"] .restore-reserve { display: block; }
+[data-frame="3"] .backup, [data-frame="3"] .capture, [data-frame="3"] .target, [data-frame="3"] .reconstruct, [data-frame="3"] .update-target,
+[data-frame="4"] .backup, [data-frame="4"] .target, [data-frame="4"] .reconstruct, [data-frame="4"] .update-target,
+[data-frame="5"] .backup, [data-frame="5"] .target, [data-frame="5"] .reconstruct, [data-frame="5"] .update-target,
+[data-frame="6"] .backup, [data-frame="6"] .target, [data-frame="6"] .reconstruct, [data-frame="6"] .update-target { display: block; }
+[data-frame="4"] .users-origin, [data-frame="5"] .users-origin, [data-frame="6"] .users-origin { display: none; }
+[data-frame="4"] .users-target, [data-frame="5"] .users-target, [data-frame="6"] .users-target { display: block; }
+[data-frame="4"] .origin, [data-frame="5"] .origin, [data-frame="6"] .origin { opacity: .4; }
+[data-frame="4"] .result, [data-frame="6"] .result, [data-frame="6"] .operator, [data-frame="6"] .handover { display: block; }
+[data-frame="5"] .provider-a rect, [data-frame="6"] .provider-a rect { width: 280px; }
+[data-frame="5"] .provider-b, [data-frame="6"] .provider-b { display: block; }
+[data-frame="5"] .backup .box, [data-frame="6"] .backup .box { stroke: var(--accent); }
+[data-frame="2"] .backup .box { stroke-dasharray: 5 5; }
+.target .box { stroke: var(--success); stroke-width: 2; }
+.note { min-height: 2.8em; text-align: center; font-size: .94rem; line-height: 1.45; margin: 10px auto 20px; max-width: 900px; color: var(--muted); }
+.controls { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-top: 1px solid var(--border); padding-block: 18px; }
+button { cursor: pointer; font: inherit; color: inherit; background: transparent; border: 1px solid var(--border); border-radius: 5px; padding: 10px 18px; }
+button:hover { border-color: var(--accent); background: var(--surface); }
+button:disabled { opacity: .35; cursor: default; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+nav { display: flex; gap: 7px; }
+nav button { padding: 8px 12px; font-size: .8rem; }
+nav button[aria-current="step"] { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+a { color: var(--accent); text-underline-offset: .2em; }
+footer { padding-block: 8px 20px; font-size: .75rem; line-height: 1.6; }
 [hidden] { display: none !important; }
-.top, main, footer { max-width: 1160px; margin: auto; padding-inline: 32px; }
-.top { padding-block: 20px; display: flex; justify-content: space-between; gap: 20px; font-size: .8rem; border-bottom: 1px solid var(--border); }
-.top strong { font-size: 1rem; }
-.intro { padding-block: 36px 28px; }
-.eyebrow { margin: 0 0 12px; font-size: .74rem; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); font-weight: 650; }
-h1 { margin: 0 0 14px; font-size: clamp(2rem,4.2vw,3.2rem); line-height: 1.15; letter-spacing: -.045em; font-weight: 550; text-wrap: balance; }
-p { margin: 0; }
-.intro > p:last-child { max-width: 760px; font-size: 1.07rem; }
-.steps { display: flex; gap: 8px; margin-bottom: 26px; }
-.steps button { flex: 1; text-align: left; border: 0; border-bottom: 3px solid var(--border); background: transparent; padding: 12px 14px; font-weight: 550; }
-.steps button span { display: inline-block; margin-right: 12px; color: var(--muted); font-size: .8rem; }
-.steps button[aria-pressed="true"] { background: var(--surface); border-color: var(--accent); }
-.steps button:hover { border-color: var(--accent); }
-.scene { border: 1px solid var(--border); border-radius: 10px; padding: 26px; }
-.scene-heading { min-height: 94px; }
-h2 { font-size: clamp(1.4rem,2.7vw,1.95rem); font-weight: 550; letter-spacing: -.025em; line-height: 1.25; margin: 0 0 10px; text-wrap: balance; }
-.scene-heading p { color: var(--muted); max-width: 860px; }
-.board { display: grid; grid-template-columns: minmax(0,1fr) 42px minmax(0,.85fr) 42px minmax(0,1fr); column-gap: 12px; align-items: center; margin-top: 22px; }
-.location { grid-column: 1 / 6; border: 1px solid var(--border); border-bottom: 0; text-align: center; padding: 5px 10px; font-size: .78rem; color: var(--muted); margin-bottom: 18px; }
-.location-b { display: none; }
-[data-stage="3"] .location-a { grid-column: 1; }
-[data-stage="3"] .location-b { display: block; grid-column: 5; }
-.node { align-self: stretch; min-width: 0; }
-.origin { grid-column: 1; }
-.archive { grid-column: 3; }
-.target { grid-column: 5; }
-.node-label { font-size: .74rem; color: var(--muted); margin-bottom: 9px; }
-.app { padding: 16px; border: 1px solid var(--border); border-radius: 6px; }
-.app-head { display: flex; align-items: center; justify-content: space-between; gap: 5px; font-size: .87rem; font-weight: 600; }
-.version { font-family: ui-monospace, monospace; font-size: .75rem; padding: 2px 5px; background: var(--surface); border-radius: 3px; }
-.document { border: 1px solid var(--border); border-left: 3px solid var(--accent); padding: 10px 12px; margin-top: 16px; font-size: .8rem; }
-.document strong { display: block; }
-.document span { display: block; font-size: .72rem; color: var(--muted); margin-top: 4px; }
-.status { margin-top: 12px; font-size: .76rem; color: var(--muted); }
-.origin .status { color: var(--warning); }
-.archive-box { border-block: 2px solid var(--border); padding: 16px 4px; }
-.archive-box strong { display: block; font-size: .92rem; }
-.archive-box p { margin-top: 10px; font-size: .78rem; color: var(--muted); }
-.archive .document { margin-top: 12px; }
-.flow { position: relative; width: 100%; height: 2px; background: var(--border); }
-.flow::after { content: ''; position: absolute; right: -1px; top: -4px; border-left: 7px solid var(--border); border-block: 5px solid transparent; }
-.flow-in { grid-column: 2; }
-.flow-out { grid-column: 4; }
-.target .app { border: 2px solid var(--accent); }
-.target .status { color: var(--success); }
-[data-stage="1"] .target { visibility: hidden; }
-[data-stage="1"] .flow-out { visibility: hidden; }
-[data-stage="1"] .archive-box { border-block-style: dashed; }
-[data-stage="2"] .archive-box, [data-stage="3"] .archive-box { border-color: var(--accent); }
-[data-stage="2"] .flow-out, [data-stage="3"] .flow-out { background: var(--accent); }
-[data-stage="2"] .flow-out::after, [data-stage="3"] .flow-out::after { border-left-color: var(--accent); }
-[data-stage="3"] .origin .app { border-style: dashed; }
-[data-stage="3"] .flow-in { visibility: hidden; }
-.people { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: center; border-top: 1px solid var(--border); padding-top: 18px; margin-top: 24px; }
-.people-icon { width: 44px; height: 44px; color: var(--accent); }
-.people strong { display: block; font-size: .93rem; }
-.people p { color: var(--muted); font-size: .82rem; }
-[data-stage="3"] .people { border-top-color: var(--success); }
-.explanation { padding: 24px 0 0; }
-.explanation p { max-width: 900px; }
-.explanation .insight { font-size: 1.18rem; line-height: 1.45; font-weight: 550; letter-spacing: -.015em; margin-bottom: 12px; }
-.explanation .detail { color: var(--muted); font-size: .91rem; }
-.controls { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 24px; }
-.controls button { border: 1px solid var(--accent); background: var(--surface); border-radius: 4px; padding: 10px 18px; font-size: .9rem; }
-.controls button:disabled { opacity: .4; cursor: default; }
-.progress { font-size: .8rem; color: var(--muted); }
-.context { max-width: 850px; margin-block: 40px; padding-left: 22px; border-left: 3px solid var(--accent); }
-.context h2 { font-size: 1.35rem; }
-.context p { font-size: .95rem; }
-footer { padding-block: 24px 36px; border-top: 1px solid var(--border); font-size: .78rem; color: var(--muted); }
-noscript p { padding: 20px; border: 1px solid var(--warning); }
-@media (max-width: 700px) {
- .top, main, footer { padding-inline: 20px; }
- .top span { text-align: right; }
- .intro { padding-block: 28px 20px; }
- .steps { gap: 4px; }
- .steps button { font-size: .78rem; padding: 10px 7px; }
- .steps button span { display: block; margin: 0 0 4px; }
- .scene { padding: 18px; }
- .scene-heading { min-height: 0; }
- .board { grid-template-columns: 1fr; gap: 14px; }
- .location-a, [data-stage="3"] .location-a { grid-column: 1; grid-row: 1; margin: 0; }
- .origin { grid-column: 1; grid-row: 2; }
- .flow-in { grid-column: 1; grid-row: 3; }
- .archive { grid-column: 1; grid-row: 4; }
- .flow-out { grid-column: 1; grid-row: 5; }
- [data-stage="3"] .location-b { grid-column: 1; grid-row: 6; margin: 0; }
- .target { grid-column: 1; grid-row: 7; }
- .flow { width: 2px; height: 18px; justify-self: center; }
- .flow::after { right: -4px; top: auto; bottom: -1px; border: 0; border-top: 7px solid var(--border); border-inline: 5px solid transparent; }
- [data-stage="2"] .flow-out::after, [data-stage="3"] .flow-out::after { border-left-color: transparent; border-top-color: var(--accent); }
- [data-stage="1"] .target, [data-stage="1"] .flow-out, [data-stage="3"] .flow-in { display: none; }
- .controls { gap: 8px; }
- .controls button { padding: 10px 12px; }
- .people { gap: 10px; }
+@media(max-width:600px) {
+ header, main, footer { padding-inline: 16px; }
+ header { font-size: .7rem; }
+ main { padding-top: 22px; }
+ h1 { min-height: 3.5em; }
+ .desktop { display: none; }
+ .mobile { display: block; }
+ .origin { transform: translate(15px,155px); }
+ .backup { transform: translate(260px,180px); }
+ .target { transform: translate(15px,390px); }
+ .people { transform: translate(20px,10px); }
+ .release { transform: translate(260px,25px); }
+ .operator { transform: translate(265px,425px); }
+ .provider-a { transform: translate(5px,115px); }
+ .provider-b { transform: translate(5px,355px); }
+ .provider-a rect { width: 390px; height: 450px; }
+ [data-frame="5"] .provider-a rect, [data-frame="6"] .provider-a rect { width: 240px; height: 220px; }
+ .provider-b rect { width: 240px; height: 210px; }
+ svg text { font-size: 17px; }
+ svg .small, svg .label { font-size: 14px; }
+ .note { font-size: .83rem; min-height: 4.3em; }
+ .controls { flex-wrap: wrap; gap: 10px; }
+ .controls > button { padding: 10px 14px; font-size: .85rem; }
+ nav { order: 3; flex-basis: 100%; justify-content: center; }
+ nav button { flex: 1; max-width: 46px; padding: 10px; }
 }
 </style>
 </head>
 <body>
-<header class="top"><strong>Bartl</strong><span>Lokaler Entwurf · illustratives Beispiel</span></header>
-<main>
-<header class="intro">
-<p class="eyebrow">Eine Dokumentenablage bekommt ein Update</p>
-<h1>Die neue Version muß her.<br>Die Dokumente müssen bleiben.</h1>
-<p>Die Mitarbeiter sollen anschließend wie gewohnt weiterarbeiten können. Wie bringen wir die Anwendung auf den neuen Stand?</p>
-</header>
-<noscript><p>Diese lokale Bildergeschichte benötigt JavaScript für den Szenenwechsel. Die vollständige Argumentation steht in der <a href="../docs/philosophy.de.md">Betriebsphilosophie</a>.</p></noscript>
-<nav class="steps" aria-label="Drei Schritte der Bildergeschichte" hidden>
-<button type="button" data-step="1" aria-pressed="true" aria-controls="story"><span>01</span>Die Erwartung</button>
-<button type="button" data-step="2" aria-pressed="false" aria-controls="story"><span>02</span>Die Umkehr</button>
-<button type="button" data-step="3" aria-pressed="false" aria-controls="story"><span>03</span>Der andere Ort</button>
+<header><strong>Bartl</strong><span>Ein Update anders gedacht · Lokaler Entwurf</span></header>
+<main id="deck" data-frame="1">
+<p class="eyebrow" id="chapter">01 / 06 · Die Aufgabe</p>
+<h1 id="headline">Neue Version. Gleiche Dokumente. Weiterarbeiten.</h1>
+<figure>
+<svg id="picture" viewBox="0 0 1000 440" role="img" aria-labelledby="picture-title picture-description">
+<title id="picture-title">Die Dokumentenablage soll eine neue Version bekommen.</title>
+<desc id="picture-description">Menschen arbeiten mit Rechnung 1042 in Version 1 bei Provider A. Version 2 steht bereit.</desc>
+<defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0 0 L7 3.5 L0 7" fill="context-stroke"/></marker></defs>
+<g class="provider-a"><rect class="boundary" rx="8"/><text x="120" y="26" class="label" id="provider-label">Provider A</text></g>
+<g class="provider-b"><rect class="boundary" rx="8"/><text x="160" y="26" class="label">Provider B</text></g>
+<g class="users-origin"><path class="link desktop" d="M95 78 V165"/><path class="link mobile" d="M45 68 V150"/></g>
+<g class="users-target"><path class="link desktop" d="M95 78 V100 H825 V165"/><path class="link mobile" d="M20 68 H0 V465 H10"/></g>
+<g class="capture"><path class="link desktop" d="M280 230 H410"/><path class="link mobile" d="M240 225 H255"/></g>
+<g class="update-inplace"><path class="link desktop" d="M420 52 H335 V190 H285"/><path class="link mobile" d="M260 52 H225 V150"/></g>
+<g class="restore-reserve"><path class="link reserve desktop" d="M420 265 H350 V340 H165 V325"/><path class="link reserve mobile" d="M320 300 V320 H125 V310"/><text class="small desktop" x="315" y="365">Falls es schiefgeht</text><text class="small mobile" x="190" y="346">Rettungsweg</text></g>
+<g class="update-target"><path class="link desktop" d="M550 52 H825 V165"/><path class="link mobile" d="M325 80 H395 V365 H125 V385"/></g>
+<g class="reconstruct"><path class="link desktop" d="M580 235 H710"/><text class="small desktop" x="605" y="218">Aufbauen</text><path class="link mobile" d="M300 300 V350 H100 V385"/><text class="small mobile" x="190" y="330">Aufbauen</text></g>
+<g class="people"><g class="person"><circle cx="20" cy="10" r="7"/><path d="M5 44 V33 A15 15 0 0 1 35 33 V44 M42 5 A7 7 0 0 1 42 19 M44 26 Q58 28 58 44"/></g><text x="73" y="18" class="heavy">Mitarbeiter</text><text x="73" y="40" class="small" id="people-label">Dokumente nutzen</text></g>
+<g class="release"><rect width="130" height="55" rx="27" class="box"/><text x="65" y="23" text-anchor="middle" class="small">Neue Version</text><text x="65" y="44" text-anchor="middle" class="heavy accent-text">v2</text></g>
+<g class="origin"><rect width="225" height="150" rx="6" class="box"/><text x="14" y="27" class="heavy">Dokumentenablage</text><text x="190" y="27" class="small">v1</text><path class="paper" d="M16 48 H195 L209 62 V119 H16 Z M195 48 V62 H209"/><text x="29" y="77">Rechnung 1042</text><path d="M29 90 H145 M29 100 H170" stroke="var(--border)" stroke-width="2"/><text x="14" y="139" class="small" id="origin-state">Laufende Installation</text></g>
+<g class="backup"><rect width="160" height="120" rx="7" class="box desktop"/><rect width="130" height="120" rx="7" class="box mobile"/><text x="12" y="25" class="heavy">Sicherung</text><path class="paper" d="M12 39 H100 L112 51 V84 H12 Z M100 39 V51 H112"/><text x="21" y="67" class="small">1042 + Daten</text><text x="12" y="106" class="small" id="backup-state">Rettungsweg</text></g>
+<g class="target"><rect width="225" height="150" rx="6" class="box"/><text x="14" y="27" class="heavy">Dokumentenablage</text><text x="190" y="27" class="small success-text">v2</text><path class="paper" d="M16 48 H195 L209 62 V119 H16 Z M195 48 V62 H209"/><text x="29" y="77">Rechnung 1042</text><path d="M29 90 H145 M29 100 H170" stroke="var(--border)" stroke-width="2"/><text x="14" y="139" class="small success-text" id="target-state">Aufgebaut und geprüft</text><g class="result"><path d="M174 98 l8 8 16 -20" fill="none" stroke="var(--success)" stroke-width="3"/></g></g>
+<g class="operator"><g class="person"><circle cx="16" cy="8" r="6"/><path d="M3 35 V28 A13 13 0 0 1 29 28 V35"/></g><text x="40" y="14" class="small">Verantwortete</text><text x="40" y="34" class="small">Übernahme</text></g>
+<g class="handover"><path class="link desktop" d="M615 403 H650 V335 H710"/><path class="link mobile" d="M270 480 H245"/></g>
+<g class="result"><text class="success-text desktop" x="715" y="410">Prüfvermerk gespeichert.</text><text class="success-text mobile" x="15" y="595">Prüfvermerk gespeichert.</text></g>
+</svg>
+<figcaption class="note" id="note">Eine neue Softwareversion steht bereit. Die benötigte Arbeit bleibt dieselbe.</figcaption>
+</figure>
+<div class="controls" hidden>
+<button type="button" id="previous" disabled>Zurück</button>
+<nav aria-label="Bilder der Geschichte">
+<button type="button" data-go="0" aria-label="Bild 1: Die Aufgabe" aria-current="step">1</button>
+<button type="button" data-go="1" aria-label="Bild 2: Die Erwartung">2</button>
+<button type="button" data-go="2" aria-label="Bild 3: Die Umkehr">3</button>
+<button type="button" data-go="3" aria-label="Bild 4: Die Übernahme">4</button>
+<button type="button" data-go="4" aria-label="Bild 5: Der andere Ort">5</button>
+<button type="button" data-go="5" aria-label="Bild 6: Die Leistung">6</button>
 </nav>
-<section id="story" data-stage="1" aria-labelledby="scene-title">
-<div class="scene">
-<header class="scene-heading">
-<h2 id="scene-title">Das Update ist der Plan. Das Backup wartet.</h2>
-<p id="scene-summary">Wir sichern die Daten und ändern dann die laufende Installation. Wenn etwas schiefgeht, brauchen wir den Wiederherstellungsweg.</p>
-</header>
-<div class="board">
-<div class="location location-a">Provider A</div>
-<div class="location location-b">Provider B</div>
-<div class="node origin">
-<p class="node-label" id="origin-label">Hier soll das Update stattfinden</p>
-<div class="app"><div class="app-head">Dokumentenablage <span class="version">v1</span></div><div class="document"><strong>Rechnung 1042</strong><span>Dokument · Metadaten · Berechtigungen</span></div><p class="status" id="origin-status">Geplant: diese Installation auf v2 ändern.</p></div>
+<button type="button" id="next">Weiter</button>
 </div>
-<div class="flow flow-in" aria-hidden="true"></div>
-<div class="node archive">
-<p class="node-label" id="backup-label">Für den Fehlerfall bereitgelegt</p>
-<div class="archive-box"><strong>Konsistente Sicherung</strong><div class="document"><strong>Rechnung 1042</strong><span>mit zugehörigem Anwendungszustand</span></div><p id="backup-status">Wiederherstellung als Rettungsweg.</p></div>
-</div>
-<div class="flow flow-out" aria-hidden="true"></div>
-<div class="node target">
-<p class="node-label" id="target-label">Aus der Sicherung aufgebaut</p>
-<div class="app"><div class="app-head">Dokumentenablage <span class="version">v2</span></div><div class="document"><strong>Rechnung 1042</strong><span>Dokument · Metadaten · Berechtigungen</span></div><p class="status" id="target-status">Wiederhergestellt, aktualisiert und geprüft.</p></div>
-</div>
-</div>
-<div class="people">
-<svg class="people-icon" viewBox="0 0 44 44" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="16" cy="12" r="5"/><path d="M5 35v-7a11 11 0 0 1 22 0v7M30 8a5 5 0 0 1 0 10M32 23a9 9 0 0 1 7 9v3"/></g></svg>
-<div><strong id="people-title">Die Arbeit hängt noch an der bisherigen Installation.</strong><p id="people-detail">Zugänge, Dokumente und angebundene Dienste werden dort genutzt.</p></div>
-</div>
-</div>
-<div class="explanation" aria-live="polite" aria-atomic="true">
-<p class="insight" id="insight">Aber warum verändern wir überhaupt die bestehende Installation?</p>
-<p class="detail" id="detail">Wir ändern unsere Systeme ständig. Wiederherstellung behandeln wir dagegen als Ausnahme. Ausgerechnet der Weg, auf den wir unter den schwierigsten Bedingungen angewiesen sind, wird im Alltag am wenigsten benutzt.</p>
-</div>
-<div class="controls" hidden><button type="button" id="previous" disabled>Zurück</button><span class="progress" id="progress">1 von 3</span><button type="button" id="next">Den Ersatz aufbauen</button></div>
-</section>
-<section class="context" aria-labelledby="context-title">
-<h2 id="context-title">Wir brauchen die Leistung, nicht ihren heutigen Aufbau.</h2>
-<p>Diese Bildergeschichte zeigt eine Betriebsentscheidung aus Bartls <a href="../docs/philosophy.de.md">Sechspunktbogen</a>. Die gemeinsame technische Arbeit von Installation, Update und Wiederherstellung wird entwickelt, geprüft und im Alltag benutzt. Das ausführbare Betriebswissen wird Teil der gelieferten Lösung.</p>
-</section>
+<noscript><p>Für die Bildfolge JavaScript aktivieren. Die <a href="../docs/philosophy.de.md">Betriebsphilosophie</a> ist ohne JavaScript lesbar.</p></noscript>
 </main>
-<footer>Illustration, kein Betriebsnachweis für einen bestimmten Dokumentendienst. Lokaler Darstellungsentwurf außerhalb der Website-Routen. Die <a href="../docs/philosophy.de.md">Betriebsphilosophie</a> bleibt die inhaltliche Grundlage.</footer>
+<footer>Illustratives Beispiel, kein Betriebsnachweis. <a href="../docs/philosophy.de.md">Der vollständige Sechspunktbogen</a> · Navigation auch mit den Pfeiltasten.</footer>
 <script>
-const stages = [
- {
-  title: 'Das Update ist der Plan. Das Backup wartet.',
-  summary: 'Wir sichern die Daten und ändern dann die laufende Installation. Wenn etwas schiefgeht, brauchen wir den Wiederherstellungsweg.',
-  originLabel: 'Hier soll das Update stattfinden', originStatus: 'Geplant: diese Installation auf v2 ändern.',
-  backupLabel: 'Für den Fehlerfall bereitgelegt', backupStatus: 'Wiederherstellung als Rettungsweg.',
-  targetLabel: 'Aus der Sicherung aufgebaut', targetStatus: 'Wiederhergestellt, aktualisiert und geprüft.',
-  peopleTitle: 'Die Arbeit hängt noch an der bisherigen Installation.', peopleDetail: 'Zugänge, Dokumente und angebundene Dienste werden dort genutzt.',
-  insight: 'Aber warum verändern wir überhaupt die bestehende Installation?',
-  detail: 'Wir ändern unsere Systeme ständig. Wiederherstellung behandeln wir dagegen als Ausnahme. Ausgerechnet der Weg, auf den wir unter den schwierigsten Bedingungen angewiesen sind, wird im Alltag am wenigsten benutzt.',
-  next: 'Den Ersatz aufbauen'
- },
- {
-  title: 'Das Backup liefert die nächste Installation.',
-  summary: 'Statt die laufende Installation zu verändern, bauen wir daneben die neue Version auf. Sie stellt den gesicherten Zustand wieder her, migriert ihn und wird geprüft.',
-  originLabel: 'Die bisherige Installation', originStatus: 'Bleibt bei v1. Wird anschließend abgelöst.',
-  backupLabel: 'Eingabe für das gewöhnliche Update', backupStatus: 'Wiederherstellen + unterstützte Migration. Das Wissen dafür wird mitgeliefert.',
-  targetLabel: 'Hier entsteht die nächste Version', targetStatus: 'Dokumente, Berechtigungen und Funktionen geprüft.',
-  peopleTitle: 'Der geprüfte Ersatz übernimmt die Arbeit.', peopleDetail: 'Vor der Übernahme beenden wir die Schreibzugriffe an der alten Installation. Wir übernehmen und prüfen den letzten konsistenten Stand, bevor wir den Ersatz freigeben.',
-  insight: 'Der Wiederherstellungsweg ist nicht mehr nur die Rettung nach dem Update. Er stellt das Update her.',
-  detail: 'Der Administrator entscheidet über Version, Ziel und Zeitpunkt. Die gelieferte Lösung kennt ihre Daten und die unterstützten Übergänge. Er muß diese internen Schritte nicht selbst zusammensetzen. Dieselbe gepflegte Implementierung wird bei den nächsten Ersatzupdates wieder benutzt.',
-  next: 'Warum beim selben Provider?'
- },
- {
-  title: 'Derselbe Ersatz. Ein anderer Betriebsort.',
-  summary: 'Wir bauen den Ersatz bei Provider B auf. Derselbe Wiederherstellungsweg wird benutzt; die Zielumgebung stellt die benötigten Fähigkeiten bereit.',
-  originLabel: 'Der bisherige Betriebsort', originStatus: 'Für den weiteren Betrieb nicht mehr gebraucht.',
-  backupLabel: 'Unabhängig verfügbar', backupStatus: 'Sicherung, Schlüssel, Release, Konfiguration und ausführbare Verfahren stehen bereit.',
-  targetLabel: 'Derselbe Wiederaufbau bei Provider B', targetStatus: 'Nutzerzugang und benötigte Dienste funktionieren.',
-  peopleTitle: 'Angemeldet. Rechnung 1042 geöffnet. Weitergearbeitet.', peopleDetail: 'Der neue Prüfvermerk wird bei Provider B gespeichert. Die Mitarbeiter brauchen die alte Installation nicht mehr.',
-  insight: 'Wir erhalten nicht nur eine Installation. Wir erhalten die Fähigkeit, die benötigte Leistung neu aufzubauen.',
-  detail: 'Die Anwendung liefert die ausführbaren Verfahren. Die Infrastruktur liefert Kapazität und Erreichbarkeit. Die Organisation sichert Zugänge, Befugnisse, Mittel und Verantwortung. Dieses Zusammenwirken wird innerhalb der vereinbarten Zeit-, Datenverlust- und Schutzgrenzen nachgewiesen und im Betrieb erhalten.',
-  next: 'Von vorn ansehen'
- }
+const frames = [
+ {name:'Die Aufgabe', title:'Neue Version. Gleiche Dokumente. Weiterarbeiten.', note:'Eine neue Softwareversion steht bereit. Die benötigte Arbeit bleibt dieselbe.', description:'Menschen arbeiten mit Rechnung 1042 in Version 1 bei Provider A. Version 2 steht bereit.'},
+ {name:'Die Erwartung', title:'Ändern. Und hoffen, daß wir den Rückweg nicht brauchen.', note:'Das Update verändert die laufende Installation. Die Sicherung wartet auf den Fehlerfall.', description:'Die neue Version führt zur bestehenden Installation. Ein gestrichelter Rettungsweg führt von der Sicherung dorthin zurück.'},
+ {name:'Die Umkehr', title:'Warum nicht mit dem Wiederherstellungsweg die nächste Version herstellen?', note:'Die gelieferte Lösung stellt die Daten wieder her, migriert sie und prüft das Ergebnis.', description:'Die alte Installation bleibt auf Version 1. Sicherung und Version 2 führen stattdessen zu einer neu aufgebauten, geprüften Installation mit derselben Rechnung.'},
+ {name:'Die Übernahme', title:'Der Rettungsweg wird zum gewöhnlichen Betriebsweg.', note:'Schreibzugriffe beenden. Letzten Stand übernehmen und prüfen. Den Ersatz freigeben.', description:'Die Mitarbeiter nutzen nun die geprüfte neue Installation. Rechnung 1042 ist vorhanden; ein neuer Prüfvermerk wird gespeichert. Die alte Installation tritt zurück.'},
+ {name:'Der andere Ort', title:'Warum muß der Ersatz beim bisherigen Provider entstehen?', note:'Sicherung, Schlüssel und Verfahren stehen unabhängig bereit. Provider B liefert die passende Umgebung.', description:'Die Providergrenze verändert sich. Die alte Installation bleibt bei A, der Ersatz entsteht mit demselben Verfahren bei B. Die Eingaben liegen unabhängig bereit.'},
+ {name:'Die Leistung', title:'Nicht nur Software liefern. Die Fähigkeit zu ihrem Betrieb mitliefern.', note:'Anwendung, Infrastruktur und Organisation ermöglichen gemeinsam die weitere Arbeit innerhalb der vereinbarten Grenzen.', description:'Mitarbeiter arbeiten bei Provider B mit ihren Dokumenten weiter. Die Anwendung hat den Zustand hergestellt, die Infrastruktur trägt den Dienst, die Organisation verantwortet die Übernahme.'}
 ];
-const story = document.querySelector('#story');
-const buttons = [...document.querySelectorAll('[data-step]')];
-const fields = { title: 'scene-title', summary: 'scene-summary', originLabel: 'origin-label', originStatus: 'origin-status', backupLabel: 'backup-label', backupStatus: 'backup-status', targetLabel: 'target-label', targetStatus: 'target-status', peopleTitle: 'people-title', peopleDetail: 'people-detail', insight: 'insight', detail: 'detail', next: 'next' };
-let current = 0;
-function showStage(index) {
- current = index;
- story.dataset.stage = String(index + 1);
- for (const [field, id] of Object.entries(fields)) document.getElementById(id).textContent = stages[index][field];
- buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
- document.querySelector('#previous').disabled = index === 0;
- document.querySelector('#progress').textContent = `${index + 1} von ${stages.length}`;
+const deck=document.querySelector('#deck');
+const picture=document.querySelector('#picture');
+const mobile=matchMedia('(max-width:600px)');
+function fitPicture(){picture.setAttribute('viewBox',mobile.matches?'0 0 400 615':'0 0 1000 440');}
+mobile.addEventListener('change',fitPicture);
+fitPicture();
+let current=0;
+function show(index){
+ current=index;
+ const frame=frames[index];
+ deck.dataset.frame=String(index+1);
+ document.querySelector('#chapter').textContent=`0${index+1} / 06 · ${frame.name}`;
+ document.querySelector('#headline').textContent=frame.title;
+ document.querySelector('#note').textContent=frame.note;
+ document.querySelector('#picture-title').textContent=frame.title;
+ document.querySelector('#picture-description').textContent=frame.description;
+ document.querySelector('#people-label').textContent=index>=3?'Weiterarbeiten':'Dokumente nutzen';
+ document.querySelector('#origin-state').textContent=index>=3?'Abgelöst':'Laufende Installation';
+ document.querySelector('#backup-state').textContent=index>=4?'Unabhängig':index>=2?'Update-Basis':'Rettungsweg';
+ document.querySelector('#target-state').textContent=index===3||index===5?'Genutzt und fortgeführt':'Aufgebaut und geprüft';
+ document.querySelector('#previous').disabled=index===0;
+ document.querySelector('#next').textContent=index===5?'Von vorn':'Weiter';
+ document.querySelectorAll('[data-go]').forEach((button,i)=>{if(i===index)button.setAttribute('aria-current','step');else button.removeAttribute('aria-current');});
 }
-buttons.forEach((button, index) => button.addEventListener('click', () => showStage(index)));
-document.querySelector('#previous').addEventListener('click', () => showStage(current - 1));
-document.querySelector('#next').addEventListener('click', () => {
- showStage((current + 1) % stages.length);
- story.scrollIntoView({ block: 'start' });
+document.querySelectorAll('[data-go]').forEach(button=>button.addEventListener('click',()=>show(Number(button.dataset.go))));
+document.querySelector('#previous').addEventListener('click',()=>show(Math.max(0,current-1)));
+document.querySelector('#next').addEventListener('click',()=>show((current+1)%frames.length));
+document.addEventListener('keydown',event=>{
+ if(event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+ if(event.key==='ArrowRight'){event.preventDefault();show(Math.min(frames.length-1,current+1));}
+ if(event.key==='ArrowLeft'){event.preventDefault();show(Math.max(0,current-1));}
 });
-document.querySelector('.steps').hidden = false;
-document.querySelector('.controls').hidden = false;
+document.querySelector('.controls').hidden=false;
+document.querySelector('#headline').setAttribute('aria-live','polite');
 </script>
 </body>
 </html>
