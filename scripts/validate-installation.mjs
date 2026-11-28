@@ -184,7 +184,7 @@ function validateReferences(record, errors) {
     if (placements.has(target)) fail(pointer('deployments', id), `Helm target already selected by deployment ${JSON.stringify(placements.get(target))}`);
     else placements.set(target, id);
     const selectedPackage = record.packages?.[deployment.package];
-    if (['oci://ghcr.io/bartlapp/bartl-keycloak', 'oci://ghcr.io/bartlapp/bartl-restic'].includes(selectedPackage?.chart)) {
+    if (['oci://ghcr.io/bartlapp/bartl-keycloak', 'oci://ghcr.io/bartlapp/bartl-restic', 'oci://ghcr.io/bartlapp/bartl-forgejo'].includes(selectedPackage?.chart)) {
       const service = record.services?.[deployment.instance];
       const operation = record.operations?.deployments?.[id];
       for (const field of ['running', 'replicas']) {

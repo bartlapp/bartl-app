@@ -121,13 +121,13 @@ test('accepts deployments, replacement targets and operation intent', () => {
 });
 
 test('rejects CR-owned runtime values without breaking other packages replica overrides', () => {
-  for (const chart of ['oci://ghcr.io/bartlapp/bartl-paperless', 'oci://ghcr.io/bartlapp/bartl-forgejo']) {
+  for (const chart of ['oci://ghcr.io/bartlapp/bartl-paperless']) {
     const record = application();
     record.packages.app.chart = chart;
     record.operations = { deployments: { app: { replicas: 0 } } };
     valid(record);
   }
-  for (const chart of ['oci://ghcr.io/bartlapp/bartl-keycloak', 'oci://ghcr.io/bartlapp/bartl-restic']) {
+  for (const chart of ['oci://ghcr.io/bartlapp/bartl-keycloak', 'oci://ghcr.io/bartlapp/bartl-restic', 'oci://ghcr.io/bartlapp/bartl-forgejo']) {
     const runtimeOwned = () => {
       const record = application();
       record.packages.app.chart = chart;

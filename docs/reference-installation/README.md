@@ -12,7 +12,7 @@ Run the workstation's [common check](../operator-workstation.md#check-the-workst
 
 The administrator and A must have distinct, verified public source addresses. A first acts as the denied Paperless client, then becomes an allowed acceptance client; no fourth host or additional client location is required. During the denial test A reaches C through the existing firewall rule but must receive HTTP 403 from the application allowlist. Confirm released artifacts, protected input custody, capacity and the agreed spending/lifetime/teardown scope before provisioning; no local source candidate substitutes for a selected public release.
 
-After initializing the working directory below, prepare the [test CA bundle](#prepare-test-client-trust) before provisioning. Paperless 0.2.1 and Forgejo 0.2.3 pin the rebuilt images implementing the linked native trust handoffs; Paperless 0.2.0 and Forgejo 0.2.2 do not. Changing the issuer URL alone does not satisfy this prerequisite.
+After initializing the working directory below, prepare the [test CA bundle](#prepare-test-client-trust) before provisioning. The selected Paperless and Forgejo releases supply the linked native client-trust handoffs. Changing the issuer URL alone does not establish trust in staging certificates.
 
 ```bash
 set -euo pipefail
@@ -208,9 +208,9 @@ Create deployments only through their package's new-installation procedure: Rest
 | Forgejo | `forgejo` | `cluster-2` | `forgejo` | `forgejo` |
 | Paperless | `paperless` | `cluster-2` | `paperless` | `paperless` |
 
-The current procedures use directory selectors and normalized disposable chart caches. Fresh installation/replacement selects an exact artifact; static configuration work reacquires its recorded version when needed. Native application versions remain separate choices. Pass the selected `deployment` to the package chart for placement and static declarations. For v1alpha2 Keycloak and Restic, runtime intent lives only in the CR; chart selection must not project operational runtime intent.
+The current procedures use directory selectors and normalized disposable chart caches. Fresh installation/replacement selects an exact artifact; static configuration work reacquires its recorded version when needed. Native application versions remain separate choices. Pass the selected `deployment` to the package chart for placement and static declarations. For v1alpha2 Keycloak, Restic and Forgejo, runtime intent lives only in the CR; chart selection must not project operational runtime intent.
 
-The current package callers select Keycloak `0.9.0-dev.7`, Paperless `0.3.0-dev.10` and Restic `0.4.0-dev.2` explicitly through their matching procedures. Their accepted standalone profiles do not qualify this changed composition. Forgejo `0.2.3` retains its published interface and evidence, with runtime-ownership and standalone-procedure alignment still outstanding. Keep the earlier qualification matrix below bound to its recorded versions; do not substitute it for acceptance of this package set.
+The current package callers select Keycloak `0.9.0-dev.7`, Paperless `0.3.0-dev.10`, Restic `0.4.0-dev.2` and Forgejo `0.3.0-dev.4` explicitly through their matching procedures. Their accepted standalone profiles do not qualify this changed composition. Keep the earlier qualification matrix below bound to its recorded versions; do not substitute it for acceptance of this package set.
 
 See [Qualification](#qualification) for the exercised immutable artifacts, outcomes and limits.
 
