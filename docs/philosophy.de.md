@@ -70,7 +70,7 @@ Die Arbeit dieses Administrators über die vollständige Kundeninstallation hinw
 
 Wo die Arbeit dieselbe ist, werden dieselbe Logik und geprüfte Artefakte verwendet. Eine Korrektur gehört in diese gemeinsame Implementierung, damit der nächste Administrator sie nicht erneut entdecken muß. Ausnahmen können Urteilsvermögen erfordern. Gewöhnliche Fälle, die wiederholt als Ausnahmen bezeichnet werden, weisen auf unfertiges Engineering hin.
 
-Wir müssen nicht alles selbst betreiben, aber beurteilen und ersetzen können, was wir einkaufen. Ein Nachfolger muß die Umgebung ohne Abhängigkeit von der zentralen Maschinerie des bisherigen Dienstleisters betreiben können. Der Austausch eines Dienstleisters beseitigt nicht zwangsläufig eine Abhängigkeit vom Softwarehersteller. Die Alternative muß die entscheidende Abhängigkeit adressieren.
+Wir müssen nicht alles selbst betreiben, aber beurteilen und ersetzen können, was wir einkaufen. Ein Nachfolger muß die Umgebung ohne Abhängigkeit von der zentralen Maschinerie des bisherigen Dienstleisters betreiben können.
 
 ### Wie werden die Beiträge zu einem funktionierenden Service?
 

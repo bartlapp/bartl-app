@@ -70,7 +70,7 @@ Automating that administrator's work across the complete customer installation w
 
 Use the same logic and verified artifacts wherever the work is the same. A correction belongs in that shared implementation so the next administrator does not have to rediscover it. Exceptions can require judgment; ordinary cases repeatedly labelled exceptions indicate unfinished engineering.
 
-We need not operate everything ourselves, but must retain the ability to judge and replace what we buy. A successor must be able to operate the environment without depending on the former service provider's central machinery. Replacing a service provider does not necessarily remove a dependency on the software manufacturer; the alternative must address the dependency that matters.
+We need not operate everything ourselves, but must retain the ability to judge and replace what we buy. A successor must be able to operate the environment without depending on the former service provider's central machinery.
 
 ### How do the contributions become a working service?
 
