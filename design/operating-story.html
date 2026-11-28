@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Den Betrieb entwickeln · Bartl · Lokaler Entwurf</title>
+<style>
+@font-face { font-family: Inter; font-style: normal; font-weight: 100 900; font-display: swap; src: url('../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2'); }
+:root { color-scheme: light dark; --fg: light-dark(#18292d,#e6eeef); --muted: light-dark(#53666b,#acbdc1); --border: light-dark(#b8c9cb,#52676c); --surface: light-dark(#f0f5f4,#203237); --accent: light-dark(#35666d,#9cc2c4); --success: light-dark(#28704b,#9bd6b1); --warning: light-dark(#a55c43,#e5a58b); }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Inter, system-ui, sans-serif; color: var(--fg); line-height: 1.65; }
+a { color: var(--accent); text-underline-offset: .25em; }
+a:focus-visible { outline: 3px solid var(--accent); outline-offset: 5px; }
+.top { max-width: 1160px; padding: 22px 32px; margin: auto; display: flex; justify-content: space-between; gap: 20px; border-bottom: 1px solid var(--border); font-size: .8rem; }
+.top strong { font-size: 1rem; }
+main { max-width: 1160px; padding: 0 32px; margin: auto; }
+.intro { padding: 70px 0 60px; max-width: 900px; }
+.eyebrow { color: var(--accent); font-size: .74rem; text-transform: uppercase; letter-spacing: .13em; font-weight: 650; margin: 0 0 18px; }
+h1 { font-size: clamp(2.2rem, 4.7vw, 3.7rem); letter-spacing: -.045em; line-height: 1.13; font-weight: 550; margin: 0 0 24px; text-wrap: balance; }
+h2 { font-size: clamp(1.7rem, 3.4vw, 2.6rem); line-height: 1.18; letter-spacing: -.035em; font-weight: 550; max-width: 930px; margin: 0 0 25px; text-wrap: balance; }
+p { margin: 0 0 18px; }
+.lead { font-size: 1.2rem; max-width: 760px; }
+.tension { margin-top: 35px; padding-left: 24px; border-left: 3px solid var(--warning); max-width: 780px; }
+.tension strong { font-size: 1.15rem; }
+.chapter { padding: 56px 0 65px; border-top: 1px solid var(--border); }
+.prose { max-width: 780px; font-size: 1.06rem; }
+.prose strong { font-weight: 650; }
+figure { margin: 35px 0; }
+.visual { border: 1px solid var(--border); border-radius: 8px; padding: 28px; background: var(--surface); }
+figcaption, .small { color: var(--muted); font-size: .85rem; line-height: 1.55; }
+figcaption { margin-top: 14px; max-width: 850px; }
+.label { color: var(--muted); font-size: .72rem; letter-spacing: .07em; text-transform: uppercase; font-weight: 650; margin-bottom: 10px; }
+.route { display: grid; grid-template-columns: 1fr 34px 1.15fr 34px 1fr; gap: 12px; align-items: center; }
+.inputs { display: grid; gap: 12px; }
+.input { border-left: 3px solid var(--border); padding: 8px 14px; font-size: .9rem; }
+.input strong, .input span { display: block; }
+.input span { color: var(--muted); font-size: .82rem; }
+.arrow { color: var(--accent); text-align: center; font-size: 1.8rem; }
+.engine { border: 2px solid var(--accent); padding: 20px; border-radius: 5px; }
+.engine strong { display: block; font-size: 1.12rem; line-height: 1.35; }
+.engine .code { border-top: 1px solid var(--border); margin-top: 14px; padding-top: 12px; font-family: ui-monospace, monospace; font-size: .8rem; }
+.engine .code span { display: block; }
+.engine .maintain { font-size: .78rem; color: var(--accent); margin-top: 14px; }
+.app { border: 1px solid var(--accent); border-radius: 6px; padding: 16px; }
+.app-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; font-size: .85rem; font-weight: 650; }
+.version { font-family: ui-monospace, monospace; font-size: .75rem; border: 1px solid var(--border); border-radius: 3px; padding: 1px 5px; white-space: nowrap; }
+.document { border: 1px solid var(--border); padding: 12px; margin: 0 0 12px; font-size: .78rem; }
+.document strong { display: block; }
+.document .lines { margin-top: 10px; height: 16px; background: repeating-linear-gradient(to bottom, var(--border) 0, var(--border) 1px, transparent 1px, transparent 7px); max-width: 85%; }
+.state { color: var(--muted); font-size: .75rem; }
+.result { font-size: 1rem; font-weight: 600; margin-top: 16px; }
+.engine-ribbon { border-bottom: 1px solid var(--border); padding-bottom: 18px; margin-bottom: 24px; display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: baseline; }
+.engine-ribbon strong { color: var(--accent); }
+.engine-ribbon span { color: var(--muted); font-size: .85rem; }
+.replace { display: grid; grid-template-columns: 1fr 36px 1.15fr 36px 1fr; gap: 12px; align-items: center; }
+.backup { border-block: 2px solid var(--accent); padding: 16px 8px; text-align: center; font-size: .87rem; }
+.backup strong { display: block; }
+.backup span { color: var(--muted); font-size: .78rem; }
+.acceptance { margin-top: 12px; font-size: .8rem; color: var(--success); }
+.takeover { margin-top: 25px; padding-top: 20px; border-top: 1px solid var(--border); display: grid; grid-template-columns: 1fr 1fr; gap: 24px; font-size: .88rem; }
+.takeover strong { display: block; }
+.takeover .next { border-left: 3px solid var(--success); padding-left: 18px; }
+.punch { margin: 28px 0 0; font-size: clamp(1.3rem, 2.3vw, 1.8rem); font-weight: 550; line-height: 1.35; max-width: 850px; letter-spacing: -.02em; }
+.exit { display: grid; grid-template-columns: .85fr 1.3fr 1fr; gap: 25px; align-items: stretch; }
+.provider { border: 1px solid var(--border); border-radius: 5px; padding: 18px; }
+.provider.lost { border-style: dashed; color: var(--muted); }
+.provider.lost .app { border-style: dashed; border-color: var(--border); }
+.lost-label { color: var(--warning); font-size: .85rem; font-weight: 600; margin-top: 18px; }
+.independent { grid-column: 2 / 4; border-bottom: 2px solid var(--accent); padding-bottom: 15px; font-size: .87rem; }
+.independent strong { color: var(--accent); display: block; }
+.down { text-align: center; color: var(--accent); }
+.people { display: flex; flex-direction: column; justify-content: center; gap: 20px; font-size: .88rem; }
+.connection { position: relative; border-left: 2px solid var(--accent); padding-left: 16px; }
+.connection::before { content: ""; position: absolute; width: 25px; left: -27px; top: 50%; border-top: 2px solid var(--accent); }
+.connection strong { display: block; }
+.connection span { color: var(--muted); font-size: .8rem; }
+.conditions { padding-top: 20px; margin-top: 25px; border-top: 1px solid var(--border); font-size: .85rem; }
+.outlook { padding: 45px 0 65px; border-top: 1px solid var(--border); }
+.outlook h2 { max-width: 800px; }
+footer { border-top: 1px solid var(--border); padding: 24px 0 40px; color: var(--muted); font-size: .8rem; }
+@media(max-width: 720px) {
+ main { padding-inline: 20px; } .top { padding-inline: 20px; } .intro { padding-block: 42px; } .chapter { padding-block: 38px; }
+ .visual { padding: 18px; } .route, .replace { grid-template-columns: 1fr; gap: 15px; }
+ .arrow { transform: rotate(90deg); line-height: 1; } .inputs { grid-template-columns: 1fr; }
+ .exit { grid-template-columns: 1fr; gap: 18px; } .independent { grid-column: auto; grid-row: 2; }
+ .exit .spacer { display: none; } .takeover { grid-template-columns: 1fr; }
+ .connection::before { display: none; }
+ .engine-ribbon { display: block; } .engine-ribbon span { display: block; margin-top: 7px; }
+ .top span { text-align: right; } .lead { font-size: 1.08rem; }
+}
+@media print { :root { color-scheme: light; } .top, footer { display: none; } .chapter { break-before: page; } figure { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<header class="top"><strong>Bartl</strong><span>Lokaler Darstellungsentwurf · nicht veröffentlicht</span></header>
+<main>
+<header class="intro">
+<p class="eyebrow">Wie sähe IT-Betrieb aus, wenn wir Resilienz und Souveränität ernst nähmen?</p>
+<h1>Wir brauchen die Leistung,<br>nicht ihren heutigen Aufbau.</h1>
+<p class="lead">Sicher, verläßlich und wirtschaftlich. Auch wenn etwas ausfällt oder nicht mehr benutzt werden darf oder soll.</p>
+<div class="tension"><p><strong>Wir ändern unsere Systeme ständig. Wiederherstellung behandeln wir dagegen als Ausnahme.</strong></p><p>Ausgerechnet der Weg, auf den wir unter den schwierigsten Bedingungen angewiesen sind, wird im Alltag am wenigsten benutzt.</p></div>
+</header>
+<section class="chapter" aria-labelledby="common">
+<p class="eyebrow">Die gemeinsame Arbeit erkennen</p>
+<h2 id="common">Dabei stellen Installation, Update und Wiederherstellung weitgehend dieselbe technische Arbeit dar.</h2>
+<div class="prose"><p>Das Zusammenbringen von Anwendung, Konfiguration, Daten und Erreichbarkeit. Maschinenbedienbare Schnittstellen ermöglichen, Anwendung, Infrastruktur und Betriebsverfahren gemeinsam als Code zu entwickeln.</p></div>
+<figure>
+<div class="visual route" role="img" aria-label="Installation, Update und Wiederherstellung verwenden dieselbe gepflegte Implementierung mit unterschiedlichen Eingaben. Daraus entsteht eine nutzbare Anwendung mit Anfangszustand oder wiederhergestellten Daten.">
+<div class="inputs">
+<div class="input"><strong>Installation</strong><span>Release + Konfiguration<br>Anfangszustand</span></div>
+<div class="input"><strong>Update</strong><span>Zielrelease + Konfiguration<br>gesicherter Zustand</span></div>
+<div class="input"><strong>Wiederherstellung</strong><span>Release + Konfiguration<br>gesicherter Zustand</span></div>
+</div>
+<div class="arrow" aria-hidden="true">→</div>
+<div class="engine"><div class="label">Gemeinsame Implementierung</div><strong>Ausführbares<br>Betriebswissen</strong><div class="code"><span>Zustand herstellen</span><span>Version zusammenführen</span><span>Ergebnis prüfen</span></div><div class="maintain">entwickeln · versionieren · prüfen · verbessern</div></div>
+<div class="arrow" aria-hidden="true">→</div>
+<div><div class="app"><div class="app-header">Anwendung <span class="version">Release</span></div><div class="document"><strong>Anfangszustand oder Daten</strong><div class="lines"></div></div><div class="state">mit Konfiguration und Erreichbarkeit</div></div><div class="result">Nutzbare Leistung</div></div>
+</div>
+<figcaption>Unterschiedliche Anlässe, gemeinsame technische Arbeit. Die Verfahren kennen die unterstützten Zustände und Versionsübergänge; sie sind keine drei Anleitungen, die der Betreiber von Hand zusammensetzen muß.</figcaption>
+</figure>
+<div class="prose"><p>Damit wenden wir Software Engineering auf den Betrieb an: versionieren, prüfen und verbessern, statt dieselbe Spezialarbeit immer wieder von Hand auszuführen.</p><p><strong>Das ausführbare Betriebswissen wird Teil der gelieferten Lösung.</strong> Der Gewinn ist nicht bloß Geschwindigkeit, sondern verläßlichere Qualität bei wiederholter Ausführung.</p></div>
+</section>
+<section class="chapter" aria-labelledby="replacement">
+<p class="eyebrow">Die gemeinsame Arbeit benutzen</p>
+<h2 id="replacement">Warum die bestehende Installation verändern, wenn wir die nächste Version durch Wiederaufbau herstellen können?</h2>
+<div class="prose"><p>Wir bauen aus einer Sicherung einen Ersatz auf, aktualisieren und prüfen ihn, bevor er übernimmt.</p></div>
+<figure>
+<div class="visual">
+<div class="engine-ribbon"><strong>Dieselbe gemeinsame Implementierung</strong><span>Wiederherstellen + unterstützte Versionsänderung + Prüfung</span></div>
+<div class="replace" role="img" aria-label="Die Daten der bestehenden Anwendung in Version 1 werden gesichert. Der Ersatz stellt diese Sicherung wieder her und migriert sie auf Version 2. Dokumente, Berechtigungen und neue Arbeit werden vor der Übernahme geprüft.">
+<div><div class="label">Bisherige Installation</div><div class="app"><div class="app-header">Dokumentendienst <span class="version">v1</span></div><div class="document"><strong>Rechnung 1042</strong><div class="lines"></div></div><div class="state">Software + Daten + Konfiguration</div></div></div>
+<div class="arrow" aria-hidden="true">→</div>
+<div class="backup"><strong>Konsistente Sicherung</strong><span>Dokumente + zugehöriger Zustand</span></div>
+<div class="arrow" aria-hidden="true">→</div>
+<div><div class="label">Aus der Sicherung aufgebaut</div><div class="app"><div class="app-header">Dokumentendienst <span class="version">v2</span></div><div class="document"><strong>Rechnung 1042</strong><div class="lines"></div></div><div class="state">Eigener Zustand, neue Version</div></div><div class="acceptance">Prüfen: Dokument lesen, Rechte prüfen, neue Arbeit speichern.</div></div>
+</div>
+<div class="takeover"><div><strong>Bisherige Installation</strong>Produktive Schreibzugriffe beenden; letzten Zustand konsistent übernehmen.</div><div class="next"><strong>Geprüfter Ersatz</strong>Nach erneuter Prüfung kontrolliert aktivieren. Er übernimmt die Produktion.</div></div>
+</div>
+<figcaption>Illustration, kein Nachweis für einen bestimmten Dokumentendienst. Zusätzliche Kapazität, Zustandsübernahme und sichere Umschaltung bleiben nötig. Ein In-place-Update würde diese Rekonstruktion nicht ausführen.</figcaption>
+</figure>
+<p class="punch">Der Wiederherstellungsweg liefert damit die nächste produktive Version.</p>
+<div class="prose"><p>Wir benutzen ihn für notwendige Arbeit, statt ihn nur für den Notfall vorzuhalten. Die gemeinsame Implementierung verbindet laufende Verbesserung mit regelmäßiger Bewährung.</p></div>
+</section>
+<section class="chapter" aria-labelledby="provider">
+<p class="eyebrow">Den vollständigen Weg ermöglichen</p>
+<h2 id="provider">Warum muß dieser Ersatz beim bisherigen Provider entstehen?</h2>
+<div class="prose"><p>Kann er anderswo entstehen und können die Nutzer dort tatsächlich weiterarbeiten, haben wir zugleich einen nutzbaren Ausgang.</p></div>
+<figure>
+<div class="visual">
+<div class="exit" role="img" aria-label="Provider A steht für den Wiederaufbau nicht zur Verfügung. Unabhängig erhaltene Sicherung, Release, Konfiguration und Schlüssel versorgen die gemeinsame Implementierung bei Provider B. Nutzer und benötigte Dienste sind dort angebunden. Der Weg benötigt keine Mitwirkung von A.">
+<div class="spacer"></div><div class="independent"><strong>Unabhängig vom bisherigen Provider verfügbar</strong>Sicherung · Release · Konfiguration · Schlüssel · ausführbare Verfahren<div class="down" aria-hidden="true">↓</div></div>
+<div class="provider lost"><div class="label">Provider A</div><div class="app"><div class="app-header">Dokumentendienst <span class="version">v1</span></div><div class="document"><strong>Rechnung 1042</strong><div class="lines"></div></div></div><p class="lost-label">Fällt aus oder soll nicht mehr genutzt werden.</p><div class="small">Keine Mitwirkung für den Wiederaufbau vorausgesetzt.</div></div>
+<div class="provider"><div class="label">Provider B</div><div class="engine-ribbon"><strong>Dieselbe Implementierung</strong><span>rekonstruiert und prüft den Ersatz</span></div><div class="app"><div class="app-header">Dokumentendienst <span class="version">v2</span></div><div class="document"><strong>Rechnung 1042</strong><div class="lines"></div></div><div class="state">Vorbereiten · prüfen · sicher übernehmen</div></div></div>
+<div class="people"><div class="connection"><strong>Nutzer können weiterarbeiten.</strong><span>Zugang, Identität und Berechtigungen funktionieren am Ziel.</span></div><div class="connection"><strong>Benötigte Dienste funktionieren.</strong><span>Weiterhin erreichbare Dienste nutzen; entfallene Beiträge ersetzen.</span></div></div>
+</div>
+<div class="conditions"><strong>Die Organisation ermöglicht die Übernahme:</strong> Befugnisse, Mittel und Verantwortung stehen bereit. Die alte Installation darf keine unzulässige Produktionswirkung mehr haben. Das muß auch ohne Mitwirkung des bisherigen Providers durchsetzbar sein.</div>
+</div>
+<figcaption>Ein anderer Betriebsort allein genügt nicht. Geprüft wird die vollständige Leistung unter den beanspruchten Bedingungen, nicht nur der Start der Anwendung.</figcaption>
+</figure>
+<div class="prose"><p>Dafür müssen auch Daten, Schlüssel, Infrastruktur und benötigte Dienste unabhängig verfügbar sein; Menschen brauchen Zugänge, Befugnisse und Mittel. Müssen diese Voraussetzungen jedesmal erst durch Spezialisten zusammengetragen werden, haben wir die Handarbeit nur verschoben.</p><p><strong>Jemand muß das vollständige Zusammenwirken verantworten.</strong> Der Weg muß unter den beanspruchten Bedingungen bis zur nutzbaren Leistung ausgeführt, gegen vereinbarte Zeit-, Datenverlust- und Schutzgrenzen geprüft und im Betrieb erhalten werden.</p></div>
+<p class="punch">Dann können wir weiterarbeiten, wenn der bisherige Anbieter ausfällt, und seine Bedingungen zurückweisen, wenn er noch funktioniert.</p>
+</section>
+<section class="outlook" aria-labelledby="economics">
+<p class="eyebrow">Was diese Gestaltung außerdem ermöglicht</p>
+<h2 id="economics">Gemeinsam nutzen müssen wir die Verfahren, nicht zwingend die Installation.</h2>
+<div class="prose"><p>Dieselben gepflegten Verfahren können getrennte Kundenumgebungen betreiben. Dadurch können unabhängige Änderungen, Wiederherstellungen und Umzüge wirtschaftlicher werden; wirksame Trennung kann die Fehlerausbreitung begrenzen.</p><p>Automation spart also nicht nur Handgriffe, sondern verändert, welche Betriebsmodelle tragbar sind. <strong>Ob sich die Gestaltung lohnt, entscheidet ihr Nutzen gegenüber den Gesamtkosten</strong>, einschließlich Ressourcen, Entwicklung, Koordination und dauerhafter Pflege der Automation selbst.</p></div>
+</section>
+<footer>Lokaler Darstellungsentwurf zur <a href="../docs/philosophy.de.md">kanonischen Betriebsphilosophie</a>, Textstand <code>88b30aa</code>. Die Bilder erläutern eine Betriebsweise; sie behaupten keine qualifizierte Implementierung. Diese Datei gehört nicht zu den veröffentlichten Website-Routen.</footer>
+</main>
+</body>
+</html>

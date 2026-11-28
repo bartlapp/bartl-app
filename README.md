@@ -46,6 +46,12 @@ Both languages share the homepage, navigation and four-page structure. Approach 
 
 Astro provides static routing, shared components and Markdown rendering without a client application shell. Only the decision example needs client-side interaction. A single-binary generator was considered, but would require more custom wiring for this interaction and shared structure.
 
+### Local narrative preview
+
+Open [the German operating-story preview](design/operating-story.html) directly in a browser (`open design/operating-story.html` on macOS, from this checkout). It presents the agreed six-point argument, with illustrative diagrams for shared operating procedures, replacement updates and provider-independent operation. The text follows `docs/philosophy.de.md` at `88b30aa`; the philosophy remains authoritative. The preview uses the installed Inter font from `node_modules` after `npm ci`, with a system-font fallback when dependencies are absent.
+
+This standalone design candidate is outside the Astro routes and build output. It does not replace the homepage or establish implementation evidence. Review the rendered explanation before deciding whether to integrate it into the website.
+
 ## Develop and publish
 
 Use the Node version in `.nvmrc`.
