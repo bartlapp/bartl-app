@@ -48,7 +48,7 @@ Astro provides static routing, shared components and Markdown rendering without 
 
 ### Local narrative preview
 
-Open [the German operating-story preview](design/operating-story.html) directly in a browser (`open design/operating-story.html` on macOS, from this checkout). It presents the agreed six-point argument, with illustrative diagrams for shared operating procedures, replacement updates and provider-independent operation. The text follows `docs/philosophy.de.md` at `88b30aa`; the philosophy remains authoritative. The preview uses the installed Inter font from `node_modules` after `npm ci`, with a system-font fallback when dependencies are absent.
+Open [the German operating-story preview](design/operating-story.html) directly in a browser (`open design/operating-story.html` on macOS, from this checkout). One interactive scene follows a document service through three stages: the expected in-place update with a backup held in reserve, replacement built from that backup, and the same reconstruction at another provider through to users continuing their work. Use the three stage buttons or the previous/next controls; JavaScript is required for stage changes. The example illustrates the agreed six-point argument rather than reproducing it; `docs/philosophy.de.md` remains authoritative. The preview uses the installed Inter font from `node_modules` after `npm ci`, with a system-font fallback when dependencies are absent.
 
 This standalone design candidate is outside the Astro routes and build output. It does not replace the homepage or establish implementation evidence. Review the rendered explanation before deciding whether to integrate it into the website.
 
