@@ -2,15 +2,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { landingCopy } from "@/content/landing";
 import type { Lang } from "@/i18n/ui";
-import ServicePicture from "./ServicePicture.astro";
 import RequirementsPicture from "./RequirementsPicture.astro";
 interface Props { copy: (typeof landingCopy)[Lang]; lang: Lang }
 const { copy: c, lang } = Astro.props;
 const chapters = [
   { kind: "service" as const, ...c.problem },
-  { kind: "choice" as const, ...c.choice },
   { kind: "capability" as const, ...c.capability },
-  { kind: "upkeep" as const, ...c.upkeep },
 ];
 ---
 
@@ -38,38 +35,13 @@ const chapters = [
     </section>)}
   </div>
 
-  <section class="operating-model section-band" aria-labelledby="contributions-heading">
-    <div class="wrap section-inner">
-      <div class="model-heading">
-        <div><p class="eyebrow">{c.contributions.label}</p><h2 id="contributions-heading">{c.contributions.title}</h2><p class="section-lead">{c.requirements.conclusion}</p></div>
-        <RequirementsPicture kind="model" lang={lang}/>
-      </div>
-      <div class="contribution-list">
-        {c.contributions.items.map((item, index) => <section class="contribution">
-          <div class="contribution-title"><span class="number" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span><h3>{item.title}</h3></div>
-          <p class="gap">{item.gap}</p><p class="action">{item.action}</p>
-        </section>)}
-      </div>
-      <div class="model-limits"><p>{c.contributions.result}</p><p>{c.requirements.boundary}</p></div>
-    </div>
-  </section>
-
   <section class="wrap section-inner" aria-labelledby="demonstration-heading">
     <div class="section-heading">
       <p class="eyebrow">{c.demonstration.label}</p>
       <h2 id="demonstration-heading">{c.demonstration.title}</h2>
       <p class="section-lead">{c.demonstration.lead}</p>
     </div>
-    <div class="example-summary"><p>{c.demonstration.recoverySummary}</p><p>{c.demonstration.lossSummary}</p></div>
     <p class="consequence">{c.demonstration.lesson}</p>
-    <details>
-      <summary>{c.maintenance.title}</summary>
-      <div class="detail-body"><p class="detail-intro">{c.maintenance.lead}</p><ServicePicture kind="recovery" copy={c}/><p class="detail-note">{c.maintenance.cost}</p></div>
-    </details>
-    <details>
-      <summary>{c.loss.title}</summary>
-      <div class="detail-body"><p class="detail-intro">{c.loss.lead}</p><ServicePicture kind="loss" copy={c}/><p class="detail-note">{c.loss.caption}</p></div>
-    </details>
   </section>
 
   <section class="section-band" aria-labelledby="evidence-heading">
@@ -128,22 +100,6 @@ const chapters = [
   .section-heading { max-width: 800px; }
   .section-lead { font-size: 1.08rem; color: var(--muted); margin-top: 24px; max-width: 46rem; }
   .consequence { margin-top: 30px; max-width: 52rem; border-left: 3px solid var(--accent); padding-left: 22px; }
-  .model-heading { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: end; }
-  .model-heading .section-lead { margin: 0; }
-  .contribution-list { margin-top: 40px; }
-  .contribution { display: grid; grid-template-columns: .8fr 1fr 1.6fr; gap: 32px; padding-block: 24px; border-top: 1px solid var(--line); align-items: start; }
-  .contribution-title { display: flex; gap: 16px; align-items: baseline; }
-  .number { color: var(--accent); font-size: .8rem; font-variant-numeric: tabular-nums; }
-  .gap { color: var(--muted); }
-  .model-limits { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; border-top: 1px solid var(--line); padding-top: 28px; font-size: .95rem; }
-  .model-limits p:last-child { color: var(--muted); }
-  .example-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; margin-top: 32px; }
-  details { border-top: 1px solid var(--line); margin-top: 28px; }
-  summary { padding-block: 22px; cursor: pointer; font-size: 1.15rem; font-weight: 500; color: var(--accent); }
-  summary:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 6px; }
-  .detail-body { padding-block: 8px 24px; }
-  .detail-intro { max-width: 44rem; margin-bottom: 28px; }
-  .detail-note { font-size: .88rem; color: var(--muted); margin-top: 24px; max-width: 56rem; }
   .evidence-layout { display: grid; grid-template-columns: 1.2fr 1fr; gap: 72px; }
   .evidence-record { border-left: 1px solid var(--line); padding-left: 32px; }
   .version { font-size: .85rem; color: var(--muted); margin-top: 6px; }
@@ -156,9 +112,7 @@ const chapters = [
   .actions .text-link { margin-top: 0; }
   .primary-link { padding: 14px 20px; background: var(--accent); color: var(--color-base-100); border-radius: 4px; font-weight: 600; }
   @media (max-width: 900px) {
-    .chapter, .model-heading, .model-limits, .evidence-layout { gap: 32px; }
-    .contribution { grid-template-columns: 1fr 1.5fr; gap: 16px 32px; }
-    .contribution-title { grid-column: 1 / -1; }
+    .chapter, .evidence-layout { gap: 32px; }
   }
   @media (max-width: 680px) {
     .wrap { padding-inline: 24px; }
@@ -171,9 +125,7 @@ const chapters = [
     .chapter-prose p + p { margin-top: 16px; }
     .premise { font-size: 1.05rem; }
     .section-inner { padding-block: 48px; }
-    .model-heading, .contribution, .model-limits, .example-summary, .evidence-layout { grid-template-columns: 1fr; gap: 24px; }
-    .contribution { gap: 12px; }
-    .contribution-title { grid-column: auto; }
+    .evidence-layout { grid-template-columns: 1fr; gap: 24px; }
     .evidence-record { padding-left: 20px; }
   }
   @media (max-width: 360px) { .wrap { padding-inline: 18px; } h1 { font-size: 2rem; } }

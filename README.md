@@ -4,7 +4,7 @@
 
 Source of [bartl.app](https://bartl.app), the bilingual website for Bartl. Development, issues and pull requests belong on [GitHub](https://github.com/bartlapp/bartl-app).
 
-- [Operating philosophy](docs/philosophy.md): make a competent operator's application knowledge executable, and explain what that enables for reliable operation and independent recovery.
+- [Operating philosophy](docs/philosophy.md): executable operator knowledge, independently usable procedures, and the same native startup and migration for existing and restored data.
 - [Application contract](docs/application-contract.md): required application behavior, complete-service recovery and the additional automation goal.
 - [How to bartlize and operate](docs/how-to-bartlize.md): native procedures, the selected Kubernetes package architecture, installation inputs, qualification and handover.
 - [Installation schema](schemas/installation.schema.json): versioned shared resource structure; [resource and ownership rules](docs/how-to-bartlize.md#versioned-resource-contract) define its operating boundary.
@@ -30,7 +30,7 @@ The validator is read-only and offline. It rejects duplicate YAML keys, invalid 
 
 ## Website maintenance
 
-Start with the application-specific work a competent operator performs using upstream procedures. Bartl makes that knowledge executable, reusing native capabilities and adding only missing automation or necessary coordination. Explain the usable operating path before its consequences for resilience and sovereignty. Existing and restored data use the same native startup and supported migrations; replacement adds target reconstruction and an operator-coordinated handover, not another upgrade mechanism. Preserve the causal argument, not a wall of principles: pictures must show relationships, not merely labels. Keep the illustrative document service distinct from qualified Keycloak evidence. A changed prerequisite creates uncertainty until checked, not proof of failure. Replacement and provider-loss recovery illustrate the approach; they do not define its entire scope. No customer-specific broker or portfolio model is implied.
+Keep the philosophy and homepage focused on three subjects: the application-specific work Bartl executes using upstream procedures, the independently usable operator experience, and the shared startup/migration machinery for existing and restored data. Replacement is a short application example, not another upgrade mechanism. Do not expand this explanation into provider-exit planning, complete-service organization, procurement, fleet economics or a consulting offering. Their technical obligations remain in the contract and operating guide; narrowing the explanation does not weaken them. Preserve the causal argument and distinguish illustrative services from exact-version package evidence. The standalone operating story remains an application example, not the definition of Bartl.
 
 Both languages share the homepage, navigation and four-page structure. Approach and Contract render their maintained Markdown documents and German translations. Implement renders the canonical English operating guide in both language routes, without a translated copy. The English contract is normative; the website does not maintain another account. The interactive decision uses that contract's pseudocode.
 
