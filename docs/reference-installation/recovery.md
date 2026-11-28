@@ -434,7 +434,7 @@ Immediately after the grouped target-creation block and directory activation, be
 yq -i '.operations.deployments[strenv(DEPLOYMENT)].ingressEnabled = false' "$VALUES"
 ```
 
-Continue the package's resource-preparation block, which reads this intent before rendering. Prepare independent claims, retained identity/configuration and repository Secrets; never regenerate keys, bootstrap users or native OIDC records. Managed Certificate preparation remains enabled; no package default or controller-owned Ingress is patched.
+Continue the package's resource-preparation block, which reads this intent before rendering. Prepare independent claims, retained identity and repository Secrets; never regenerate keys, bootstrap users or native OIDC records. Use its canonical **Render configuration** recipe with the retained provider binding and supplied client secret. Startup verifies the restored source and receipt without rewriting unchanged native records; there is no manual authentication-source registration step. Managed Certificate preparation remains enabled; no package default or controller-owned Ingress is patched.
 
 At Forgejo's DNS boundary, before **Reconstruct and accept**, follow [Move a consumer hostname](#move-a-consumer-hostname) in the infrastructure terminal with `HOST="$FORGEJO_HOST"`. Handle a separately selected SSH hostname as its own authorized record; this reference uses the same hostname. Keep Restic on A.
 
