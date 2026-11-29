@@ -4,6 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import sitemap from "@astrojs/sitemap";
 import compressor from "astro-compressor";
 import remarkBreaks from "remark-breaks";
+import { unified } from "@astrojs/markdown-remark";
 
 // Commit that produced this build. On GitHub Actions it comes from the
 // environment; locally it falls back to the working git HEAD.
@@ -13,6 +14,7 @@ const commitShort = commitRef.slice(0, 7);
 
 export default defineConfig({
   site: "https://bartl.app",
+  compressHTML: true,
   prefetch: true,
   i18n: {
     defaultLocale: "en",
@@ -25,7 +27,7 @@ export default defineConfig({
   // Render a single newline in Markdown as a line break (like GitHub does),
   // so multi-line blocks such as addresses just work without <br> or markers.
   markdown: {
-    remarkPlugins: [remarkBreaks],
+    processor: unified({ remarkPlugins: [remarkBreaks] }),
   },
   integrations: [
     sitemap({

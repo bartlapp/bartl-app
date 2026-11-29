@@ -59,14 +59,18 @@ This standalone design candidate is outside the Astro routes and build output. I
 
 ## Develop and publish
 
-Use the Node version in `.nvmrc`.
+Use the Node version in `.nvmrc` (at least 22.23.4 for Astro 7); CI reads the same file. Install the retained dependency tree before starting development:
 
 ```sh
-npm install
+npm ci
 npm run dev      # http://localhost:4321
 npm run build    # static build into dist/
-npm run preview  # serve the build locally
+npm run preview  # start a background server for the built site
 ```
+
+When finished with the preview, stop it with `npm run preview -- stop`.
+
+Astro 7 uses the explicit `unified()` Markdown processor with `remark-breaks` and HTML-aware whitespace compression to preserve the existing document rendering. The scoped `postcss-selector-parser` override supplies the patched 6.x parser for `@tailwindcss/typography`, whose current dependency pins vulnerable 6.0.10 (GHSA-rj75-hqrm-r3gf). Remove the override when the plugin itself selects a patched parser. After dependency changes, run `npm audit`, the build and installation-schema tests, then check the rendered pages and startup interaction; an audit result alone does not establish site compatibility.
 
 After authorized integration on GitHub, `.github/workflows/deploy.yml` builds and publishes to GitHub Pages at `bartl.app`. Verify the deployment for the exact revision, the English documentation, German entry links and legacy redirects; local rendering alone is not publication.
 
