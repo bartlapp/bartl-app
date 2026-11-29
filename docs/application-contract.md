@@ -56,7 +56,7 @@ Failed initialization, reconstruction or migration remains visibly stopped acros
 
 The operator, the Bartl package and upstream have distinct responsibilities. This is not a mandatory call chain through a controller.
 
-**Operator and package.** People choose the destination, release, configuration, timing, runtime intent and accepted risk. The operator supplies the declared environment and external dependencies and coordinates applications, source withdrawal and production activation through documented interfaces. The package executes the application-internal work those choices require, without asking the operator to invent missing initialization, reconstruction or migration steps. Its logical application includes dedicated databases and workers; consuming a shared or external service does not give it authority over that service.
+**Operator and package.** People choose the destination, release, configuration, timing, runtime intent and accepted risk. The human operator supplies the declared environment and external dependencies and owns cross-application coordination, source isolation or STONITH, production activation and handling a returning source, for both planned replacement and disaster recovery. The package supplies reliable ordinary stop, consistent capture, automatic reconstruction and supported native migration, and truthful status of its own work. It does not discover, contact or retire a predecessor, or prove that predecessor's exclusion. Its logical application includes dedicated databases and workers; consuming a shared or external service does not give it authority over that service. The [service procedure](#service-authority-and-promotion) applies this boundary without turning operator responsibility into a package prerequisite.
 
 **Package and upstream.** The application and platform retain the work their native initialization, migration, capture, restore, exclusion and process-control mechanisms already provide. The package connects those procedures into the required operating behavior, adding only missing automation or necessary coordination. Every custom mechanism must identify the necessary administrator action it automates or the demonstrated native gap it closes.
 
@@ -119,7 +119,7 @@ Start with one justified configuration. Record supported releases and transition
 | Foreign state boundary | Application failure does not reset shared or externally owned state. |
 | Application acceptance | Agreed useful behavior is checked after every supported transition; process or native-operation success alone is insufficient. |
 
-These cases prescribe no universal test runner. Reuse implementations where responsibilities actually coincide. An isolated passing case does not qualify the whole contract; evidence states which service-recovery conditions below were exercised.
+These cases prescribe no universal test runner. Reuse implementations where responsibilities actually coincide. An isolated passing case does not qualify the whole contract. Evidence identifies the package behavior and operator actions actually exercised; package-internal interruption safety is distinct from interrupted production cutover or a returning predecessor. Those cross-installation scenarios are not general package-qualification requirements; see the [service boundary](#service-authority-and-promotion).
 
 ## Service recovery and activation
 
@@ -129,7 +129,7 @@ Application reconstruction needs a usable environment, access paths and enforced
 
 Identify the installation, exact releases and effective configuration, a complete verified recovery point or authorized selection policy, protected credentials and keys, and the target profile. Record permitted interruption, data loss and treatment of the old installation's write authority. A changed target or risk outside that authorization requires a new decision. Decision time counts towards end-to-end interruption.
 
-A replacement target receives explicitly selected new runtime intent; it does not blindly inherit the source's stop or replica settings. Its installation and reconstruction MUST work without discovering, contacting or retiring a predecessor. The operator owns source withdrawal, production activation and retirement through separately documented interfaces; preparing or starting the target does not perform or authorize those steps.
+A replacement target receives explicitly selected new runtime intent; it does not blindly inherit the source's stop or replica settings. Its installation and reconstruction MUST work without discovering, contacting or retiring a predecessor, or requiring proof of predecessor exclusion. Preparing or starting the target does not perform or authorize production activation.
 
 ### Target and provider boundary
 
@@ -143,24 +143,16 @@ For planned replacement, the operator checks inputs and target capabilities, clo
 
 Ordinary durable stop and explicit start are the preferred controls, not an irreversible source-withdrawal state or a separate cancellation protocol. If the switch is abandoned before the target has accepted production work or caused production effects, the operator may confirm the target is stopped and explicitly restart the intact source. A claimed need for additional lifecycle machinery must identify a concrete native gap and its operating consequences before implementation; do not infer it from safe-cutover requirements alone.
 
-For source-loss recovery, the operator uses independently preserved inputs and the selected verified point, establishes the environment, restores and migrates in dependency order, validates applications, enforces write-authority transfer without relying on the unavailable source and activates access. Success means users can perform the agreed service with the required data and dependencies within authorized limits. Record actual recovery time, selected point, acceptance results and active resource identities. Human execution does not weaken any authority or evidence requirement below.
+For source-loss recovery, the operator uses independently preserved inputs and the selected verified point, establishes the environment, restores and migrates in dependency order, and validates applications. Source isolation and production activation remain the operator's responsibility under the boundary below; the package's reconstruction does not require control of the lost source. Success means users can perform the agreed service with the required data and dependencies within authorized limits. Record actual recovery time, selected point, acceptance results and active resource identities.
 
 ### Service authority and promotion
 
-Promotion establishes one authoritative production generation. The predecessor must no longer accept production work or cause unauthorized effects through live dependencies. It may remain running with isolated state only if it cannot affect production or rejoin authoritative state without explicit reconciliation. Powering off the old machine is one possible enforcement mechanism, not a universal requirement.
+The human operator decides and carries out production cutover. Before activating the replacement, the operator is responsible for ensuring that the old installation cannot continue or resume production work, including background effects. This may use ordinary stop, power-off or suitable isolation; DNS changes or unreachability alone do not establish it. The package documents its own writers, external effects, stop boundaries and status commands so the operator can perform that work. It neither implements nor certifies cross-installation exclusion.
 
-For the declared failure model, the integration identifies:
+For planned replacement, keep the source ordinarily stopped after final capture, check the target, activate it and then remove the source under the retention decision. For disaster recovery, use independently available inputs without requiring access to the source. The operator remains responsible for source isolation and any returning source; if safe production activation cannot be established, the operator must withhold it. This does not block target reconstruction or require a package-owned fencing interface.
 
-- every write path, including direct access, existing connections, workers, schedulers and mirrors;
-- external effects, systems and credentials, and how old authority is withdrawn at each boundary;
-- enforcement for a reachable source and, where source loss is covered, without source-provider cooperation;
-- how a returning predecessor is prevented from reclaiming authority;
-- how interrupted promotion or a lost activation acknowledgement establishes the active generation before further action.
-
-The application supplies knowledge of writers, effects and controls; infrastructure and dependency integrations enforce what it cannot enforce alone. DNS changes, workflow locks, authority records and expired leases are insufficient unless relevant access paths and resources enforce the decision.
-
-Planned replacement may use confirmed source stop/drain and prevention of unintended restart. Provider-loss recovery needs independently prepared enforcement. Unreachability is not retirement; if authority cannot be withdrawn without the source, stop activation and report the missing capability. Safe refusal is not successful provider-loss recovery.
+After an interrupted cutover or a lost activation acknowledgement, the operator establishes the actual service state before continuing. Use the packages' ordinary status and control interfaces and the installation's access controls. This is an operating responsibility, not a requirement for a distributed handover protocol, an additional restore-release command or automatic reconciliation of competing installations.
 
 An isolated candidate may be prepared while the source runs. Before production activation, account for subsequent writes through final capture and reconstruction with renewed checks, or a supported catch-up path, within the authorized data-loss boundary. Selecting an older point accepts only the permitted loss of intervening work, not split-brain or silent merging of abandoned state. If the replacement may have accepted writes or produced effects, do not automatically reactivate the predecessor.
 
-Evidence covers stale access, background effects, interrupted activation and return of the old generation within the claimed failure model. It identifies the active generation and observed enforcement. No universal lease protocol, watchdog or fencing product is prescribed.
+Package qualification verifies the package-owned behavior above, including intentional stop, consistent capture and safe handling of interrupted internal work. The ordinary reference exercise records the operator's actual source retirement and activation actions; it need not inject a returning predecessor or interrupted production cutover. Neither package qualification nor that exercise claims automatic failover or technically enforced protection against a returning source. A separately agreed service-level guarantee requires its own defined scope and evidence, not an implicit extension of the package contract.

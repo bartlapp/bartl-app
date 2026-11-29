@@ -10,7 +10,7 @@ This is a worked integration and qualification example for independently operabl
 
 For ordinary operation, use the selected package's README. For a planned replacement, follow the [operating guide's service sequence](../how-to-bartlize.md#operate-and-hand-over-an-installation) and the owning package procedures with the actual installation's inputs. The application uses existing data or restores it first, then performs the same native startup and supported migrations.
 
-For the complete reference exercise, follow all chapters in the order above, including the additional lifecycle and backup-content checks identified in [recovery](recovery.md#operating-path-and-additional-qualification). Those checks establish evidence beyond completing a replacement; they are not steps to repeat on every ordinary recovery. Keep them in a full qualification run, with their declared inputs and handoffs. This distinction neither removes safe-activation requirements nor turns the selected test machinery into a package prerequisite.
+For the complete reference exercise, follow all chapters in the order above, including the additional lifecycle and backup-content checks identified in [recovery](recovery.md#operating-path-and-additional-qualification). Those checks establish evidence beyond completing a replacement; they are not steps to repeat on every ordinary recovery. Keep them in a full qualification run, with their declared inputs and handoffs. The operator confirms source retirement and activates the target under the [service responsibility boundary](../application-contract.md#service-authority-and-promotion); injecting a returning source or interrupted production cutover is not part of this exercise.
 
 The ordinary path develops and tests the competent installation administrator's executable procedure. Later tooling may automate that same work through the supplied interfaces; it must not compensate for missing package behavior. Keep the additional qualification exercises separate from the operations such tooling would perform in everyday use.
 
@@ -338,6 +338,8 @@ Then select each cluster's separate Hetzner machine context for `cluster-2`, `cl
 
 ## Qualification
 
+The November 29 run completed this reference exercise. The unexercised cutover-interruption and returning-source scenarios recorded below are evidence limits, not outstanding ACME acceptance tasks under the [service responsibility and qualification boundary](../application-contract.md#service-authority-and-promotion). This clarification adds no runtime evidence and does not qualify provider-loss recovery or automatic failover.
+
 ### November 29 stable composition
 
 The complete planned-retirement reference exercise passed on 2026-11-29 with three independent Debian 13 amd64 hosts in `hel1`: CPX32 on A and CPX42 on B/C, K3s `v1.36.5+k3s1`, cert-manager `v1.21.3` and Helm `v4.3.2`. It started from walkthrough source `35465d9fc129313abe0b09bea2df43c88c631171` and incorporated the exercised issuer-handoff correction `173992d1ee16cc6235b227074c083381aa17f448`. Base source was `7f4007afa223ec69b5ee0079c16b40ad72e18b08`.
@@ -389,7 +391,7 @@ The preflight rejected the former Paperless native-version overrides and identif
 
 **Stable acquisition preflight, 2026-11-28:** native unversioned Helm pulls with an absent registry credential file resolved Keycloak 0.8.0, Paperless 0.2.1, Restic 0.3.1 and Forgejo 0.2.3. All four failed the maintained `v1alpha2`/CR-owned-running interface check; the local maintained chart definitions passed it. This establishes a stable-delivery blocker, not a runtime qualification failure. No infrastructure was provisioned and no release was published.
 
-The composed interrupted-activation and returning-predecessor cases remain unexercised for this package set. They require the current package-owned controls and actual integration-path observations, not another blanket package matrix. The Forgejo qualification authorization is closed; any new run needs its own resource, budget, lifetime and disposal approval.
+The composed interrupted-activation and returning-predecessor cases were not exercised for this package set. This remains an evidence limit, not a pending requirement for the reference exercise under the [service responsibility boundary](../application-contract.md#service-authority-and-promotion). The Forgejo qualification authorization is closed; any separately commissioned run needs its own resource, budget, lifetime and disposal approval.
 
 ### November 25–26 staging profile
 
@@ -420,11 +422,11 @@ The run required corrected procedure handoffs: source capture admission during a
 
 All reachable applications finalized through their package procedures before disposal. By 2026-11-26 00:45:55 UTC, all three VMs, six primary IPs and three dedicated firewalls were absent; provider inventories also contained no volumes, snapshots/backups, floating IPs, load balancers or networks. Both authoritative servers confirmed absence of all four service A records before address release. Paid resources lived at most 10h33m; the approved 12-hour configuration's conservative €2.874 resource ceiling remained below the €10 cap, with traffic below included allowances. This is a spending bound, not a final invoice. The two run-created private repositories, local working copies/fresh-check clones, protected test inputs and owned browser profiles were disposed of after durable artifact retention and external-cleanup verification. Shared provider credentials, operator identities, the empty ACME project and the DNS zone were preserved.
 
-#### Contract coverage and remaining qualification
+#### Contract coverage and limits
 
 This run establishes the composed behavior described above, not complete standalone qualification of every package. Consult the linked release records for their exact cases, reused evidence and limitations; do not infer package failure or full contract acceptance from this integration result.
 
-The composed authority evidence is confirmed source stop and power-off, restricted target acceptance, dependency-first activation and continued source retirement through disposal. It does not exercise a lost activation acknowledgement, interrupted promotion or an attempted return of the predecessor. Those are remaining integration evidence cases under the [service-authority requirements](../application-contract.md#service-authority-and-promotion), not proof of a defective application implementation. Component-level lost-acknowledgement or stop-precedence evidence does not establish the complete promotion path.
+The composed authority evidence is confirmed source stop and power-off, restricted target acceptance, dependency-first activation and continued source retirement through disposal. It does not exercise a lost activation acknowledgement, interrupted promotion or an attempted return of the predecessor. Under the [service responsibility boundary](../application-contract.md#service-authority-and-promotion), these are limits of this run, not outstanding package or reference-exercise acceptance tasks. Component-level lost-acknowledgement or stop-precedence evidence does not establish those unexercised scenarios.
 
 Provider-loss recovery and independence from a compromised provider-administration domain were explicitly outside this run: A, B and C used the same provider/project. Portability of native artifacts and independent credentials does not establish those service-level claims. A future claim needs independently available history, target access and authority enforcement before an exercise is authorized. No such infrastructure change or additional failure model follows from this reconciliation.
 

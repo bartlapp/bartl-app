@@ -256,7 +256,7 @@ hcloud server describe "$SOURCE_SERVER" --output json |
   > "$WORK_DIR/evidence/source-retirement.json"
 ```
 
-Keep B off and all restart automation disabled for the run. Durable whole-stop intent on the v1alpha2 Keycloak CR, retired controller, removed Forgejo routing and withdrawn firewall admission enforce this planned reachable-source retirement under exclusive administration. Unreachability alone is not retirement; this is not source-independent provider-loss fencing. Use Keycloak's **Interrupted cutover and a returning source** procedure after a lost acknowledgement/return, inspecting actual CR/Pod/route authority before reopening anything. Never automatically return to B after consequential candidate writes/effects.
+Keep B off and all restart automation disabled for the run. Durable whole-stop intent on the v1alpha2 Keycloak CR, retired controller, removed Forgejo routing and withdrawn firewall admission support this operator-controlled reachable-source retirement. If a control command loses its acknowledgement or B unexpectedly returns, the operator inspects the actual host, application and access state before proceeding; Keycloak's **Interrupted cutover and a returning source** section supplies its package-specific status commands. Never automatically return to B after consequential candidate writes/effects. These are exception instructions, not additional fault-injection cases in this reference exercise.
 
 ## Restrict C before moving application hostnames
 
