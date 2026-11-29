@@ -90,6 +90,7 @@ source "$WORK_DIR/operations/workstation.env"
 {
   printf 'BACKUP_HOST=%q\n' "$BACKUP_HOST"
   printf 'KC_HOST=%q\n' "$KC_HOST"
+  printf 'KC_ISSUER=%q\n' "$KC_ISSUER"
   printf 'FORGEJO_HOST=%q\n' "$FORGEJO_HOST"
   printf 'PAPERLESS_HOST=%q\n' "$PAPERLESS_HOST"
   printf 'INSTALLATION_ID=%q\n' "$(yq -er '.installation' "$VALUES")"

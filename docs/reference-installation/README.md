@@ -272,7 +272,8 @@ if [ -s "$RESTIC_CONNECTIONS" ]; then
 fi
 if [ -s "$KC_CONNECTIONS" ]; then
   KC_HOST=$(yq -er '.services.keycloak.endpoints.https.hostname' "$KC_CONNECTIONS")
-  export KC_HOST
+  KC_ISSUER=$(yq -er '.services.keycloak.oidc.issuer' "$KC_CONNECTIONS")
+  export KC_HOST KC_ISSUER
 fi
 if [ -s "$FORGEJO_CONNECTIONS" ]; then
   FORGEJO_HOST=$(yq -er '.services.forgejo.endpoints.https.hostname' "$FORGEJO_CONNECTIONS")

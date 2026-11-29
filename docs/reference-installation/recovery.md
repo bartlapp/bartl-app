@@ -342,15 +342,15 @@ At step 5's restricted-route checkpoint, A is admitted by C's provider firewall 
 
 ```bash
 test "$A_IP" != "$ADMIN_IP"
-ssh -F "$CLIENT_SSH" cluster-1-node1 bash -s -- "$KC_HOST" "$ADMIN_IP" <<'CHECK'
+ssh -F "$CLIENT_SSH" cluster-1-node1 bash -s -- "$KC_HOST" "$ADMIN_IP" "$KC_ISSUER" <<'CHECK'
 set -euo pipefail
 source /root/bartl-reference/installation.env
-host=$1; administrator=$2
-for path in /realms/acme/account/ /admin/master/console/; do
-  code=$(curl --silent --show-error -o /dev/null -w '%{http_code}' "https://$host$path")
+host=$1; administrator=$2; issuer=$3
+for url in "$issuer/account/" "https://$host/admin/master/console/"; do
+  code=$(curl --silent --show-error -o /dev/null -w '%{http_code}' "$url")
   test "$code" = 403
   code=$(curl --silent --show-error -o /dev/null -w '%{http_code}' \
-    -H "X-Forwarded-For: $administrator" "https://$host$path")
+    -H "X-Forwarded-For: $administrator" "$url")
   test "$code" = 403
 done
 CHECK
@@ -364,7 +364,7 @@ yq -i '.services.keycloak.ingress.administratorSourceRanges =
   ((.services.keycloak.ingress.administratorSourceRanges + [strenv(A_IP) + "/32"]) | unique)' "$VALUES"
 ```
 
-In the selected Keycloak target terminal, run **Apply changes to a running deployment** without clearing maintenance or backup suspension. From A, require trusted HTTPS discovery at `https://$KC_HOST/realms/acme/.well-known/openid-configuration` with the unchanged issuer. Continue the package's administrator login, identity, new-work and subsequent-capture checks.
+In the selected Keycloak target terminal, run **Apply changes to a running deployment** without clearing maintenance or backup suspension. From A, require trusted HTTPS discovery at `"$KC_ISSUER/.well-known/openid-configuration"` with the unchanged issuer read from the retained provider declaration, not a realm inferred from the example customer name. Continue the package's administrator login, identity, new-work and subsequent-capture checks.
 
 **Stop before [step 6, Open service](https://github.com/bartlapp/bartl-keycloak/blob/main/RECOVERY.md#6-open-service).** Maintenance must remain true and scheduled capture suspended. Complete step 5's subsequent backup and successful readback; keep `recovered-backup-result.json` distinct from the final source receipt. Preserve the verified administrator, A, C and C-pod allowances recorded above.
 
