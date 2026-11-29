@@ -338,6 +338,40 @@ Then select each cluster's separate Hetzner machine context for `cluster-2`, `cl
 
 ## Qualification
 
+### November 29 stable composition
+
+The complete planned-retirement reference exercise passed on 2026-11-29 with three independent Debian 13 amd64 hosts in `hel1`: CPX32 on A and CPX42 on B/C, K3s `v1.36.5+k3s1`, cert-manager `v1.21.3` and Helm `v4.3.2`. It started from walkthrough source `35465d9fc129313abe0b09bea2df43c88c631171` and incorporated the exercised issuer-handoff correction `173992d1ee16cc6235b227074c083381aa17f448`. Base source was `7f4007afa223ec69b5ee0079c16b40ad72e18b08`.
+
+Native unversioned Helm acquisition supplied these public stable packages; no local runtime build or prerelease substitution was used. Source and target resolved to the same releases and native versions, so this is reconstruction evidence, not a manufactured upgrade. Running controller, worker and native container identities on the accepted composition matched their immutable workload pins. Package release records retain their full image identities and standalone qualification; this record owns the composed result.
+
+| Package / release record | Native version | OCI chart manifest SHA-256 |
+| --- | --- | --- |
+| [Restic 0.4.1](https://github.com/bartlapp/bartl-restic/releases/tag/v0.4.1) | Restic 0.19.1 | `20a11309a261589a25fef3cfd2b4c740c4420c28eaf1f581babb75c793abf248` |
+| [Keycloak 0.9.1](https://github.com/bartlapp/bartl-keycloak/releases/tag/v0.9.1) | Keycloak 26.6.2 | `cea667ff557c605ce668f0317c37fc1565c98022879132308c76faee3e2ad910` |
+| [Paperless 0.3.0](https://github.com/bartlapp/bartl-paperless/releases/tag/v0.3.0) | Paperless 3.3.1 | `8566c95870d2151522f669baaf9e16f61cf06248b3516fdae97a38567410b7e4` |
+| [Forgejo 0.3.0](https://github.com/bartlapp/bartl-forgejo/releases/tag/v0.3.0) | Forgejo 17.0.1 | `5582ffd883f1c658ed93312fbbebb0199a0859613035f5df703a7eb9244c3688` |
+
+Source acceptance covered native administration, real browser OIDC, private Git HTTP/SSH and LFS, issue/PR/attachment/package/release data, and Paperless ingestion, indexed search, original bytes and distinct reader/denied-user permissions. All three applications restarted with Restic unavailable, then passed dependency-ordered whole-application stop/start. Restic retained its claim and all three repository identities through finalization/uninstall/reinstall; native reader restoration of each saved application point and new writer/reader round trips passed on A.
+
+After final consumer captures followed by Keycloak capture, B was confirmed powered off and stayed off through disposal. C reconstructed the exact final points on independent claims, preserving Keycloak realm/user/client IDs, Forgejo SSH identity and read-only collaboration, and Paperless user IDs, tokens, document grants and original bytes. Fresh OIDC passed through both restored consumers using isolated staging trust. Keycloak and Paperless rejected A before its explicit admission, including forged forwarding headers. Withdrawing A's provider rules produced TCP timeouts on ports 80, 443 and 30222 before readmission.
+
+| Application | Final source snapshot | Accepted target snapshot |
+| --- | --- | --- |
+| Keycloak | `27be90e609d916b64e78b889117c367d15627612d5cfde66ba73ca1954a2b5c7` | `21cec37fe7625636b6ccc5feb8fc41d065bacf25324b38acc3a912f7217a8835` |
+| Paperless | `6b02770f5e117c17961a91b160c84e7f061d004adfa401ba5dd8e01a09205968` | `10117f226e588cba151684d6fb39e2203b68c8b11ac3c98e203c1d2760028789` |
+| Forgejo | `628874db81f96ea47dabcbf1a0b1063f9fb8b9813765236ee1dd45daa995baa0` | `d6dcbf8b86599f0aa8354dc466fb38144ede30be4b70b742d10ee6971d48ae1c` |
+
+Keycloak accepted creation/read/deletion of a disposable user and a subsequent verified backup. Paperless's new document survived independent backup readback, including manifest checksums, both original PDFs and native database content. Forgejo also passed retained-state reinstall with unchanged PVCs, fresh OIDC and new HTTP/SSH work. Its accepted point above is the post-reinstall backup: Git content, every manifest checksum, native SQLite integrity and the new issue/package bytes passed independent readback on A.
+
+Dependency-first activation, ordinary fresh browser OIDC and retained-data/permission checks passed. All three resumed schedules then produced new successful points, distinct from the manual acceptance captures. Scheduled capture's documented intake interruption was observed; acceptance continued after native completion, without replaying writes or cancelling admitted work.
+
+The concrete procedure correction replaced a hard-coded `acme` realm in recovery checks with the issuer from the retained Keycloak declaration. With a distinct installation identity, the former discovery URL returned 404 and the declared issuer returned 200. The corrected workstation/A handoff and restricted deny/admit checks passed. DNS movement also required expiry of the operator's stale resolver cache; no resolver changes, cache flushes, certificate bypasses, copied predecessor certificates or cleared lifecycle markers were used.
+
+Reachable applications finalized through their package procedures. The retired B was not restarted for cosmetic uninstall. Both authoritative DNS servers confirmed absence of all four run-owned A records before address release. By 13:54:17 UTC all three servers, six primary IPs and three dedicated firewalls returned 404; provider inventories contained no servers, addresses, firewalls, volumes, snapshots/backups, floating IPs, load balancers or networks. Selected receipts and credential-free observations were retained outside the disposed VMs; run-owned local access files, synthetic credentials, trust inputs, charts and working scripts were removed. Shared identities and the zone delegation were preserved. The conservative compute/IPv4 estimate, with rounded billing and a 19% tax reserve, was **EUR 0.86** against the approved EUR 10 ceiling; traffic remained within included allowances. This is not an invoice.
+
+This establishes the complete synthetic planned B-to-C path, including its additional lifecycle and backup-content exercises. A and the provider remained available. It does not establish provider-loss recovery, interrupted activation, a returning-predecessor case, production capacity or an uninterrupted production RTO. Provider MFA was not selected. The synthetic records review had no unrecorded post-backup retention, hold or access decisions. Unaffected standalone/native-transition matrices remain attributed to their original package evidence rather than relabelled as this run.
+
+
 ### Selected prerelease baseline
 
 Preflight on 2026-11-28 independently acquired all four charts through native Helm with an absent registry credential file. Their OCI manifests and archive SHA-256 values matched the public release records. No package rebuild or cloud provisioning was performed. The matching procedure sources are distinct from image-build and chart-packaging sources; the linked release records retain that provenance and all image pins.
