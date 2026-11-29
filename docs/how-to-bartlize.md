@@ -78,11 +78,13 @@ Test the claimed failure boundary: another namespace does not establish survival
 
 The current Keycloak, Paperless, Forgejo and Restic packages use Kubernetes and Helm. This is their selected implementation, not a requirement for every Bartl application. Start from a package's supported profile and native procedures, not by copying its controller wholesale. [Keycloak's design](https://github.com/bartlapp/bartl-keycloak/blob/main/DESIGN.md) explains one implementation; the other packages document their different state and capture boundaries.
 
-The following requirements define the Kubernetes packaging architecture; supported behavior and limitations belong to each package's release records. Helm owns immutable package selection and static configuration, never live runtime `running` or `replicas`. The application custom resource (CR) owns durable runtime intent. Its creation procedure initializes that intent once; same-installation configuration changes and controller restarts MUST preserve it. Helm MUST NOT continuously render or reapply those live fields from values, defaults or operational overrides. Packages must support replacement without assuming a compatible `helm upgrade` of old deployment resources or controller state. This resource boundary does not change or prohibit the native data upgrade.
+In this packaging implementation, Helm selects the package and retained static configuration; it is not a universal Bartl requirement or a prohibition on supported direct configuration edits. The application custom resource (CR) owns durable runtime intent. Its creation procedure initializes that intent once; same-installation configuration changes and controller restarts MUST preserve it. Helm manifests omit live `running` and `replicas`, including operational overrides. The current packages create the complete CR before installing its controller, then use Helm 4 client-side installation and static updates (`--server-side=false`, with `--reset-values` for upgrades). Release membership labels and annotations permit adoption; they do not transfer Kubernetes field-manager ownership. Packages must support replacement without assuming a compatible `helm upgrade` of old deployment resources or controller state. This resource boundary does not change or prohibit the native data upgrade.
 
 Give runtime intent one durable owner and each state-changing step one execution owner. Use a package controller for coordination not already supplied by the application and Kubernetes; justify its responsibilities in the package design. The current packages use namespace-scoped controllers to reconcile workloads, finite native Jobs and access. Native tools retain initialization, migration, capture and restore semantics; entrypoints, Jobs and Helm hooks must not make competing lifecycle decisions. Keep intent, observed generation and completed operation distinct; a successful Helm command is not application acceptance.
 
 Routine stop, start, scale, status and component restart use native Kubernetes interfaces without chart acquisition, connection rendering or edits to local installation values. The controller remains available while the application is stopped. Package acquisition belongs to installation, replacement and deliberate static-configuration work.
+
+Client-side updates patch changes and removals between the previous and desired release manifests. Runtime fields omitted from both remain untouched. This is not concurrent-writer conflict protection or arbitrary drift repair: an unchanged Helm value does not undo a direct CR edit. Supported recovery/withdrawal edits remain valid and must have an explicit return path; exclude conflicting configuration work while those temporary edits are active. Prepared Secrets and controller-generated resources retain their separate procedures and ownership.
 
 Implement the contract's [runtime and stop boundaries](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#application-responsibilities) through the application CR. Source and replacement use the same API with independent management resources and storage; do not introduce replacement-specific CRDs. Package design owns component counts, resource names and placement conventions.
 
@@ -97,6 +99,38 @@ Runtime, storage semantics, networking, TLS, credentials and capacity must satis
 The [Restic package](https://github.com/bartlapp/bartl-restic) owns backup storage, protection, replication and endpoint recovery; each application owns consistent capture and reconstruction. Give each application its own repository, encryption key and scoped reader/writer credentials. Keep destructive maintenance authority separate. Native reader locks require narrowly permitted lock writes, not backup-content mutation. For primary-provider loss, independently usable secondary history, keys and access must already exist. Primary publication alone does not establish that protection.
 
 The installation administrator coordinates applications, infrastructure, endpoints and source retirement through their documented interfaces. Required application controllers, native procedures, backup interfaces and scheduling remain with the installation.
+
+### Change an existing SSA release to client-side updates
+
+Use the package's ordinary static upgrade with `--server-side=false --reset-values`; no recreation or field-manager surgery is needed. Inspect `helm get metadata "$RELEASE" --kube-context "$KUBE_CONTEXT" -n "$NS" -o json` for the recorded `applyMethod`. A release originally installed through SSA can have live static fields that survived earlier omissions because its creator retained ownership. Changing the apply method alone cannot remove those fields when they are already absent from both release manifests.
+
+For such a release, first finish or explicitly restore temporary recovery edits. Use the retained chart/configuration for this same package version, not a replacement version. Confirm that the desired static configuration is the intended result before applying it. Select the package's existing resource:
+
+| Package | `APPLICATION` |
+| --- | --- |
+| Keycloak | `keycloakapplication/keycloak` |
+| Paperless | `paperlessapplication/paperless` |
+| Restic | `resticapplication/backup-restic` |
+| Forgejo | `forgejoapplication/forgejo` |
+
+The following native patch reconciles only static top-level fields of these current v1alpha2 schemas. It preserves the CR identity and runtime fields (`running`, `replicas`, and Keycloak's runtime-only `application` object). It is an explicit one-time static correction, not an ongoing reconciliation service:
+
+```bash
+STATIC_APPLICATION=$(helm template "$RELEASE" "$CHART" -n "$NS" -f "$VALUES" \
+  --set-string deployment="$DEPLOYMENT" --show-only templates/application.yaml | yq -o=json)
+kubectl --context "$KUBE_CONTEXT" -n "$NS" get "$APPLICATION" -o json |
+  jq --argjson desired "$STATIC_APPLICATION" '
+    def static: del(.running, .replicas, .application);
+    . as $live | ($desired.spec | static) as $static |
+    [{op:"test", path:"/metadata/resourceVersion", value:$live.metadata.resourceVersion}] +
+    [($live.spec | static | keys[]) as $key |
+      select($static | has($key) | not) | {op:"remove", path:("/spec/"+$key)}] +
+    [$static | to_entries[] | {op:"add", path:("/spec/"+.key), value:.value}]' |
+  kubectl --context "$KUBE_CONTEXT" -n "$NS" patch "$APPLICATION" \
+    --type=json --patch-file=/dev/stdin
+```
+
+A failed resource-version test means the object changed: inspect it before generating another patch. Then run the package's static upgrade, inspect the live CR and `helm get manifest`, and perform its intent-appropriate acceptance. The stored manifest must still omit runtime intent. Subsequent static changes use the ordinary client-side path; direct edits still require their own restoration.
 
 ## Installation inputs
 
