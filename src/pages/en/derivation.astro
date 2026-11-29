@@ -1,0 +1,25 @@
+---
+// SPDX-License-Identifier: Apache-2.0
+import DocumentArticle from "@/components/DocumentArticle.astro";
+import MainLayout from "@/layouts/MainLayout.astro";
+import * as document from "../../../docs/philosophy.md";
+
+const lang = "en";
+const { Content } = document;
+const headings = document.getHeadings();
+const title = "Approach";
+const description = "Deliver executable application-specific operating knowledge: use native procedures, add missing coordination and spare the operator repeated specialist work.";
+---
+
+<MainLayout title={title} lang={lang} description={description} documentation>
+  <DocumentArticle eyebrow={title} headings={headings}>
+    <Content />
+    <Fragment slot="after">
+      <p>
+        <a href="/en/implement/">Bartlize an application</a>
+        {" · "}
+        <a href="/en/spec/">Application contract</a>
+      </p>
+    </Fragment>
+  </DocumentArticle>
+</MainLayout>

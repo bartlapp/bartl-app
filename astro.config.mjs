@@ -29,6 +29,7 @@ export default defineConfig({
   },
   integrations: [
     sitemap({
+      filter: (page) => !/^\/de\/(derivation|implement|spec)\/?$/.test(new URL(page).pathname),
       i18n: {
         defaultLocale: "en",
         locales: { en: "en", de: "de" },

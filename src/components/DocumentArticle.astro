@@ -1,16 +1,13 @@
 ---
 // SPDX-License-Identifier: Apache-2.0
-import type { Lang } from "@/i18n/ui";
-
 interface Props {
-  lang: Lang;
   eyebrow: string;
   headings: { depth: number; slug: string; text: string }[];
 }
 
-const { lang, eyebrow, headings } = Astro.props;
+const { eyebrow, headings } = Astro.props;
 const sections = headings.filter((heading) => heading.depth === 2);
-const toc = lang === "de" ? "Auf dieser Seite" : "On this page";
+const toc = "On this page";
 ---
 
 <div class="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:grid lg:grid-cols-4 lg:gap-12 lg:px-8 lg:py-20">
@@ -56,6 +53,12 @@ const toc = lang === "de" ? "Auf dieser Seite" : "On this page";
     margin: 2rem 0 1rem;
     font-size: 1.25rem;
     line-height: 1.4;
+    scroll-margin-top: 6rem;
+  }
+  .article-copy :global(h4) {
+    margin: 1.5rem 0 0.75rem;
+    font-size: 1.1rem;
+    font-weight: 600;
     scroll-margin-top: 6rem;
   }
   .article-copy :global(p),

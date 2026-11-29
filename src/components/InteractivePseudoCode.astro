@@ -1,16 +1,8 @@
 ---
 // SPDX-License-Identifier: Apache-2.0
-import type { Lang } from "@/i18n/ui";
 import { startupCode } from "@/content/startup-code";
 
-interface Props {
-  lang: Lang;
-}
-
-const { lang } = Astro.props;
-
-const observations = {
-  en: [
+const scenarios = [
     {
       id: "ready",
       label: "Existing local state",
@@ -46,59 +38,13 @@ const observations = {
       label: "Backup lookup failure",
       caption: "No local state exists, but backup lookup or integrity verification fails. Observation stops startup; it does not fall back to initialization.",
     },
-  ],
-  de: [
-    {
-      id: "ready",
-      label: "Lokaler Zustand vorhanden",
-      caption: "Lokaler Zustand ist vorhanden. Der normale native Start verwendet ihn. Nach nativem Erfolg und Readiness wird der gewöhnliche Zugriff freigegeben.",
-    },
-    {
-      id: "upgrade",
-      label: "Unterstütztes Upgrade",
-      caption: "Der normale native Start führt die unterstützte Migration durch. Die Anwendung darf intern laufen; gewöhnlicher Zugriff bleibt bis zum Erfolg gesperrt.",
-    },
-    {
-      id: "downgrade",
-      label: "Lokaler Zustand, neuere Version",
-      caption: "Natives Kompatibilitätsverhalten oder eine begründete minimale Ergänzung weist den unzulässigen Downgrade ohne destruktiven Ersatzpfad ab.",
-    },
-    {
-      id: "restore",
-      label: "Gültiger Sicherungsstand",
-      caption: "Lokaler Zustand fehlt. Der neueste geprüfte Stand für diesen Kunden und diese Anwendung wird wiederhergestellt. Danach läuft der normale native Start.",
-    },
-    {
-      id: "initialize",
-      label: "Kein Zustand, keine Sicherung",
-      caption: "Lokaler Zustand fehlt. Kein Backup-Store ist konfiguriert oder der konfigurierte Store enthält keine Sicherung. Der normale native Start initialisiert die Anwendung.",
-    },
-    {
-      id: "invalid",
-      label: "Fehler der lokalen Beobachtung",
-      caption: "Lokaler Zustand läßt sich nicht zuverlässig beobachten. Der Start stoppt, statt Abwesenheit anzunehmen und zu initialisieren.",
-    },
-    {
-      id: "backup-error",
-      label: "Fehler bei der Backup-Abfrage",
-      caption: "Lokaler Zustand fehlt, aber Backup-Abfrage oder Integritätsprüfung schlägt fehl. Die Beobachtung stoppt den Start, statt zur Initialisierung überzugehen.",
-    },
-  ],
-} as const;
+] as const;
 
-const labels = {
-  en: {
+const text = {
     figure: "Interactive pseudocode for the Bartl startup decision",
     prompt: "Select an observed state to highlight the resulting branch.",
-  },
-  de: {
-    figure: "Interaktiver Pseudocode für die Bartl-Startentscheidung",
-    prompt: "Wähle einen beobachteten Zustand, um den daraus folgenden Zweig hervorzuheben.",
-  },
 } as const;
 
-const scenarios = observations[lang];
-const text = labels[lang];
 const lines = startupCode;
 ---
 

@@ -2,7 +2,7 @@
 
 # bartl-app
 
-Source of [bartl.app](https://bartl.app), the bilingual website for Bartl. Development, issues and pull requests belong on [GitHub](https://github.com/bartlapp/bartl-app).
+Source of [bartl.app](https://bartl.app), with English documentation and English/German landing and legal pages. Development, issues and pull requests belong on [GitHub](https://github.com/bartlapp/bartl-app).
 
 - [Operating philosophy](docs/philosophy.md): executable operator knowledge, independently usable procedures, and the same native startup and migration for existing and restored data.
 - [Application contract](docs/application-contract.md): required application behavior, qualification and the technical handoff for service recovery and activation.
@@ -32,25 +32,28 @@ The validator is read-only and offline. It rejects duplicate YAML keys, invalid 
 
 Keep the philosophy and homepage focused on three subjects: the application-specific work Bartl executes using upstream procedures, the independently usable operator experience, and the shared startup/migration machinery for existing and restored data. Replacement is a short application example, not another upgrade mechanism. Do not expand this explanation into provider-exit planning, complete-service organization, procurement, fleet economics or a consulting offering. Their technical obligations remain in the contract and operating guide; narrowing the explanation does not weaken them. Preserve the causal argument and distinguish illustrative services from exact-version package evidence. The standalone operating story remains an application example, not the definition of Bartl.
 
-Both languages share the homepage, navigation and four-page structure. Approach and Contract render their maintained Markdown documents and German translations. Implement renders the canonical English operating guide in both language routes, without a translated copy. The English contract is normative; the website does not maintain another account. The interactive decision uses that contract's pseudocode.
+Maintain technical and explanatory documentation in English only. The [application contract's responsibility boundaries](docs/application-contract.md#responsibility-boundaries) are the authoritative definition of operator, package, upstream and controller responsibilities. The philosophy explains their purpose; the implementation guide applies them rather than defining another boundary. Approach, Contract and Implement render their English Markdown sources. The interactive decision uses the contract's pseudocode.
+
+The German landing page remains an entry point with explicitly English documentation links; it does not define a separate scope. Legal translations and the standalone German design example are not technical documentation copies. Former German documentation routes redirect to their English equivalents, mapping old section anchors; exclude them from the sitemap and language alternates. The two former German Markdown paths contain links only because GitHub file URLs cannot redirect. Do not add translated requirements or abridged technical content there.
 
 Apply the [documentation ownership rule](AGENTS.md#documentation-ownership) to every maintained source, including website copy and standing package instructions.
 
 | Page or responsibility | Source |
 | --- | --- |
 | Homepage | `src/components/ServiceHomepage.astro`, `src/content/landing.ts` |
-| Approach `/derivation/` | `docs/philosophy.md`, `docs/philosophy.de.md` |
-| Implement `/implement/` | `docs/how-to-bartlize.md` for both languages |
-| Contract `/spec/` | `docs/application-contract.md`, `docs/application-contract.de.md` |
+| Approach `/en/derivation/` | `docs/philosophy.md` |
+| Implement `/en/implement/` | `docs/how-to-bartlize.md` |
+| Contract `/en/spec/` | `docs/application-contract.md` |
 | Shared document layout | `src/components/DocumentArticle.astro` |
 | Interactive decision | `src/components/InteractivePseudoCode.astro`, `src/content/startup-code.ts` |
 | Legal content | `src/legal/` |
+| Former German documentation URLs | `src/pages/de/`, `src/components/DocumentationRedirect.astro` |
 
 Astro provides static routing, shared components and Markdown rendering. The startup decision example adds client-side interaction.
 
 ### Local narrative preview
 
-Open [the German operating-story preview](design/operating-story.html) directly in a browser (`open design/operating-story.html` on macOS, from this checkout). The six-frame visual deck follows one document service through the task, expected in-place update, reconstruction-based replacement, takeover, another provider and continued user work. Each frame has one headline, a changing diagram with recurring objects and one short caption. Use the numbered buttons, previous/next controls or left/right arrow keys; JavaScript is required for frame changes. The diagram rearranges for narrow screens. The example illustrates the agreed argument rather than reproducing it; `docs/philosophy.de.md` remains authoritative. The preview uses the installed Inter font from `node_modules` after `npm ci`, with a system-font fallback when dependencies are absent.
+Open [the German operating-story preview](design/operating-story.html) directly in a browser (`open design/operating-story.html` on macOS, from this checkout). The six-frame visual deck follows one document service through the task, expected in-place update, reconstruction-based replacement, takeover, another provider and continued user work. Each frame has one headline, a changing diagram with recurring objects and one short caption. Use the numbered buttons, previous/next controls or left/right arrow keys; JavaScript is required for frame changes. The diagram rearranges for narrow screens. The example illustrates the agreed argument rather than reproducing it; `docs/philosophy.md` owns the explanation and the contract owns responsibility boundaries. The preview uses the installed Inter font from `node_modules` after `npm ci`, with a system-font fallback when dependencies are absent.
 
 This standalone design candidate is outside the Astro routes and build output. It does not replace the homepage or establish implementation evidence. Review the rendered explanation before deciding whether to integrate it into the website.
 
@@ -65,7 +68,7 @@ npm run build    # static build into dist/
 npm run preview  # serve the build locally
 ```
 
-After authorized integration on GitHub, `.github/workflows/deploy.yml` builds and publishes to GitHub Pages at `bartl.app`. Verify the deployment for the exact revision and the live bilingual result; local rendering alone is not publication.
+After authorized integration on GitHub, `.github/workflows/deploy.yml` builds and publishes to GitHub Pages at `bartl.app`. Verify the deployment for the exact revision, the English documentation, German entry links and legacy redirects; local rendering alone is not publication.
 
 ## License
 

@@ -71,9 +71,9 @@ export const landingCopy = {
     closing: {
       title: "Betriebswissen gehört zur Lieferung.",
       detail: "Der Ansatz erklärt die Arbeitsteilung. Der Vertrag bestimmt die technischen Pflichten und Nachweise; der Leitfaden beschreibt Umsetzung und Bedienung.",
-      approach: "Warum dieser Ansatz",
-      implement: "Eine Anwendung bartlisieren",
-      contract: "Den Anwendungsvertrag lesen",
+      approach: "Warum dieser Ansatz (Englisch)",
+      implement: "Eine Anwendung bartlisieren (Englisch)",
+      contract: "Den Anwendungsvertrag lesen (Englisch)",
     },
   },
 } as const;

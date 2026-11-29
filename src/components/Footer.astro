@@ -7,9 +7,10 @@ import { getAlternatePath, useTranslations } from "@/i18n/utils";
 interface Props {
   lang: Lang;
   pathname: string;
+  documentation?: boolean;
 }
 
-const { lang, pathname } = Astro.props;
+const { lang, pathname, documentation = false } = Astro.props;
 const t = useTranslations(lang);
 const year = new Date().getFullYear();
 const commitRef = __COMMIT_REF__;
@@ -23,7 +24,7 @@ const commitUrl = `https://github.com/bartlapp/bartl-app/commit/${commitRef}`;
       <nav aria-label={t("nav.main")} class="flex flex-wrap items-center gap-x-5 gap-y-2">
         {PRIMARY_NAVIGATION.map(({ path, label }) => (
           <a
-            href={`/${lang}/${path}/`}
+            href={`/en/${path}/`}
             class="hover:text-base-content focus-visible:outline-primary rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4"
           >
             {t(label)}
@@ -56,7 +57,7 @@ const commitUrl = `https://github.com/bartlapp/bartl-app/commit/${commitRef}`;
         </a>
       </nav>
 
-      <details class="dropdown dropdown-top dropdown-end">
+      {!documentation && <details class="dropdown dropdown-top dropdown-end">
         <summary
           class="btn btn-ghost btn-xs text-base-content/60 m-0 gap-1 focus-visible:outline-primary focus-visible:outline-2 focus-visible:outline-offset-2"
           aria-label={t("nav.language")}
@@ -81,7 +82,7 @@ const commitUrl = `https://github.com/bartlapp/bartl-app/commit/${commitRef}`;
             </li>
           ))}
         </ul>
-      </details>
+      </details>}
     </div>
 
     <p class="mt-5 leading-relaxed">

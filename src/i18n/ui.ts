@@ -29,9 +29,9 @@ export const ui = {
   },
   de: {
     "nav.github": "Quellcode auf GitHub",
-    "nav.spec": "Vertrag",
-    "nav.derivation": "Ansatz",
-    "nav.implement": "Umsetzung",
+    "nav.spec": "Vertrag (EN)",
+    "nav.derivation": "Ansatz (EN)",
+    "nav.implement": "Umsetzung (EN)",
     "nav.darkMode": "Dunkelmodus umschalten",
     "nav.language": "Sprache",
     "nav.main": "Hauptnavigation",

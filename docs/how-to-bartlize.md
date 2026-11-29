@@ -24,11 +24,9 @@ The operator selects the destination release, not a sequence of intermediate rel
 
 ## Add only the missing coordination
 
-For each custom mechanism, answer:
+Apply the contract's [responsibility boundaries](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#responsibility-boundaries) to each proposed mechanism. Identify the operator action or native gap before choosing its implementation owner.
 
-> Which concrete administrator action does it automate, or which demonstrated gap in the native procedure does it close?
-
-Put the answer beside the mechanism in the application's design. If neither has an answer, omit it. A failure within the declared supported failure model is a valid design input even if it has not occurred yet. Speculation outside that model is not. Challenge an expansive acceptance criterion rather than build a subsystem to satisfy it.
+Put that rationale beside the mechanism in the application's design. If neither a necessary action nor a native gap can be identified, omit the mechanism. A failure within the declared supported failure model is a valid design input even if it has not occurred yet. Speculation outside that model is not. Challenge an expansive acceptance criterion rather than build a subsystem to satisfy it.
 
 Assign each state-changing step one owner. Use native transactions, exclusion, supervision and readiness; add only what connects them into the procedure. Identify observations required to begin work and guarantees needed to continue it. Explain the chosen failure and stop behavior rather than copying another package's guard.
 
@@ -80,7 +78,7 @@ The current Keycloak, Paperless, Forgejo and Restic packages use Kubernetes and 
 
 In this packaging implementation, Helm selects the package and retained static configuration; it is not a universal Bartl requirement or a prohibition on supported direct configuration edits. The application custom resource (CR) owns durable runtime intent. Its creation procedure initializes that intent once; same-installation configuration changes and controller restarts MUST preserve it. Helm manifests omit live `running` and `replicas`, including operational overrides. The current packages create the complete CR before installing its controller, then use Helm 4 client-side installation and static updates (`--server-side=false`, with `--reset-values` for upgrades). Release membership labels and annotations permit adoption; they do not transfer Kubernetes field-manager ownership. Packages must support replacement without assuming a compatible `helm upgrade` of old deployment resources or controller state. This resource boundary does not change or prohibit the native data upgrade.
 
-Give runtime intent one durable owner and each state-changing step one execution owner. Use a package controller for coordination not already supplied by the application and Kubernetes; justify its responsibilities in the package design. The current packages use namespace-scoped controllers to reconcile workloads, finite native Jobs and access. Native tools retain initialization, migration, capture and restore semantics; entrypoints, Jobs and Helm hooks must not make competing lifecycle decisions. Keep intent, observed generation and completed operation distinct; a successful Helm command is not application acceptance.
+Apply the contract's [controller responsibility boundary](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#responsibility-boundaries), rather than treating this architecture as its justification. The current packages use namespace-scoped controllers to reconcile workloads, finite native Jobs and access. Keep intent, observed generation and completed operation distinct; a successful Helm command is not application acceptance.
 
 Routine stop, start, scale, status and component restart use native Kubernetes interfaces without chart acquisition, connection rendering or edits to local installation values. The controller remains available while the application is stopped. Package acquisition belongs to installation, replacement and deliberate static-configuration work.
 

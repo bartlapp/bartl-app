@@ -11,9 +11,10 @@ interface Props {
   title: string;
   description?: string;
   lang: Lang;
+  documentation?: boolean;
 }
 
-const { title, description = SITE.description, lang } = Astro.props;
+const { title, description = SITE.description, lang, documentation = false } = Astro.props;
 const t = useTranslations(lang);
 const pathname = Astro.url.pathname;
 const canonicalUrl = new URL(pathname, SITE.url);
@@ -30,7 +31,7 @@ const canonicalUrl = new URL(pathname, SITE.url);
     <link rel="canonical" href={canonicalUrl.href} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="sitemap" href="/sitemap-index.xml" />
-    {Object.keys(languages).map((code) => (
+    {(documentation ? ["en"] : Object.keys(languages)).map((code) => (
       <link
         rel="alternate"
         hreflang={code}
@@ -60,11 +61,11 @@ const canonicalUrl = new URL(pathname, SITE.url);
     <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:rounded-sm focus:bg-base-100 focus:p-4 focus:text-base-content focus:outline-primary focus:outline-2 focus:outline-offset-2">
       {t("skip.content")}
     </a>
-    <Navbar lang={lang} pathname={pathname} />
+    <Navbar lang={lang} pathname={pathname} documentation={documentation} />
     <main id="main-content" class="flex-1">
       <slot />
     </main>
-    <Footer lang={lang} pathname={pathname} />
+    <Footer lang={lang} pathname={pathname} documentation={documentation} />
     <script is:inline>
       (function () {
         var toggle = document.getElementById("theme-toggle");

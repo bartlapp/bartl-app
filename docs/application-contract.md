@@ -4,8 +4,6 @@
 
 This contract defines application behavior, independently usable procedures and their qualification. [Service recovery and activation](#service-recovery-and-activation) defines the technical handoff between the package and the operator when replacing an installation. The [philosophy](https://github.com/bartlapp/bartl-app/blob/main/docs/philosophy.md) explains the purpose; [How to bartlize](https://github.com/bartlapp/bartl-app/blob/main/docs/how-to-bartlize.md) explains implementation. Packages own their supported configurations, procedures and release evidence.
 
-People choose the destination, version, timing and accepted risk. The application or its operating package executes the application-specific work using supported upstream procedures, adding only missing automation and necessary coordination. The operator supplies the declared environment and coordinates dependencies, source withdrawal and production activation through documented interfaces, without inventing missing application machinery.
-
 ## Application contract and qualification
 
 The contract applies to a logical application instance, not independently to each process or replica. It prescribes no Kubernetes dependency, shared runtime, controller or sidecar. Preserve native scaling, independent component restarts and supported native data upgrades. Packages MUST support reconstruction and replacement on an independent target. That requirement does not prohibit native migration of existing application data or require compatibility updates for old deployment resources, CRs or controller state. Declare product limitations and justify package restrictions.
@@ -54,9 +52,23 @@ Failed initialization, reconstruction or migration remains visibly stopped acros
 
 ### Application responsibilities
 
+#### Responsibility boundaries
+
+The operator, the Bartl package and upstream have distinct responsibilities. This is not a mandatory call chain through a controller.
+
+**Operator and package.** People choose the destination, release, configuration, timing, runtime intent and accepted risk. The operator supplies the declared environment and external dependencies and coordinates applications, source withdrawal and production activation through documented interfaces. The package executes the application-internal work those choices require, without asking the operator to invent missing initialization, reconstruction or migration steps. Its logical application includes dedicated databases and workers; consuming a shared or external service does not give it authority over that service.
+
+**Package and upstream.** The application and platform retain the work their native initialization, migration, capture, restore, exclusion and process-control mechanisms already provide. The package connects those procedures into the required operating behavior, adding only missing automation or necessary coordination. Every custom mechanism must identify the necessary administrator action it automates or the demonstrated native gap it closes.
+
+**Package and controller.** A Bartl package is the complete delivered operating capability: native integrations, configuration, executable components and operator procedures. A controller is optional and is only one possible component. Assign it application-specific coordination across resources and events that requires a durable coordinator and is not already provided by the application or platform. Finite work may run in a worker using native tools; supported operator procedures may invoke native tools directly. Neither automation nor membership in the package alone justifies routing work through a controller. Moving missing internal coordination into operator instructions is not a simplification.
+
+Before assigning a responsibility to a controller, identify the required operating outcome, the native guarantees, the remaining gap and why a native call, finite worker or deliberate operator action cannot cover it more simply. Record that application-specific rationale in the package design; assess the complete path rather than controller size alone.
+
+#### State and execution
+
 Inventory all owned mutable data and metadata, their consistency relationships and the external dependencies required for operation and recovery. Consuming a shared service does not authorize resetting it. A stateless application declares an empty persistence inventory rather than inventing backup work.
 
-The application or its maintained operating package owns consistent capture, reconstruction, migration and application-level verification. Automate the native procedures a competent administrator would perform. Every custom mechanism must name the administrator action it automates or the demonstrated native gap it closes.
+The application or its maintained operating package owns consistent capture, reconstruction, migration and application-level verification within these responsibility boundaries.
 
 Assign each state-changing step one owner and exclude conflicting execution. Additional replicas join through native state-sharing or replication; they do not independently initialize or restore shared state. Components may cooperate through an entrypoint or explicit protocol, but completion signals must identify the current installation and operation. Restart, queued work and completion cannot override intentional stop or reopen access through stale results.
 

@@ -1,0 +1,33 @@
+---
+// SPDX-License-Identifier: Apache-2.0
+interface Props {
+  target: string;
+  anchors?: Record<string, string>;
+}
+
+const { target, anchors = {} } = Astro.props;
+const encodedAnchors = Object.fromEntries(
+  Object.entries(anchors).map(([from, to]) => [encodeURIComponent(from), to]),
+);
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Documentation moved</title>
+    <link rel="canonical" href={new URL(target, Astro.site).href} />
+    <script is:inline define:vars={{ target, anchors: { ...anchors, ...encodedAnchors } }}>
+      const destination = new URL(target, window.location.origin);
+      destination.search = window.location.search;
+      destination.hash = anchors[window.location.hash.slice(1)] ?? window.location.hash;
+      window.location.replace(destination.href);
+    </script>
+    <noscript><meta http-equiv="refresh" content={`0;url=${target}`} /></noscript>
+  </head>
+  <body>
+    <p>Documentation is maintained in English. <a href={target}>Continue to the documentation.</a></p>
+  </body>
+</html>

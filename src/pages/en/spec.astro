@@ -1,0 +1,36 @@
+---
+// SPDX-License-Identifier: Apache-2.0
+import DocumentArticle from "@/components/DocumentArticle.astro";
+import InteractivePseudoCode from "@/components/InteractivePseudoCode.astro";
+import MainLayout from "@/layouts/MainLayout.astro";
+import * as document from "../../../docs/application-contract.md";
+
+const lang = "en";
+const title = "Application contract";
+const description = "Bartl's requirements for application behavior, independently usable operating procedures and safe activation.";
+
+// Render the contract unchanged, replacing only its static algorithm with the
+// interactive view of that same source. There is no separate website contract.
+const content = await document.compiledContent();
+const codeBlock = content.match(/<pre\b[\s\S]*?<\/pre>/);
+if (!codeBlock || codeBlock.index === undefined) {
+  throw new Error("Contract startup decision code block is missing");
+}
+const beforeCode = content.slice(0, codeBlock.index);
+const afterCode = content.slice(codeBlock.index + codeBlock[0].length);
+---
+
+<MainLayout title={title} lang={lang} description={description} documentation>
+  <DocumentArticle eyebrow={title} headings={document.getHeadings()}>
+    <Fragment set:html={beforeCode} />
+    <InteractivePseudoCode />
+    <Fragment set:html={afterCode} />
+    <Fragment slot="after">
+      <p>
+        <a href="/en/derivation/">Operating philosophy</a>
+        {" · "}
+        <a href="/en/implement/">Implementation guide</a>
+      </p>
+    </Fragment>
+  </DocumentArticle>
+</MainLayout>
