@@ -4,7 +4,7 @@
 
 ## Was Bartl tut
 
-Bartl macht die anwendungsspezifische Arbeit eines kompetenten Operators ausführbar. Ausgangspunkt sind die unterstützten Upstream-Verfahren für Start, Stop, Sicherung, Wiederherstellung und Upgrades. Wir benutzen, was die Anwendung bereits beherrscht, und ergänzen nur fehlende Automation oder notwendige Koordination.
+Bartl macht die anwendungsspezifische Arbeit eines kompetenten Operators ausführbar. Ausgangspunkt sind die unterstützten Upstream-Verfahren für Start, Stop, Sicherung, Wiederherstellung und Upgrades. Wir benutzen, was die Anwendung bereits beherrscht, und ergänzen nur fehlende Automation oder notwendige Koordination. Bartl bezeichnet diese mitgelieferte Betriebsfähigkeit des Dienstes, nicht eine darüberliegende Werkzeugkette zur Verwaltung von Kundeninstallationen.
 
 Ein Operator weiß beispielsweise, welche Daten zusammengehören, welche Komponenten für eine Sicherung laufen müssen und wann eine Anwendung nach einer Migration wieder nutzbar ist. Dieses Wissen soll nicht bei jeder Durchführung neu aus Anleitungen und Erfahrung zusammengesetzt werden müssen. Es gehört in die Anwendung oder ihr gepflegtes Betriebspaket. **Das ausführbare Betriebswissen wird Teil der gelieferten Lösung.**
 

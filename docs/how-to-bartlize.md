@@ -36,6 +36,8 @@ Apply the contract's [failure, retry and publication boundaries](https://github.
 
 Review the first complete path before extending it. Existing code and passing tests establish neither a mechanism's necessity nor permission to add dependencies, privileges, operator steps or failure policy.
 
+Assess the whole operating path: controller, workers, entrypoints, chart logic and administrator commands. A controller's existence or a passing test does not justify its mechanisms. Moving complexity between these owners is not simplification. Prefer the simplest complete use of native capabilities that preserves the required behavior and operator experience; record unresolved native-behavior questions before removing safeguards.
+
 ## Deliver a usable package
 
 Write a direct operator walkthrough for a competent administrator. Organize each procedure around one operator task and its starting conditions, with visible native commands in execution order and the useful result to check. Keep ordinary operation separate from first-time preparation, migration and repair. Present exceptions where they apply, without making their machinery part of the normal path. Keep implementation explanations only where they change an operator's choice, action or interpretation of the result. Keep consequential safeguards; do not turn the recipe into a defensive provisioning program or hide it behind a management wrapper.

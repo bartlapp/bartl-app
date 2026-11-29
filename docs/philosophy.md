@@ -4,7 +4,7 @@
 
 ## What Bartl does
 
-Bartl makes a competent operator's application-specific work executable. Start with supported upstream procedures for startup, stop, backup, restore and upgrades. Use what the application already provides and add only missing automation or necessary coordination.
+Bartl makes a competent operator's application-specific work executable. Start with supported upstream procedures for startup, stop, backup, restore and upgrades. Use what the application already provides and add only missing automation or necessary coordination. Bartl names this operating capability delivered with the service, not an overarching toolchain for managing customer installations.
 
 An operator knows, for example, which data belongs together, which components must run during capture and when an application is usable after migration. That knowledge should not have to be assembled afresh from instructions and experience on every execution. It belongs in the application or its maintained operating package. **Executable operating knowledge becomes part of the delivered solution.**
 
