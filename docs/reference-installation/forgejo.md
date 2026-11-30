@@ -59,9 +59,7 @@ hcloud firewall describe "$FIREWALL"
 hcloud firewall add-rule "$FIREWALL" --direction in --protocol tcp --port 30222 \
   --source-ips "$ADMIN_IP/32,$A_IP/32"
 kubectl --kubeconfig "$KB" -n forgejo get service forgejo-ssh -o wide
-POD=$(kubectl --kubeconfig "$KB" -n forgejo get pod -l forgejo.bartl.sh/role=app \
-  -o jsonpath='{.items[0].metadata.name}')
-kubectl --kubeconfig "$KB" -n forgejo exec "$POD" -- cat /data/data/ssh/forgejo.ed25519.pub \
+kubectl --kubeconfig "$KB" -n forgejo exec deployment/forgejo -- cat /data/data/ssh/forgejo.ed25519.pub \
   > "$WORK_DIR/evidence/forgejo-host-key.pub"
 ```
 

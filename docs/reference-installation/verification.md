@@ -25,7 +25,14 @@ yq -i '.services[strenv(INSTANCE)].backup.schedule = ""' "$VALUES"
 Apply the change through [Forgejo's Apply static configuration](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#apply-static-configuration) or [Paperless's Apply changes to a running deployment](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#apply-changes-to-a-running-deployment), using the procedures matching the recorded releases, including chart-backed preparation. Their Helm flags are not interchangeable. Then verify the selected deployment:
 
 ```bash
-kubectl --context "$KUBE_CONTEXT" -n "$NS" wait "${INSTANCE}application/$INSTANCE" --for=condition=Ready --timeout=5m
+ready='.metadata.generation as $g | .status.observedGeneration==$g and
+  any(.status.conditions[]; .type=="Ready" and .status=="True" and .observedGeneration==$g)'
+for _ in $(seq 60); do
+  kubectl --context "$KUBE_CONTEXT" -n "$NS" get "${INSTANCE}application/$INSTANCE" -o json |
+    jq -e "$ready" >/dev/null && break
+  sleep 5
+done
+kubectl --context "$KUBE_CONTEXT" -n "$NS" get "${INSTANCE}application/$INSTANCE" -o json | jq -e "$ready" >/dev/null
 test -z "$(kubectl --context "$KUBE_CONTEXT" -n "$NS" get "${INSTANCE}application/$INSTANCE" -o jsonpath='{.spec.backup.schedule}')"
 kubectl --context "$KUBE_CONTEXT" -n "$NS" get pods,jobs
 ```
@@ -67,9 +74,10 @@ source client.env
 ## Create data before recovery
 
 ```bash
+set -euo pipefail
 forgejo_api --json '{"name":"reference","private":true,"auto_init":false,"default_branch":"main"}' \
   "$FORGEJO_URL/api/v1/user/repos" > repository.json
-ssh-keygen -q -t ed25519 -N '' -C reference-client -f client-key
+test -e client-key || ssh-keygen -q -t ed25519 -N '' -C reference-client -f client-key
 printf '[%s]:30222 %s\n' "$FORGEJO_HOST" "$(cat host-key.pub)" > known_hosts
 jq -n --rawfile key client-key.pub '{title:"Reference client",key:$key}' > client-key.json
 forgejo_api --data-binary @client-key.json -H 'Content-Type: application/json' \
@@ -98,6 +106,7 @@ cd ..
 The checks below must confirm a nonempty, non-mirror repository with admin access, pull requests enabled and both branches present. Stop on failure; do not mask a rejected request with delays or automatic write retries.
 
 ```bash
+set -euo pipefail
 forgejo_api "$FORGEJO_URL/api/v1/repos/reference-admin/reference" |
   jq -e '.empty==false and .mirror==false and .has_pull_requests==true and .permissions.admin==true'
 forgejo_api "$FORGEJO_URL/api/v1/repos/reference-admin/reference/branches" |
@@ -144,6 +153,7 @@ Exit the SSH session and complete [Paperless source acceptance](#paperless-sourc
 At the recovery chapter's restricted-acceptance checkpoint, after controlled hostname takeover but **before** either package's open/activate step, open a new session with `ssh -F "$WORK_DIR/clusters/cluster-1/base/ssh.config" cluster-1-node1`. Keep A and the administrator allowed through both HTTPS and Git SSH restrictions. The checks use fresh working copies: old client data cannot prove recovery.
 
 ```bash
+set -euo pipefail
 cd /root/bartl-reference/forgejo
 source client.env
 GIT_LFS_SKIP_SMUDGE=1 git clone "$FORGEJO_URL/reference-admin/reference.git" recovered-http
@@ -170,9 +180,17 @@ forgejo_api "$FORGEJO_URL/api/v1/repos/reference-admin/reference/releases/tags/v
   jq -e '.name=="Reference release"'
 ```
 
-Use the previously verified SSH host key; do not accept a new one. From the workstation, also read C's public host key with `kubectl exec` and compare it with `evidence/forgejo-host-key.pub`, as before recovery.
+Use the previously verified SSH host key; do not accept a new one. In the workstation's infrastructure terminal, also compare C's public host key with the one verified before recovery:
 
 ```bash
+kubectl --kubeconfig "$KC" -n forgejo-green exec deployment/forgejo -- cat /data/data/ssh/forgejo.ed25519.pub |
+  cmp - "$WORK_DIR/evidence/forgejo-host-key.pub"
+```
+
+Then continue on A:
+
+```bash
+set -euo pipefail
 GIT_LFS_SKIP_SMUDGE=1 git clone \
   "ssh://git@$FORGEJO_HOST:30222/reference-admin/reference.git" recovered-ssh
 cd recovered-ssh
@@ -313,6 +331,7 @@ Run the next read/permission checks now and again after reconstruction with the 
 On A, in a fresh SSH session if necessary:
 
 ```bash
+set -euo pipefail
 cd /root/bartl-reference/paperless
 source client.env
 DOC_ID=$(cat baseline-id)
@@ -358,7 +377,14 @@ yq -i '.services[strenv(INSTANCE)].backup.schedule = strenv(BACKUP_SCHEDULE)' "$
 Apply the change through the same package-owned configuration procedure used to pause it, then verify:
 
 ```bash
-kubectl --context "$KUBE_CONTEXT" -n "$NS" wait "${INSTANCE}application/$INSTANCE" --for=condition=Ready --timeout=5m
+ready='.metadata.generation as $g | .status.observedGeneration==$g and
+  any(.status.conditions[]; .type=="Ready" and .status=="True" and .observedGeneration==$g)'
+for _ in $(seq 60); do
+  kubectl --context "$KUBE_CONTEXT" -n "$NS" get "${INSTANCE}application/$INSTANCE" -o json |
+    jq -e "$ready" >/dev/null && break
+  sleep 5
+done
+kubectl --context "$KUBE_CONTEXT" -n "$NS" get "${INSTANCE}application/$INSTANCE" -o json | jq -e "$ready" >/dev/null
 test "$(kubectl --context "$KUBE_CONTEXT" -n "$NS" get "${INSTANCE}application/$INSTANCE" -o jsonpath='{.spec.backup.schedule}')" = "$BACKUP_SCHEDULE"
 kubectl --context "$KUBE_CONTEXT" -n "$NS" get "${INSTANCE}application/$INSTANCE" -o json |
   jq '.status.backup' > "$INSTALL_DIR/backup-before-schedule-resume.json"
@@ -371,6 +397,7 @@ Observe a subsequent successful scheduled capture for each source through its pa
 Only on accepted C under restricted access, use A:
 
 ```bash
+set -euo pipefail
 cd /root/bartl-reference/paperless
 source client.env
 paperless_api admin -F document=@recovered.pdf -F 'title=Synthetic Recovered' \
@@ -382,6 +409,7 @@ paperless_api admin --get --data-urlencode "task_id=$TASK_ID" "$PAPERLESS_URL/ap
 Wait for native consumption to complete, then verify new content and bytes:
 
 ```bash
+set -euo pipefail
 paperless_api admin --get --data-urlencode 'query=BARTLRECOVERED' "$PAPERLESS_URL/api/documents/" |
   jq -e '.results | map(select(.title=="Synthetic Recovered")) |
     if length==1 then .[0] else error("Expected one recovered write") end' > recovered-document.json

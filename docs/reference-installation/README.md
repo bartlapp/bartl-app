@@ -16,7 +16,7 @@ The ordinary path develops and tests the competent installation administrator's 
 
 ## Prerequisites and cost
 
-Use the [operator workstation](../operator-workstation.md), compatible kubectl, Helm 4, Mike Farah yq v4, jq, OpenSSL, curl and shasum. Native Restic 0.19.1 is installed on A by [client preparation](applications.md#prepare-the-verification-client-on-a), not on the workstation. You need an authorized dedicated Hetzner project, a registered SSH identity, a delegated deSEC zone and usable credentials for both providers. Select and approve three Debian 13 amd64 servers in `hel1` or the retained locations. The qualified synthetic profile uses CPX32 on A and CPX42 on B/C; check the selected charts' requests/limits, all claims, export/restore staging and node headroom before changing those sizes or the workload. Include IPv4 and traffic; powered-off servers still cost money. No additional volumes, load balancers, snapshots or paid backups are required by this node-local exercise.
+Use the [operator workstation](../operator-workstation.md), compatible kubectl, Helm 4, Mike Farah yq v4, jq, OpenSSL, curl 7.82 or newer (for `--json`) and shasum. Native Restic 0.19.1 is installed on A by [client preparation](applications.md#prepare-the-verification-client-on-a), not on the workstation. You need an authorized dedicated Hetzner project, a registered SSH identity, a delegated deSEC zone and usable credentials for both providers. Select and approve three Debian 13 amd64 servers in `hel1` or the retained locations. The qualified synthetic profile uses CPX32 on A and CPX42 on B/C; check the selected charts' requests/limits, all claims, export/restore staging and node headroom before changing those sizes or the workload. Include IPv4 and traffic; powered-off servers still cost money. No additional volumes, load balancers, snapshots or paid backups are required by this node-local exercise.
 
 Run the workstation's [common check](../operator-workstation.md#check-the-workstation) and [Hetzner check](../operator-workstation.md#hetzner-operations). This exercise accepts supplied credentials; the encrypted-store and GitHub-administration checks apply only if you use those arrangements.
 
@@ -320,10 +320,14 @@ Retain `VALUES` and access files until all cloud deletions finish. Remove only t
 
 ```bash
 for host in "$BACKUP_HOST" "$KC_HOST" "$FORGEJO_HOST" "$PAPERLESS_HOST"; do
-  subname=${host%.$DNS_ZONE}
-  desec "$DNS_API/rrsets/$subname/A/" | jq .
-  # Compare the result with operations.dns and the currently active cluster first.
-  desec --request DELETE "$DNS_API/rrsets/$subname/A/"
+  subname=${host%."$DNS_ZONE"}
+  expected=$(HOST="$host" yq -r '.operations.dns[strenv(HOST)].address // ""' "$VALUES")
+  if test -n "$host" && test "$subname.$DNS_ZONE" = "$host" &&
+    desec "$DNS_API/rrsets/$subname/A/" | jq -e --arg ip "$expected" '.records == [$ip]'; then
+    desec --request DELETE "$DNS_API/rrsets/$subname/A/"
+  else
+    printf 'Not deleting %s: live A record does not match operations.dns\n' "$host" >&2
+  fi
   for resolver in ns1.desec.io ns2.desec.org; do
     dig @"$resolver" "$host" A +norecurse +noall +comments +answer
   done
