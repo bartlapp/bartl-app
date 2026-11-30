@@ -500,6 +500,7 @@ Run [all recovered-data checks](verification.md#verify-the-same-data-after-recov
 Perform the synthetic recovered write **before** Forgejo's acceptance backup block, so its subsequent point includes `recovered.txt`. Also create distinct post-recovery issue/package fixtures on A, in its existing SSH client session:
 
 ```bash
+set -euo pipefail
 cd /root/bartl-reference/forgejo
 source client.env
 command -v sqlite3
@@ -544,6 +545,7 @@ Require no pending publication, confirmed current-generation stop/drain, CR dele
 Require current-generation Ready, unchanged PVC UIDs, retained identity/content and fresh useful HTTP/SSH/OIDC access. Repeat the [read-only recovered-data checks](verification.md#verify-the-same-data-after-recovery) with `reinstalled-http` instead of `recovered-http`. Then create and read new work through a fresh SSH clone on A:
 
 ```bash
+set -euo pipefail
 cd /root/bartl-reference/forgejo
 source client.env
 GIT_LFS_SKIP_SMUDGE=1 git clone \
@@ -587,6 +589,7 @@ ssh -F "$CLIENT_SSH" cluster-1-node1
 On A, use the independently checksummed native Restic client and its verified HTTPS endpoint. The archive layout and manifest fields below come from the selected Forgejo package's [capture implementation](https://github.com/bartlapp/bartl-forgejo/blob/main/cmd/worker/files.go): format 1, `capture/manifest.json`, `members[].path`/`sha256`, and owned state at `capture/state/`. These are package-specific, not a shared backup schema.
 
 ```bash
+set -euo pipefail
 cd /root/bartl-reference
 umask 077
 SNAPSHOT=$(jq -er '.status.backup | select(.success == true) | .snapshot | select(test("^[a-f0-9]{64}$"))' forgejo-reinstalled-backup.json)
@@ -666,9 +669,9 @@ jq . "$WORK_DIR/operations/moving-rrset.json"
 Confirm this is the installation-owned record. If it already points to C, skip the patch and verify resolution. If it points to B, run:
 
 ```bash
-jq -e --arg ip "$B_IP" '.records == [$ip]' "$WORK_DIR/operations/moving-rrset.json"
-desec --request PATCH "$DNS_API/rrsets/$subname/A/" \
-  --json "$(jq -nc --arg ip "$C_IP" '{records:[$ip]}')"
+jq -e --arg ip "$B_IP" '.records == [$ip]' "$WORK_DIR/operations/moving-rrset.json" &&
+  desec --request PATCH "$DNS_API/rrsets/$subname/A/" \
+    --json "$(jq -nc --arg ip "$C_IP" '{records:[$ip]}')"
 ```
 
 Any other address or ownership conflict stops the move. After live confirmation of C:
@@ -707,6 +710,7 @@ ssh -F "$CLIENT_SSH" cluster-1-node1
 On A, use the selected native point, not the live application volume:
 
 ```bash
+set -euo pipefail
 cd /root/bartl-reference
 source installation.env
 umask 077
