@@ -15,6 +15,9 @@ const resourceProfiles = Object.fromEntries(['hetzner', 'aws'].map((type, index)
     kind, ajv.getSchema(`${schema.$id}#/definitions/${kind}/oneOf/${index}`),
   ])),
 ]));
+resourceProfiles.proxmox = {
+  vm: ajv.getSchema(`${schema.$id}#/definitions/vm/oneOf/2`),
+};
 const pointer = (...parts) => '/' + parts.map(part => String(part).replaceAll('~', '~0').replaceAll('/', '~1')).join('/');
 
 /** Validate the central record only; package-owned values require each selected package's schema. */
@@ -115,6 +118,15 @@ function validateReferences(record, errors) {
   }
   for (const [vmId, vm] of Object.entries(record.vms ?? {})) {
     resourceProvider('vm', vmId, vm);
+    if (record.providers?.[vm.provider]?.type === 'proxmox' && vm.configuration.ipv4CIDR) {
+      try {
+        if (!ipaddr.IPv4.isValidFourPartDecimal(vm.configuration.ipv4CIDR.split('/')[0])) throw new Error('Not dotted-decimal IPv4');
+        const [address] = ipaddr.parseCIDR(vm.configuration.ipv4CIDR);
+        if (address.kind() !== 'ipv4') throw new Error('Not IPv4');
+      } catch {
+        fail(pointer('vms', vmId, 'configuration', 'ipv4CIDR'), 'Invalid guest IPv4 address or prefix length');
+      }
+    }
     if (vm.observed?.primaryIPv6?.network) cidr(vm.observed.primaryIPv6.network, pointer('vms', vmId, 'observed', 'primaryIPv6', 'network'));
     for (const [attachmentId, value] of Object.entries(vm.networkAttachments ?? {})) {
       const path = pointer('vms', vmId, 'networkAttachments', attachmentId);

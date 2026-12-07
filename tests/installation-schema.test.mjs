@@ -319,3 +319,86 @@ test('validates VM and network settings against the referenced provider without 
   record.networks = { private: network() };
   invalid(record, 'semantic', '/networks/private');
 });
+
+const proxmox = () => ({
+  ...base(),
+  providers: { cloud: { type: 'proxmox', scope: { node: 'pve-example', sshHost: 'pve-lab' },
+    credentials: { file: '/independently retained/ssh/config' } } },
+  vms: { node: { provider: 'cloud', ownership: 'managed', configuration: {
+    name: 'debian-node', image: 'https://cloud.debian.org/images/cloud/trixie/20261201-0000/debian-13-genericcloud-amd64-20261201-0000.qcow2',
+    imageSHA512: 'a'.repeat(128), vmid: 100, cores: 2, memoryMiB: 4096, diskGiB: 32,
+    storage: 'local-lvm', bridge: 'vmbr0', ipv4CIDR: '192.0.2.10/24',
+    gatewayIPv4: '192.0.2.1', dnsServer: '192.0.2.53',
+  } } },
+});
+
+test('accepts additive Proxmox desired records and partial native observations', () => {
+  const record = proxmox();
+  valid(record);
+  record.vms.node.observed = { vmid: 101 };
+  valid(record); // Actual identity is not silently rewritten to the desired VM ID.
+  record.vms.node.observed = { vmid: 101, name: 'actual-name', ipv4: '192.0.2.11',
+    smbiosUUID: 'f9c10e54-534e-4ad8-b706-8c790c24b675' };
+  valid(record);
+  record.clusters.base.ownership = 'external';
+  record.vms.node.ownership = 'external';
+  valid(record);
+});
+
+test('requires every Proxmox setting and closes provider, scope, credentials, VM and observations', () => {
+  for (const key of Object.keys(proxmox().vms.node.configuration)) {
+    const record = proxmox();
+    delete record.vms.node.configuration[key];
+    invalid(record, 'schema', '/vms/node');
+  }
+  for (const target of [
+    r => r.providers.cloud, r => r.providers.cloud.scope, r => r.providers.cloud.credentials,
+    r => r.vms.node, r => r.vms.node.configuration,
+    r => (r.vms.node.observed = {}),
+  ]) {
+    const record = proxmox();
+    target(record).unknown = 'rejected';
+    invalid(record, 'schema', '/');
+  }
+  for (const credentials of [{ file: 'relative/config' }, { environment: 'PVE_TOKEN' }, { file: '/config', token: 'not-allowed' }]) {
+    const record = proxmox();
+    record.providers.cloud.credentials = credentials;
+    invalid(record, 'schema', '/providers/cloud');
+  }
+});
+
+test('rejects invalid Proxmox sizing, image selection and native identity', () => {
+  for (const [field, value] of [
+    ['vmid', 99], ['vmid', '100'], ['cores', 0], ['memoryMiB', 0], ['diskGiB', 1.5],
+    ['imageSHA512', 'A'.repeat(128)], ['imageSHA512', 'a'.repeat(127)], ['imageSHA512', 'a'.repeat(129)],
+    ['imageSHA256', 'a'.repeat(64)],
+    ['image', 'debian-13'], ['image', 'https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2'],
+    ['gatewayIPv4', '999.0.0.1'], ['dnsServer', '::1'],
+  ]) {
+    const record = proxmox();
+    record.vms.node.configuration[field] = value;
+    invalid(record, 'schema', '/vms/node');
+  }
+  for (const observed of [{ vmid: 99 }, { smbiosUUID: 'not-a-uuid' }, { ipv4: '::1' }, { server: { id: 100 } }]) {
+    const record = proxmox();
+    record.vms.node.observed = observed;
+    invalid(record, 'schema', '/vms/node');
+  }
+  for (const value of ['192.0.2.10/33', '999.0.2.10/24', '192.0.2/24', '192.0.002.10/24']) {
+    const record = proxmox();
+    record.vms.node.configuration.ipv4CIDR = value;
+    invalid(record, 'semantic', '/vms/node/configuration/ipv4CIDR');
+  }
+});
+
+test('matches Proxmox VM profiles without creating a Proxmox network resource profile', () => {
+  let record = proxmox();
+  record.providers.cloud = hetzner();
+  invalid(record, 'semantic', '/vms/node');
+  record = base();
+  record.providers.cloud = proxmox().providers.cloud;
+  invalid(record, 'semantic', '/vms/node');
+  record = proxmox();
+  record.networks = { private: network() };
+  invalid(record, 'semantic', '/networks/private');
+});

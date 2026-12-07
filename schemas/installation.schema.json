@@ -398,6 +398,39 @@
               "$ref": "#/definitions/credentialRef"
             }
           }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "scope", "credentials"],
+          "properties": {
+            "type": { "const": "proxmox" },
+            "scope": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["node", "sshHost"],
+              "properties": {
+                "node": { "$ref": "#/definitions/text" },
+                "sshHost": {
+                  "type": "string",
+                  "pattern": "^[^-\\s][^\\s]*$",
+                  "description": "SSH config alias or user@host for the selected Proxmox node."
+                }
+              }
+            },
+            "credentials": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["file"],
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "pattern": "^/[^\\r\\n]+$",
+                  "description": "Absolute independently retained SSH config path, used with native ssh -F; not a private key or credential value."
+                }
+              }
+            }
+          }
         }
       ]
     },
@@ -639,6 +672,53 @@
         }
       }
     },
+    "proxmoxVmConfiguration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "image", "imageSHA512", "vmid", "cores", "memoryMiB", "diskGiB", "storage", "bridge", "ipv4CIDR", "gatewayIPv4", "dnsServer"],
+      "properties": {
+        "name": { "$ref": "#/definitions/text" },
+        "image": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://[^\\s?#]+/debian-13-[^/\\s?#]+\\.qcow2$",
+          "not": { "pattern": "/latest/" },
+          "description": "Immutable full Debian 13 cloud-image URL. Retain the selected dated image and SHA-512 digest from official Debian HTTPS metadata; verify the image bytes before import. Never retain a mutable latest URL."
+        },
+        "imageSHA512": { "type": "string", "pattern": "^[a-f0-9]{128}$" },
+        "vmid": {
+          "type": "integer",
+          "minimum": 100,
+          "description": "Desired Proxmox VM ID for creation, not proof of actual VM identity or deletion authority."
+        },
+        "cores": { "type": "integer", "minimum": 1 },
+        "memoryMiB": { "type": "integer", "minimum": 1 },
+        "diskGiB": { "type": "integer", "minimum": 1 },
+        "storage": { "$ref": "#/definitions/text" },
+        "bridge": {
+          "$ref": "#/definitions/text",
+          "description": "Existing external Proxmox bridge; this VM reference grants no bridge provisioning or deletion authority."
+        },
+        "ipv4CIDR": {
+          "type": "string",
+          "pattern": "^[0-9.]+/[0-9]{1,2}$",
+          "description": "Guest IPv4 address with prefix, including host bits; not a network resource CIDR."
+        },
+        "gatewayIPv4": { "$ref": "#/definitions/ipv4" },
+        "dnsServer": { "$ref": "#/definitions/ipv4" }
+      }
+    },
+    "proxmoxVmObserved": {
+      "description": "Native observations under the selected Proxmox node binding. Record actual vmid and SMBIOS UUID, independently from desired settings. A reused VM ID or matching name is not proof of identity; destructive operations must compare the retained UUID with live state.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "vmid": { "type": "integer", "minimum": 100 },
+        "name": { "$ref": "#/definitions/text" },
+        "ipv4": { "$ref": "#/definitions/ipv4" },
+        "smbiosUUID": { "type": "string", "format": "uuid" }
+      }
+    },
     "vm": {
       "description": "Standalone machine. Provider scope and resource ownership apply to observations; an attached resource has independent ownership where stated.",
       "oneOf": [
@@ -742,6 +822,18 @@
             "observed": {
               "$ref": "#/definitions/awsVmObserved"
             }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["provider", "ownership", "configuration"],
+          "properties": {
+            "provider": { "$ref": "#/definitions/identifier" },
+            "ownership": { "$ref": "#/definitions/ownership" },
+            "networkAttachments": { "$ref": "#/definitions/vm/oneOf/0/properties/networkAttachments" },
+            "configuration": { "$ref": "#/definitions/proxmoxVmConfiguration" },
+            "observed": { "$ref": "#/definitions/proxmoxVmObserved" }
           }
         }
       ]

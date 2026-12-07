@@ -25,7 +25,7 @@ npm run validate:installation -- /absolute/path/installation.yaml
 npm run test:installation
 ```
 
-The validator is read-only and offline. It rejects duplicate YAML keys, invalid shared fields, dangling references, conflicting placements and incompatible provider/network relationships. It does not validate package-owned configuration, credentials, live infrastructure or deletion authorization. The schema describes Hetzner and AWS infrastructure, K3s and EKS; accepting a record does not provide provisioning support for those profiles.
+The validator is read-only and offline. It rejects duplicate YAML keys, invalid shared fields, dangling references, conflicting placements and incompatible provider/network relationships. It does not validate package-owned configuration, credentials, live infrastructure or deletion authorization. The schema describes Hetzner, Proxmox and AWS infrastructure, K3s and EKS; accepting a record does not provide provisioning support for those profiles.
 
 
 ## Website maintenance
