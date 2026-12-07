@@ -340,6 +340,37 @@ Then select each cluster's separate Hetzner machine context for `cluster-2`, `cl
 
 The November 29 run completed this reference exercise. The unexercised cutover-interruption and returning-source scenarios recorded below are evidence limits, not outstanding ACME acceptance tasks under the [service responsibility and qualification boundary](../application-contract.md#service-authority-and-promotion). This clarification adds no runtime evidence and does not qualify provider-loss recovery or automatic failover.
 
+### December 7 split Base qualification
+
+This Base-only exercise is separate from the completed application composition below. Hetzner's IPv4 VM-to-K3s operating path passed live checks; Proxmox stopped before VM creation at an unresolved network-policy prerequisite. It does not establish two-provider qualification, application acceptance or production readiness.
+
+The selected local sources were Base `3da838e9ad4d87037485126f530dd2cb95ab65ef`, this repository's contract/guide/schema `3bf92d003562c7235c115f4c52c9aa904739dd8d`, and the separately retained Customer Journey candidate `b4b0e5451610924ddc5c483ad1de8cf0f1cb8421`. These were coordinated local candidates, not a claim about public `main`. The exercised Hetzner procedure, common K3s procedure and context loader remained unchanged throughout the run.
+
+One disposable Hetzner CPX32 in `hel1` supplied Debian 13 amd64, four vCPUs, 8 GB RAM and a 160 GB disk, using native image `310554929` (`debian-13`). The explicitly selected `HETZNER_ACME_TOKEN` supplied `HCLOUD_TOKEN`; live inventory was initially empty and the existing registered SSH key matched the independently usable administrator identity. The API exercised that token's project scope but did not independently expose the human project name; the ACME designation came from the authorized credential binding. No replacement VM or additional paid service was used.
+
+| Live Hetzner check | Observed result |
+| --- | --- |
+| VM and handoff | Intended OS/capacity and native resource records matched; independent SSH, guest DNS and verified HTTPS egress worked. Common bootstrap ran in cluster scope without provider credentials. |
+| Platform and ingress | K3s `v1.36.5+k3s1`, cert-manager `v1.21.3` and Helm `v4.3.2`; Ready node, six available platform deployments, usable API, working service DNS and actual HTTP ingress. The echo response preserved the workstation's IPv4 source through Traefik. |
+| Persistence | A written local-path PVC value survived replacement of its Pod with a different UID and the subsequent guest reboot. |
+| NetworkPolicy | A client reached the echo Service; deny-all ingress then blocked the actual request; an explicit client-label/TCP rule readmitted it. |
+| Resumption and reboot | A clean fresh Bash shell loaded retained selectors, kubeconfig and SSH trust without provider credentials. A controlled guest reboot changed the boot ID; node readiness, storage readback, SSH, API and ingress recovered. |
+| Management exposure | Only the dedicated firewall was attached. Removing its SSH/API administrator allowances caused new SSH/API connections to time out while HTTP remained usable; restoring the exact rules restored access. Kubelet and an unapproved NodePort were also unreachable. |
+
+This is IPv4 service evidence. The single-stack K3s ingress did not supply a working IPv6 HTTP control; IPv6 management timeouts therefore do not independently establish end-to-end IPv6 denial. A distinct unauthorized IPv4-origin probe was not available. No certificate was issued: cert-manager installation is not DNS-01 integration or an application issuer interface.
+
+No concrete interrupted VM preparation occurred in the Hetzner run; the isolated refusal tests do not establish live recovery from such an interruption.
+
+Temporary workloads were removed. The VM, both auto-delete primary IPs and dedicated firewall were gone by 14:56:26 UTC; independent provider inventory checks also found no volumes, networks, load balancers or floating IPs. The resource lifetime was 10m03s, from 14:46:23 UTC. At the observed hourly prices, one rounded hour of compute plus IPv4, with a conservative 19% tax reserve despite the API's zero VAT rate, is EUR 0.058191 (under EUR 0.06), not an invoice. No traffic overage was indicated against the included 20 TiB.
+
+The test A record was deleted through deSEC before cloud disposal, but the second authoritative server's deletion had not yet been confirmed when the address was released. This was an execution sequencing deviation, not successful qualification of the complete removal order. Both authoritative servers subsequently returned NXDOMAIN; the integrated check confirmed that final state after 14:57:11 UTC. No resource was recreated to conceal the deviation.
+
+Proxmox preflight established independent root SSH with connection sharing disabled, an empty guest inventory, sufficient physical RAM/ZFS capacity and an empty routed bridge. The host had no restrictive firewall policy. Authorized administration/service-client source networks and absence of router WAN forwarding were not established; read-only router inspection reached an unauthenticated login page. Creation stopped without a VM, disk, guest image or K3s installation. Guest routing, egress, storage, ingress and reboot behavior remain unexercised. There is no retained VMID/UUID or accepted Proxmox base.
+
+Review found that the Proxmox recipe enabled automatic startup before guest preparation had passed. Base correction `c6d1d1ba401d7c1d5b79a77e087a3a2bfb73a237` defers it until successful guest checks and verifies the native UUID before enabling it and reading the setting back. Documentation syntax/link checks and isolated image-selection, record-preservation, UUID/provider-error refusal and automatic-startup readback tests passed; this correction is not live Proxmox evidence. No shared K3s, loader or schema change was needed.
+
+The next Proxmox operator must establish the selected source policy and router exposure prerequisite, then resume image selection/VM definition through the corrected provider procedure, rechecking capacity, address availability and native VMID. Its protected operational inputs remain separate from this integration record. The intended LAN-only company service profile still needs its DNS-01/application integration; no public HTTP-01 exception, application rollout, source push or publication occurred.
+
 ### November 29 stable composition
 
 The complete planned-retirement reference exercise passed on 2026-11-29 with three independent Debian 13 amd64 hosts in `hel1`: CPX32 on A and CPX42 on B/C, K3s `v1.36.5+k3s1`, cert-manager `v1.21.3` and Helm `v4.3.2`. It started from walkthrough source `35465d9fc129313abe0b09bea2df43c88c631171` and incorporated the exercised issuer-handoff correction `173992d1ee16cc6235b227074c083381aa17f448`. Base source was `7f4007afa223ec69b5ee0079c16b40ad72e18b08`.
