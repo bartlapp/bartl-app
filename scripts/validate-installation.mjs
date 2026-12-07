@@ -126,6 +126,14 @@ function validateReferences(record, errors) {
       } catch {
         fail(pointer('vms', vmId, 'configuration', 'ipv4CIDR'), 'Invalid guest IPv4 address or prefix length');
       }
+      for (const [index, value] of (vm.configuration.allowedIPv4CIDRs ?? []).entries()) {
+        const path = pointer('vms', vmId, 'configuration', 'allowedIPv4CIDRs', index);
+        if (!ipaddr.IPv4.isValidFourPartDecimal(value.split('/')[0])) {
+          fail(path, 'Admission source must be dotted-decimal IPv4');
+          continue;
+        }
+        cidr(value, path);
+      }
     }
     if (vm.observed?.primaryIPv6?.network) cidr(vm.observed.primaryIPv6.network, pointer('vms', vmId, 'observed', 'primaryIPv6', 'network'));
     for (const [attachmentId, value] of Object.entries(vm.networkAttachments ?? {})) {

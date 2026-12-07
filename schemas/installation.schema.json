@@ -705,7 +705,14 @@
           "description": "Guest IPv4 address with prefix, including host bits; not a network resource CIDR."
         },
         "gatewayIPv4": { "$ref": "#/definitions/ipv4" },
-        "dnsServer": { "$ref": "#/definitions/ipv4" }
+        "dnsServer": { "$ref": "#/definitions/ipv4" },
+        "allowedIPv4CIDRs": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[0-9.]+/[0-9]{1,2}$" },
+          "description": "Selected IPv4 client networks consumed by the Proxmox guest uplink admission procedure. Each entry is a canonical network CIDR; /32 selects one address. Omission does not establish a firewall policy or authorize unrestricted access."
+        }
       }
     },
     "proxmoxVmObserved": {

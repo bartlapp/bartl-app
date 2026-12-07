@@ -402,3 +402,18 @@ test('matches Proxmox VM profiles without creating a Proxmox network resource pr
   record.networks = { private: network() };
   invalid(record, 'semantic', '/networks/private');
 });
+
+test('validates optional retained Proxmox guest admission networks', () => {
+  const record = proxmox();
+  valid(record);
+  record.vms.node.configuration.allowedIPv4CIDRs = ['192.168.178.0/24', '10.10.10.0/24', '192.0.2.10/32'];
+  valid(record);
+  for (const value of [[], ['192.0.2.0/24', '192.0.2.0/24'], ['::/0'], '192.0.2.0/24']) {
+    record.vms.node.configuration.allowedIPv4CIDRs = value;
+    invalid(record, 'schema', '/vms/node');
+  }
+  for (const value of ['192.0.2.1/24', '192.0.2.0/33', '999.0.0.0/24', '192.0.2/24', '192.000.2.0/24']) {
+    record.vms.node.configuration.allowedIPv4CIDRs = [value];
+    invalid(record, 'semantic', '/vms/node/configuration/allowedIPv4CIDRs/0');
+  }
+});
