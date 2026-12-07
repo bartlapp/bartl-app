@@ -340,51 +340,6 @@ Then select each cluster's separate Hetzner machine context for `cluster-2`, `cl
 
 The November 29 run completed this reference exercise. The unexercised cutover-interruption and returning-source scenarios recorded below are evidence limits, not outstanding ACME acceptance tasks under the [service responsibility and qualification boundary](../application-contract.md#service-authority-and-promotion). This clarification adds no runtime evidence and does not qualify provider-loss recovery or automatic failover.
 
-### December 7 split Base qualification
-
-The corrected Hetzner and Proxmox IPv4 VM-to-K3s paths passed live qualification against Base `1635e9701f49b1175a9fffd6efb30d5030e53333` and installation schema `94bbbbbac5fef582885f1827ca31192fcf75aee9`. This Base-only result is separate from the completed November 29 application composition. These are retained local commits, not a claim about public `main`, application acceptance or production readiness.
-
-The exercise started from selected Base `3da838e9ad4d87037485126f530dd2cb95ab65ef`, contract/guide/schema `3bf92d003562c7235c115f4c52c9aa904739dd8d` and Customer Journey `b4b0e5451610924ddc5c483ad1de8cf0f1cb8421`. Original candidates and the initial results remain reachable through local history, including evidence commit `3d66f450d553f88196e17619268df7ddfb319d7b`. They are not relabelled as literal qualification of the corrected procedures.
-
-#### Corrected executable path
-
-Base now documents explicit direnv activation, complete workstation-to-guest SSH command blocks, native first-use SSH trust and provider checks without extracted private scripts or askpass. Proxmox reads JSON on the prepared workstation instead of requiring an additional `jq` installation on the hypervisor. Its routed-LAN preflight checks actual capacity, address ownership and routing rather than treating router-login availability as a universal gate. The selected guest-only prerouting policy covers host and DNAT ingress before K3s forwarding, without changing hypervisor/router networking or the bridge. Its source CIDRs have one retained configuration owner under the matching schema.
-
-The separate maintained qualification procedure supplies temporary workloads, actual DNS/ingress/source checks, PVC replacement, NetworkPolicy denial/readmission, clean-shell resumption, guest reboot and fixture cleanup. The DNS procedure requires both authoritative servers to prove absence before releasing an address. These qualification steps are not ordinary-operation prerequisites.
-
-The Proxmox run exposed a real recovery-check defect: API and rollout checks succeeded before an actual `exec` into the storage Pod worked. The Pod UID and data survived; the runtime recreated its sandbox after reboot. The corrected shared loop waits for successful PVC readback and HTTP ingress, and immediately refuses incorrect data or client source. It passed a second controlled Proxmox guest reboot. Because the shared path changed after the preceding Hetzner VM had been disposed, a final disposable Hetzner run repeated the same corrected procedure. That run also encountered HTTP unavailability after API readiness; the documented loop waited until useful access returned. No bootstrap was replayed over a partial installation.
-
-#### Directly observed acceptance
-
-| Check | Hetzner | Proxmox |
-| --- | --- | --- |
-| VM and identity | One CPX32 at a time in `hel1`; Debian 13 amd64, four vCPUs, 8 GB RAM, 160 GB disk; native image `310554929`, observed IDs and independent authorized SSH | One retained Debian 13 amd64 VM; four `host` vCPUs, fixed 10240 MiB RAM, 200 GiB thin local-zfs disk, VirtIO on the selected routed bridge; VMID/UUID and image checksum retained |
-| Provider handoff | Guest DNS and verified HTTPS egress; observed IPv4 API endpoint | Guest DNS and verified HTTPS egress through the selected gateway, without adding NAT or changing router/host networking |
-| Common installation | Provider-free cluster scope, K3s `v1.36.5+k3s1`, cert-manager `v1.21.3` | Same procedure, versions and provider-free cluster scope |
-| Useful platform behavior | Ready node, six available platform deployments, actual CoreDNS resolution, API and HTTP ingress; default local-path and Traefik `Local` | Same checks passed |
-| Client source and isolation | Echo preserved the workstation public IPv4; actual NetworkPolicy positive/deny/readmission passed | Echo preserved the workstation LAN IPv4; actual NetworkPolicy positive/deny/readmission passed |
-| Persistence and resumption | PVC marker survived Pod replacement and guest reboot; clean Bash loaded retained access and established new SSH/API connections | Same checks passed, including a complete repeat of the corrected reboot block on the existing VM/disks |
-| Provider admission | Withdrawing SSH/API allowances caused new connection timeouts while HTTP remained usable; exact-rule restoration and readmission passed | Guest-owned uplink filter persisted across reboot; a bounded synthetic denied-source packet through the actual uplink incremented its drop counter, while workstation API/ingress remained usable |
-| Cleanup/custody | Namespace/PV and DNS removed before cloud disposal; cloud allocations absent | Namespace/PV, temporary DNS and operation staging removed; VM, disks, K3s, UUID-bound trust, kubeconfig and operational inputs retained |
-
-Both used Helm `v4.3.2`; the cert-manager chart manifest digest was `sha256:e482675aec32862d323a9218293ff7de81192337998615e4378c56498473f240`. Proxmox selected the dated official image `trixie/20261130-2678/debian-13-genericcloud-amd64-20261130-2678.qcow2` and verified its retained upstream SHA-512 before import. Exact test-image digests, source snapshots and selected observations remain in the independently retained evidence; secrets and installation access do not belong in this product repository.
-
-Proxmox Cloud-Init returned degraded completion because its generated string `user` field was deprecated, with no installation errors. The documented diagnosis permitted continuation on the same VM; no Cloud-Init reinitialization, disk overwrite or replacement was used. The distribution-wide nftables service remained disabled/inactive; the guest-owned table service was enabled/active after reboot. The host was not rebooted or upgraded.
-
-#### Disposal and expenditure
-
-The three sequential Hetzner VM lifetimes were 10m03s, 15m10s and 13m09s. Each incurs at most one conservatively rounded hour at the observed CPX32 `hel1` price of EUR 0.0481 plus EUR 0.0008 for IPv4, with a 19% tax reserve despite the API's zero VAT rate: EUR 0.058191 each, **EUR 0.174573 aggregate**, not an invoice. No additional paid service or traffic overage was indicated against the included 20 TiB. The same explicitly selected `HETZNER_ACME_TOKEN` binding supplied provider operations; the API exercised its token-scoped inventory but did not independently expose the human project name.
-
-The corrected middle run proved both-authority NXDOMAIN at 15:33:33 UTC before disposal at 15:34:02 UTC. The final run proved it at 15:53:19 UTC before disposal at 15:53:43 UTC. Independent final checks found no servers, primary IPs, firewalls, volumes, networks, load balancers, floating IPs, snapshots or backups. Both authoritative servers also confirmed absence of the Proxmox temporary name. Expired Hetzner access and disposable working output were removed after selected-evidence retention.
-
-#### Earlier attempt and remaining boundaries
-
-The initial Hetzner exercise obtained useful functional results but used execution adaptations and released an address before the second authoritative DNS server's deletion was confirmed. It did not qualify the complete literal path. The initial Proxmox precreation stop was an unresolved policy assessment, not an observed guest-routing failure. These shortcomings were corrected and the affected paths were exercised as described above; earlier results do not substitute for those repeats.
-
-Final Base content identities include `docs/k3s.md` blob `1586f8c438cd147dd1c7a3c65c2cd32c2ac944db`, corrected qualification blob `654cdf4f35232aa75b3e1c29289438c8844681f1`, Proxmox blob `0dfc1c4febd9eb50b02937f7cd7e87c863cf4148` and DNS blob `6a7dc18abefcc92aa253429dd29189601e42c3ea`, all in the Base commit above. Static verification passed real direnv transitions, 77 Bash blocks/54 local links, isolated Proxmox identity/refusal tests, DNS-release refusal cases, recovery-race regressions and all 29 installation-schema tests. Those checks supplement, rather than replace, the live observations.
-
-This qualifies the selected IPv4 profiles, not an independent external IPv6 vantage point, router WAN/SNAT configuration, host/provider-loss recovery or application behavior. Guest source filtering cannot distinguish an upstream request rewritten into an admitted LAN source. No certificate was issued: cert-manager installation is not DNS-01 or an application issuer interface. The retained company service profile still needs its separate DNS-01/application integration. No public HTTP-01 exception, source push, remote integration, publication or application rollout occurred.
-
 ### November 29 stable composition
 
 The complete planned-retirement reference exercise passed on 2026-11-29 with three independent Debian 13 amd64 hosts in `hel1`: CPX32 on A and CPX42 on B/C, K3s `v1.36.5+k3s1`, cert-manager `v1.21.3` and Helm `v4.3.2`. It started from walkthrough source `35465d9fc129313abe0b09bea2df43c88c631171` and incorporated the exercised issuer-handoff correction `173992d1ee16cc6235b227074c083381aa17f448`. Base source was `7f4007afa223ec69b5ee0079c16b40ad72e18b08`.
