@@ -117,8 +117,8 @@ umask 077
 mkdir -p /root/bartl-reference/restic-reinstall
 for repository in keycloak paperless forgejo; do (
   source "/root/bartl-reference/repositories/$repository/client/client.env"
-  export RESTIC_REPOSITORY="$REPOSITORY_URL" RESTIC_PASSWORD_FILE="$REPOSITORY_INPUTS/password" RESTIC_REST_USERNAME=reader
-  export RESTIC_REST_PASSWORD="$(cat "$REPOSITORY_INPUTS/reader.restPassword")"
+  export RESTIC_REPOSITORY="$REPOSITORY_URL" RESTIC_PASSWORD_FILE="$REPOSITORY_INPUTS/password"
+  export RESTIC_REST_USERNAME="$(cat "$REPOSITORY_INPUTS/username")" RESTIC_REST_PASSWORD="$(cat "$REPOSITORY_INPUTS/restPassword")"
   test ! -e "/root/bartl-reference/restic-reinstall/$repository-id"
   restic --cacert "$REPOSITORY_INPUTS/ca.crt" cat config | jq -er .id \
     > "/root/bartl-reference/restic-reinstall/$repository-id"
@@ -130,7 +130,7 @@ Keep these pre-operation identities on resumption; do not overwrite them with po
 
 Before retiring B, exercise Restic's [Supported uninstall](https://github.com/bartlapp/bartl-restic/blob/main/README.md#supported-uninstall) followed immediately by [Reinstall retained state](https://github.com/bartlapp/bartl-restic/blob/main/README.md#reinstall-retained-state). Pause conflicting captures/copies/maintenance and record the claim UID first. Keep the controller alive through CR finalization. Retain the same PVC, TLS, supplied Secrets, credentials and repository keys; do not rerun endpoint creation.
 
-Require current-generation Ready, unchanged claim/repository identities, authenticated reader access to all three histories and restore of each saved source point. Run native Restic on A with each repository's own reader/key/CA. Repeat [Verify a repository from A](applications.md#verify-a-repository-from-a) using the retained client inputs for each repository; do not install Restic on the workstation. Keep synthetic endpoint-check points distinct from application recovery points. Resume consumers only after the endpoint is usable.
+Require current-generation Ready, unchanged claim/repository identities and restore of each saved source point. Run native Restic on A with each repository's append-only credential, key and CA. Repeat [Verify a repository from A](applications.md#verify-a-repository-from-a) using retained client inputs; do not install Restic on the workstation. Keep synthetic endpoint checks distinct from application recovery points. Resume consumers only after the endpoint is usable.
 
 After reinstall, open A again and compare native identities before adding new endpoint-check points:
 
@@ -138,8 +138,8 @@ After reinstall, open A again and compare native identities before adding new en
 set -euo pipefail
 for repository in keycloak paperless forgejo; do (
   source "/root/bartl-reference/repositories/$repository/client/client.env"
-  export RESTIC_REPOSITORY="$REPOSITORY_URL" RESTIC_PASSWORD_FILE="$REPOSITORY_INPUTS/password" RESTIC_REST_USERNAME=reader
-  export RESTIC_REST_PASSWORD="$(cat "$REPOSITORY_INPUTS/reader.restPassword")"
+  export RESTIC_REPOSITORY="$REPOSITORY_URL" RESTIC_PASSWORD_FILE="$REPOSITORY_INPUTS/password"
+  export RESTIC_REST_USERNAME="$(cat "$REPOSITORY_INPUTS/username")" RESTIC_REST_PASSWORD="$(cat "$REPOSITORY_INPUTS/restPassword")"
   restic --cacert "$REPOSITORY_INPUTS/ca.crt" cat config |
     jq -e --arg expected "$(cat "/root/bartl-reference/restic-reinstall/$repository-id")" '.id == $expected'
 ); done
@@ -539,7 +539,8 @@ CLIENT_SSH="$WORK_DIR/clusters/cluster-1/base/ssh.config"
 REPOSITORY_INPUTS="$RESTIC_DIR/protected/repositories/forgejo"
 ssh -F "$CLIENT_SSH" cluster-1-node1 'umask 077; mkdir -p /root/bartl-reference/repositories/forgejo/reader'
 ssh -F "$CLIENT_SSH" cluster-1-node1 'cat > /root/bartl-reference/repositories/forgejo/reader/password' < "$REPOSITORY_INPUTS/password"
-ssh -F "$CLIENT_SSH" cluster-1-node1 'cat > /root/bartl-reference/repositories/forgejo/reader/restPassword' < "$REPOSITORY_INPUTS/reader.restPassword"
+ssh -F "$CLIENT_SSH" cluster-1-node1 'cat > /root/bartl-reference/repositories/forgejo/reader/restPassword' < "$REPOSITORY_INPUTS/restPassword"
+ssh -F "$CLIENT_SSH" cluster-1-node1 'cat > /root/bartl-reference/repositories/forgejo/reader/username' < "$REPOSITORY_INPUTS/username"
 ssh -F "$CLIENT_SSH" cluster-1-node1 'cat > /root/bartl-reference/forgejo-reinstalled-backup.json' < "$WORK_DIR/evidence/forgejo-reinstalled-backup.json"
 ssh -F "$CLIENT_SSH" cluster-1-node1
 ```
@@ -553,7 +554,7 @@ SNAPSHOT=$(jq -er '.status.backup | select(.success == true) | .snapshot | selec
 source installation.env
 export RESTIC_REPOSITORY="rest:https://$BACKUP_HOST/forgejo/"
 export RESTIC_PASSWORD_FILE=/root/bartl-reference/repositories/forgejo/reader/password
-export RESTIC_REST_USERNAME=reader
+export RESTIC_REST_USERNAME="$(cat repositories/forgejo/reader/username)"
 export RESTIC_REST_PASSWORD="$(cat repositories/forgejo/reader/restPassword)"
 test ! -e /root/bartl-reference/reinstalled-restore
 ./restic restore "$SNAPSHOT" --target /root/bartl-reference/reinstalled-restore --verify
@@ -664,7 +665,9 @@ ssh -F "$CLIENT_SSH" cluster-1-node1 'umask 077; mkdir -p /root/bartl-reference/
 ssh -F "$CLIENT_SSH" cluster-1-node1 \
   'cat > /root/bartl-reference/repositories/paperless/reader/password' < "$REPOSITORY_INPUTS/password"
 ssh -F "$CLIENT_SSH" cluster-1-node1 \
-  'cat > /root/bartl-reference/repositories/paperless/reader/restPassword' < "$REPOSITORY_INPUTS/reader.restPassword"
+  'cat > /root/bartl-reference/repositories/paperless/reader/restPassword' < "$REPOSITORY_INPUTS/restPassword"
+ssh -F "$CLIENT_SSH" cluster-1-node1 \
+  'cat > /root/bartl-reference/repositories/paperless/reader/username' < "$REPOSITORY_INPUTS/username"
 ssh -F "$CLIENT_SSH" cluster-1-node1 \
   'cat > /root/bartl-reference/paperless-recovered-backup.json' < "$WORK_DIR/evidence/paperless-recovered-backup.json"
 ssh -F "$CLIENT_SSH" cluster-1-node1
@@ -678,7 +681,7 @@ source installation.env
 umask 077
 export RESTIC_REPOSITORY="rest:https://$BACKUP_HOST/paperless/"
 export RESTIC_PASSWORD_FILE=/root/bartl-reference/repositories/paperless/reader/password
-export RESTIC_REST_USERNAME=reader
+export RESTIC_REST_USERNAME="$(cat repositories/paperless/reader/username)"
 export RESTIC_REST_PASSWORD="$(cat repositories/paperless/reader/restPassword)"
 SNAPSHOT=$(jq -er '.status.backup | select(.phase=="Published") |
   .snapshotID | select(test("^[a-f0-9]{64}$"))' paperless-recovered-backup.json)

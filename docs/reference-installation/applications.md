@@ -45,7 +45,7 @@ At the next prompt follow the [Restic README](https://github.com/bartlapp/bartl-
 
 The cluster's [staging DNS-01 issuer](README.md#test-tls-profile) and isolated test trust are already prepared; no certificate settings belong in the application's values.
 
-Continue through declaration rendering and storage creation. At **Prepare DNS, TLS and repository credentials**, use the [DNS checkpoint](#dns-checkpoint) below with `HOST="$RESTIC_HOST"` and `IP="$A_IP"`, then follow the package's shared Certificate handoff and credential preparation. Retain its repository encryption key, distinct reader/writer/admin transport passwords, `htpasswd` and validating CA independently. cert-manager alone owns issuance and renewal of the declared Secret.
+Continue through declaration rendering and storage creation. At **Prepare DNS, TLS and repository credentials**, use the [DNS checkpoint](#dns-checkpoint) below with `HOST="$RESTIC_HOST"` and `IP="$A_IP"`, then follow the package's shared Certificate handoff and credential preparation. Retain the independent repository encryption key, repository-named append-only account, transport password, native bcrypt `htpasswd` and validating CA. cert-manager alone owns issuance and renewal; Traefik adopts the declared Secret.
 
 At the package's **validating CA bundle** input, supply the prepared test bundle before creating any repository credential Secrets:
 
@@ -65,7 +65,7 @@ done
 current_condition "$KA" backup resticapplication/backup-restic Ready
 ```
 
-Require certificate-verified HTTPS under the selected test trust and authenticated reader access through the package's procedure. Readers may manage native locks but not mutate backup content; writers are append-only; maintenance authority stays separate. A survives this exercise but is not an independent secondary backup: its loss is outside the claim.
+Require certificate-verified HTTPS under the selected test trust and authenticated backup/recovery through the package procedure. Both use the same repository-scoped append-only account and native locks. Destructive maintenance uses separately protected filesystem access. A survives this exercise but is not an independent secondary backup: its loss is outside the claim.
 
 
 ## Verify a repository from A
@@ -79,7 +79,7 @@ CLIENT_DIR="/root/bartl-reference/repositories/$REPOSITORY/client"
 REPOSITORY_URL=$(yq -er '.backup.providers[strenv(INSTANCE)].repositories[strenv(REPOSITORY)].repository' \
   "$INSTALL_DIR/restic-connections.yaml")
 ssh -F "$CLIENT_SSH" cluster-1-node1 "umask 077; mkdir -p '$CLIENT_DIR'"
-for key in password writer.restPassword reader.restPassword; do
+for key in password username restPassword; do
   ssh -F "$CLIENT_SSH" cluster-1-node1 "umask 077; cat > '$CLIENT_DIR/$key'" \
     < "$INSTALL_DIR/protected/repositories/$REPOSITORY/$key"
 done
@@ -99,9 +99,9 @@ The new prompt is on A in the selected repository's client directory. Load the s
 source ./client.env
 ```
 
-Execute only the round-trip block from Restic's [Verify repository access from a client](https://github.com/bartlapp/bartl-restic/blob/main/README.md#verify-repository-access-from-a-client), keeping these supplied variables instead of its example assignments. Require authenticated write, reader restore and byte equality over the public HTTPS endpoint. Do not read the backend volume or disable certificate verification. Then run `exit` to return to the paused workstation deployment.
+Execute only the round-trip block from Restic's [Verify repository access from a client](https://github.com/bartlapp/bartl-restic/blob/main/README.md#verify-repository-access-from-a-client), keeping these supplied variables. Require authenticated backup, restore with the same append-only account and byte equality over HTTPS. Do not read the backend volume or disable certificate verification. Then run `exit` to return to the workstation deployment.
 
-For later checks of the same repository, reuse its retained client files rather than re-copying or regenerating credentials. Enter its existing client directory on A and load `client.env`. No admin password or `htpasswd` is sent to this client. The workstation's HTTPS/401 check above remains a separate public reachability check.
+For later checks, reuse the retained client files: enter the existing client directory on A and load `client.env`. No `htpasswd` or cluster-administrator access is handed to the recovery client. The workstation's HTTPS/401 check remains a separate reachability check.
 
 ## Create Keycloak's deployment on B
 
@@ -157,7 +157,7 @@ export CONSUMER_DIR="$WORK_DIR/clusters/cluster-2/applications/keycloak"
 
 Return to the paused Keycloak terminal when the handoff is complete; no nested no-hook shell is required.
 
-The handoff copies the retained encryption key, scoped reader/writer usernames and transport passwords, and validating CA into Keycloak's `repository/reader/` and `repository/writer/`. It does not hand off repository-admin authority. On resumption, retain these files rather than recopying or regenerating them. The composed URL already comes from Restic's declaration; do not execute the handoff prose's alternative direct-URL assignment.
+The handoff copies the retained encryption key, append-only username and transport password, and validating CA into Keycloak's `repository/`. One runtime Secret supplies both capture and recovery bindings. On resumption, retain these files rather than recopying or regenerating them. The composed URL already comes from Restic's declaration; do not also assign the alternative direct URL.
 
 Return to Keycloak's **Install and inspect** in the selected deployment. Refresh declarations, create namespace `keycloak-blue`, credential/repository Secrets and the separately owned Certificate through its TLS handoff. Then **Select initial runtime intent before controller execution** with explicitly selected running=true/replicas=1. Create the CR natively before installing its static Helm release, and complete current-generation readiness, **Verify Keycloak** and **Retain operating and recovery inputs**. This synthetic exercise retains the initial administrator in `credentials/bootstrap/`; verify fresh administration through its real HTTPS hostname. Runtime stop/start/scale later uses the CR, not Helm or local runtime values.
 
@@ -182,7 +182,7 @@ At **Compose with an existing Keycloak**, choose `KC_DEPLOYMENT=keycloak` and `K
 
 At **External backup inputs**, use **Select a composed Restic repository** with `RESTIC_DEPLOYMENT=restic`, `RESTIC_CONNECTIONS="$WORK_DIR/clusters/cluster-1/applications/restic/restic-connections.yaml"` and `REPOSITORY_NAME=paperless`. Do not execute the alternative direct-URL block.
 
-At **Supply repository credentials**, pause the Paperless terminal. In the separate Restic terminal, resume its selected deployment and use **Connect an application** with `REPOSITORY=paperless` and `CONSUMER_DIR="$WORK_DIR/clusters/cluster-2/applications/paperless"`. Its output is the scoped reader/writer directories, not administrative access. Return to Paperless and create its credential Secrets through the remainder of **Supply repository credentials**.
+At **Supply repository credentials**, pause the Paperless terminal. In the separate Restic terminal, resume its selected deployment and use **Connect an application** with `REPOSITORY=paperless` and `CONSUMER_DIR="$WORK_DIR/clusters/cluster-2/applications/paperless"`. Its output is one append-only credential directory, not administrative access. Return to Paperless and create its shared backup/recovery Secret through the remainder of **Supply repository credentials**.
 
 Before **Render configuration**, copy the [test client CA bundle](README.md#prepare-test-client-trust) to Paperless's retained input and complete its **Custom client CA trust** handoff. Then complete configuration and **Install and verify**. Preserve the independent Paperless key and OIDC client secret. Require current-generation Ready, the package's native-version check, trusted HTTPS and fresh native administrator login. The cross-service document and permission fixtures are in [service acceptance](verification.md#paperless-source-acceptance).
 
