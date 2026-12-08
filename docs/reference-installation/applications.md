@@ -195,19 +195,19 @@ Run this workstation checkpoint separately when each package has rendered its ho
 ```bash
 source "$WORK_DIR/operations/workstation.env"
 : "${HOST:?Set the package-declared hostname}" "${IP:?Set its selected ingress address}"
-printf 'header = "X-API-Key: %s"\n' "$UNITED_DOMAINS_DNS" |
-  curl --config - --fail --silent --show-error "$DNS_API/zones/$ZONE_ID" |
-  jq --arg host "$HOST" '.records[] | select(.name == $host)'
+DNS_SUBNAME=${HOST%."$DNS_ZONE"}
+test "$DNS_SUBNAME.$DNS_ZONE" = "$HOST"
+desec "$DNS_API/"
+desec "$DNS_API/rrsets/" | jq .
+DNS_TTL=$(desec "$DNS_API/" | jq -er '.minimum_ttl')
 ```
 
 Reuse a matching A record. For an absent authorized name only:
 
 ```bash
-DNS_TTL=120
-printf 'header = "X-API-Key: %s"\n' "$UNITED_DOMAINS_DNS" |
-  curl --config - --fail --silent --show-error --request POST "$DNS_API/zones/$ZONE_ID/records" \
-    --json "$(jq -nc --arg host "$HOST" --arg ip "$IP" --argjson ttl "$DNS_TTL" \
-      '[{name:$host,type:"A",content:$ip,ttl:$ttl,prio:0,disabled:false}]')"
+desec --request POST "$DNS_API/rrsets/" --json \
+  "$(jq -nc --arg name "$DNS_SUBNAME" --arg ip "$IP" --argjson ttl "$DNS_TTL" \
+    '{subname:$name,type:"A",ttl:$ttl,records:[$ip]}')"
 ```
 
 Inspect conflicts, including AAAA, before proceeding. An uncertain response requires a live read, not a blind write retry. For a reused record, read its TTL from the provider instead of replacing it. Retain the run's confirmed address and verify resolution:

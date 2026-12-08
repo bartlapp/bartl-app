@@ -288,7 +288,7 @@ On resumption, inspect/verify already matching rules rather than adding duplicat
 
 In the original Keycloak shell, continue at [RECOVERY step 3](https://github.com/bartlapp/bartl-keycloak/blob/main/RECOVERY.md#3-prepare-independent-target-access-storage-and-credentials), then step 4, pausing before [restricted acceptance step 5](https://github.com/bartlapp/bartl-keycloak/blob/main/RECOVERY.md#5-accept-under-restricted-access) for the firewall checkpoint below. For a fresh shell, restore the retained source/target variables from step 1 and the recorded target package/version; skip creation and all source API calls. `SOURCE_DIR` is `$KC_SOURCE_DIR`, `TARGET_DIR` is `$KC_TARGET_DIR`, and the expected final point comes from `evidence/keycloak-final-backup.json`. Restore that unchanged receipt to the source directory only if the retained copy is missing; never replace it with a newer target receipt.
 
-The package owns Keycloak DNS read/update and authoritative/public checks. Use this installation's united-domains [hostname move](#move-a-consumer-hostname) with `HOST="$KC_HOST"` instead of its optional deSEC example; do not perform a second DNS update. Require automatic reconstruction of the exact final point, current-generation Ready, independent PVC UIDs/backing volumes, retained issuer/realm/client/user identity, trusted TLS and the package's restricted browser/write/read checks. Preserve new target database passwords independently; retain native recovery administrator and repository keys, not new bootstrap identity.
+The package owns Keycloak DNS read/update and authoritative/public checks. Use this installation's `DNS_ZONE`; move only its inspected Keycloak record from B to C through the package's deSEC procedure. Do not update it again with a generic hostname loop. Require automatic reconstruction of the exact final point, current-generation Ready, independent PVC UIDs/backing volumes, retained issuer/realm/client/user identity, trusted TLS and the package's restricted browser/write/read checks. Preserve new target database passwords independently; retain native recovery administrator and repository keys, not new bootstrap identity.
 
 Keep ingress disabled through step 4 and its separate Certificate preparation. The firewall is already restricted before step 5 enables Keycloak's maintenance route. Do not copy source TLS Secrets or change the retained staging issuer.
 
@@ -612,36 +612,29 @@ After all application and scheduled-run checks pass, continue with [cleanup](REA
 
 ## Move a consumer hostname
 
-Use this checkpoint at each package's DNS boundary after source retirement and target preparation. In the infrastructure terminal set `HOST` to the package's declared hostname. Restic stays on A.
+Use this checkpoint at Paperless's or Forgejo's DNS boundary after source retirement and target preparation. In the infrastructure terminal set `HOST` to the package's declared hostname. Keycloak uses its own DNS procedure; Restic stays on A.
 
 ```bash
 source "$WORK_DIR/operations/workstation.env"
 : "${HOST:?Select the application hostname}"
-printf 'header = "X-API-Key: %s"\n' "$UNITED_DOMAINS_DNS" |
-  curl --config - --fail --silent --show-error "$DNS_API/zones/$ZONE_ID" |
-  jq --arg host "$HOST" '[.records[] | select(.name == $host and .type == "A")]' \
-  > "$WORK_DIR/operations/moving-record.json"
-cat "$WORK_DIR/operations/moving-record.json"
-RECORD_ID=$(jq -er '.[0].id' "$WORK_DIR/operations/moving-record.json")
+subname=${HOST%."$DNS_ZONE"}
+test "$subname.$DNS_ZONE" = "$HOST"
+desec "$DNS_API/rrsets/$subname/A/" > "$WORK_DIR/operations/moving-rrset.json"
+jq . "$WORK_DIR/operations/moving-rrset.json"
 ```
 
-Confirm exactly one installation-owned record. If it already points to C, skip the update and verify resolution. If it points to B, preserve its TTL and update only that record:
+Confirm this is the installation-owned RRset. If it already points to C, skip the update and verify resolution. If it points only to B, preserve its TTL and update only that RRset:
 
 ```bash
-jq -e --arg ip "$B_IP" 'length == 1 and .[0].content == $ip' "$WORK_DIR/operations/moving-record.json"
-printf 'header = "X-API-Key: %s"\n' "$UNITED_DOMAINS_DNS" |
-  curl --config - --fail --silent --show-error --request PUT \
-    "$DNS_API/zones/$ZONE_ID/records/$RECORD_ID" \
-    --json "$(jq -c --arg ip "$C_IP" '.[0] | {content:$ip,ttl,prio:0,disabled:false}' \
-      "$WORK_DIR/operations/moving-record.json")"
+jq -e --arg ip "$B_IP" '.records == [$ip]' "$WORK_DIR/operations/moving-rrset.json"
+desec --request PATCH "$DNS_API/rrsets/$subname/A/" \
+  --json "$(jq -nc --arg ip "$C_IP" '{records:[$ip]}')"
 ```
 
 Any other address or ownership conflict stops the move. Confirm C at the provider, then retain it and verify DNS:
 
 ```bash
-printf 'header = "X-API-Key: %s"\n' "$UNITED_DOMAINS_DNS" |
-  curl --config - --fail --silent --show-error "$DNS_API/zones/$ZONE_ID/records/$RECORD_ID" |
-  jq -e --arg ip "$C_IP" '.content == $ip'
+desec "$DNS_API/rrsets/$subname/A/" | jq -e --arg ip "$C_IP" '.records == [$ip]'
 HOST="$HOST" IP="$C_IP" yq -i '.operations.dns[strenv(HOST)].address = strenv(IP)' "$VALUES"
 for resolver in $(dig +short "$DNS_ZONE" NS); do
   dig @"$resolver" "$HOST" A +norecurse +noall +comments +answer

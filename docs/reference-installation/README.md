@@ -6,7 +6,7 @@ Follow [application installation](applications.md), [Forgejo integration](forgej
 
 ## Purpose and operating boundary
 
-This is a worked integration and qualification example for independently operable Bartl packages, not the definition of Bartl or a mandatory customer topology. Three K3s clusters, Hetzner, united-domains DNS, the selected applications, staging TLS and synthetic clients belong to this test profile. A package requires only its declared environment and dependencies; using one package does not require reproducing this lab.
+This is a worked integration and qualification example for independently operable Bartl packages, not the definition of Bartl or a mandatory customer topology. Three K3s clusters, Hetzner, deSEC, the selected applications, staging TLS and synthetic clients belong to this test profile. A package requires only its declared environment and dependencies; using one package does not require reproducing this lab.
 
 For ordinary operation, use the selected package's README. For a planned replacement, follow the [operating guide's service sequence](../how-to-bartlize.md#operate-and-hand-over-an-installation) and the owning package procedures with the actual installation's inputs. The application uses existing data or restores it first, then performs the same native startup and supported migrations.
 
@@ -16,7 +16,7 @@ The ordinary path develops and tests the competent installation administrator's 
 
 ## Prerequisites and cost
 
-Use the [operator workstation](../operator-workstation.md), compatible kubectl, Helm 4, Mike Farah yq v4, jq, OpenSSL, curl and shasum. Native Restic 0.19.1 is installed on A by [client preparation](applications.md#prepare-the-verification-client-on-a), not on the workstation. You need an authorized dedicated Hetzner project, a registered SSH identity, an authorized service suffix hosted by united-domains and usable credentials for both providers. Select and approve three Debian 13 amd64 servers in `hel1` or the retained locations. The synthetic profile uses CPX32 on A and CPX42 on B/C; check the selected charts' requests/limits, all claims, export/restore staging and node headroom before changing those sizes or the workload. Include IPv4 and traffic; powered-off servers still cost money. No additional volumes, load balancers, snapshots or paid backups are required by this node-local exercise.
+Use the [operator workstation](../operator-workstation.md), compatible kubectl, Helm 4, Mike Farah yq v4, jq, OpenSSL, curl and shasum. Native Restic 0.19.1 is installed on A by [client preparation](applications.md#prepare-the-verification-client-on-a), not on the workstation. You need an authorized dedicated Hetzner project, a registered SSH identity, a delegated deSEC zone and usable credentials for both providers. Select and approve three Debian 13 amd64 servers in `hel1` or the retained locations. The synthetic profile uses CPX32 on A and CPX42 on B/C; check the selected charts' requests/limits, all claims, export/restore staging and node headroom before changing those sizes or the workload. Include IPv4 and traffic; powered-off servers still cost money. No additional volumes, load balancers, snapshots or paid backups are required by this node-local exercise.
 
 Run the workstation's [common check](../operator-workstation.md#check-the-workstation) and [Hetzner check](../operator-workstation.md#hetzner-operations). This exercise accepts supplied credentials; the encrypted-store and GitHub-administration checks apply only if you use those arrangements.
 
@@ -33,8 +33,8 @@ set +o history
 umask 077
 eval "$(direnv hook bash)"
 : "${HCLOUD_TOKEN:?Supply the authorized project credential}"
-: "${UNITED_DOMAINS_DNS:?Supply the united-domains API key in the environment}"
-export HCLOUD_TOKEN UNITED_DOMAINS_DNS
+: "${DESEC_TOKEN:?Supply the authorized zone credential}"
+export HCLOUD_TOKEN DESEC_TOKEN
 export CUSTOMER_ID=${CUSTOMER_ID:-acme}
 : "${HETZNER_PROJECT:?Supply the authorized Hetzner project designation}"
 export HETZNER_PROJECT
@@ -46,7 +46,7 @@ export VALUES="$WORK_DIR/installation.yaml"
 case "$VALUES" in /*) ;; *) printf 'Absolute VALUES required\n' >&2; exit 1;; esac
 mkdir -p "$WORK_DIR/packages" "$WORK_DIR/operations" "$WORK_DIR/evidence"
 if test ! -e "$VALUES"; then
-  BASE_DOMAIN="${BASE_DOMAIN:?Select an authorized service suffix hosted by united-domains}" yq -n '
+  BASE_DOMAIN="${BASE_DOMAIN:-acme.fke.systems}" yq -n '
     .schemaVersion = 1 | .customer = strenv(CUSTOMER_ID) |
     .installation = strenv(INSTALLATION_ID) | .dns.root = strenv(BASE_DOMAIN)
   ' > "$VALUES"
@@ -94,10 +94,9 @@ Require three distinct `kube-system` UIDs, one Ready node per cluster, usable Co
 
 Use [Let's Encrypt staging](https://letsencrypt.org/docs/staging-environment/) for this synthetic exercise. Prepare one cert-manager DNS-01 issuer per cluster, separately from application charts; never copy certificates from a previous run.
 
-After Base preparation, use the [shared DNS-01 procedure](https://github.com/bartlapp/base-k3s/blob/main/docs/k3s.md#prepare-dns-01-issuance) in each cluster's workstation shell. Select the united-domains hosted zone once; derive the suffix from the retained installation and keep these values instead of the shared procedure's examples:
+After Base preparation, use the [shared deSEC DNS-01 procedure](https://github.com/bartlapp/base-k3s/blob/main/docs/k3s.md#desec) in each cluster's workstation shell. Derive the suffix from the retained installation and keep these values instead of the shared procedure's examples:
 
 ```bash
-export DNS_ZONE=example.org
 export DNS_SUFFIX
 DNS_SUFFIX=$(yq -er '.dns.root' "$VALUES")
 export ACME_SERVER=https://acme-staging-v02.api.letsencrypt.org/directory
@@ -264,8 +263,7 @@ export A_VM B_VM C_VM
 A_IP=$(yq -er '.vms[strenv(A_VM)].observed.primaryIPv4.address' "$VALUES")
 B_IP=$(yq -er '.vms[strenv(B_VM)].observed.primaryIPv4.address' "$VALUES")
 C_IP=$(yq -er '.vms[strenv(C_VM)].observed.primaryIPv4.address' "$VALUES")
-DNS_ZONE=$(kubectl --kubeconfig "$KA" get clusterissuer letsencrypt-dns01 \
-  -o jsonpath='{.spec.acme.solvers[0].dns01.webhook.config.zoneName}')
+DNS_ZONE=$(yq -er '.providers[.dns.provider].scope.zone // .dns.root' "$VALUES")
 export RESTIC_CONNECTIONS="$WORK_DIR/clusters/cluster-1/applications/restic/restic-connections.yaml"
 export KC_CONNECTIONS="$WORK_DIR/clusters/cluster-2/applications/keycloak/connections.yaml"
 export FORGEJO_CONNECTIONS="$WORK_DIR/clusters/cluster-2/applications/forgejo/forgejo-connections.yaml"
@@ -288,10 +286,11 @@ if [ -s "$PAPERLESS_CONNECTIONS" ]; then
   export PAPERLESS_HOST
 fi
 ADMIN_IP=$(curl --ipv4 --fail --silent --show-error https://api.ipify.org)
-DNS_API=https://dnsapi.united-domains.de/dns/v1
-ZONE_ID=$(printf 'header = "X-API-Key: %s"\n' "${UNITED_DOMAINS_DNS:?}" |
-  curl --config - --fail --silent --show-error "$DNS_API/zones" |
-  jq -er --arg zone "$DNS_ZONE" '.[] | select(.name == $zone) | .id')
+DNS_API="https://desec.io/api/v1/domains/$DNS_ZONE"
+desec() {
+  printf 'header = "Authorization: Token %s"\n' "${DESEC_TOKEN:?}" |
+    curl --config - --fail-with-body --silent --show-error "$@"
+}
 current_condition() {
   kubectl --kubeconfig "$1" -n "$2" get "$3" -o json |
     jq -e --arg condition "$4" '.metadata.generation as $g |
@@ -337,36 +336,34 @@ for resolver in $(dig +short "$DNS_ZONE" NS); do
 done
 ```
 
-Keep cert-manager, the webhook and credentials running until challenge cleanup completes. Require no run-owned TXT values at every authoritative server. B is already off; inspect its challenge names through DNS without restarting it, and remove only confirmed run-owned leftovers by record ID if needed.
+Keep cert-manager, the webhook and credentials running until challenge cleanup completes. Require no run-owned TXT values at every authoritative server. B is already off; inspect its challenge names through DNS without restarting it, and remove only confirmed run-owned leftover values from their RRsets if needed.
 
 If a failed target reports `Stopped` but not `Quiescent`, its normal uninstall precondition has not passed. Do not erase the failure to satisfy it. For explicitly authorized disposal of this entire synthetic lab, retain diagnostics, enforce host retirement and destroy only the inspected, independently owned VM and its local data through Base. This is destructive failed-target disposal, not successful application uninstall or recovery.
 
 Retain `VALUES` and access files until all cloud deletions finish. Inspect this run's retained A records, comparing the live names and addresses with `operations.dns`; never delete the zone or unrelated names:
 
 ```bash
-printf 'header = "X-API-Key: %s"\n' "$UNITED_DOMAINS_DNS" |
-  curl --config - --fail --silent --show-error "$DNS_API/zones/$ZONE_ID" |
-  jq '.records[] | {id,name,type,content}'
+desec "$DNS_API/rrsets/" | jq .
 yq '.operations.dns' "$VALUES"
 ```
 
-For each inspected, run-owned hostname, select it once and derive its current record ID. If it is already absent, skip deletion and verify DNS:
+For each inspected, run-owned hostname, select it once and derive its RRset. If it is already absent, skip deletion and verify DNS. Delete only the expected exclusive A RRset; an additional value stops this block rather than deleting unrelated data:
 
 ```bash
 HOST="$BACKUP_HOST"  # Then repeat for KC_HOST, FORGEJO_HOST and PAPERLESS_HOST.
-RECORD_ID=$(printf 'header = "X-API-Key: %s"\n' "$UNITED_DOMAINS_DNS" |
-  curl --config - --fail --silent --show-error "$DNS_API/zones/$ZONE_ID" |
-  jq -er --arg host "$HOST" '.records[] | select(.name == $host and .type == "A") | .id')
-printf 'header = "X-API-Key: %s"\n' "$UNITED_DOMAINS_DNS" |
-  curl --config - --fail --silent --show-error --request DELETE \
-    "$DNS_API/zones/$ZONE_ID/records/$RECORD_ID"
+DNS_SUBNAME=${HOST%."$DNS_ZONE"}
+test "$DNS_SUBNAME.$DNS_ZONE" = "$HOST"
+EXPECTED_IP=$(HOST="$HOST" yq -er '.operations.dns[strenv(HOST)].address' "$VALUES")
+desec "$DNS_API/rrsets/$DNS_SUBNAME/A/" |
+  jq -e --arg ip "$EXPECTED_IP" '.records == [$ip]'
+desec --request DELETE "$DNS_API/rrsets/$DNS_SUBNAME/A/"
 for resolver in $(dig +short "$DNS_ZONE" NS); do
   dig @"$resolver" "$HOST" A +norecurse +noall +comments +answer
   dig @"$resolver" "_acme-challenge.$HOST" TXT +norecurse +noall +comments +answer
 done
 ```
 
-Require authoritative replies with no A answer or run-owned challenge TXT value; timeout/SERVFAIL is not proof of deletion. After interruption, inspect current records and continue only with remaining owned IDs. Respect provider retry intervals. API acceptance can precede authoritative convergence: wait for all authoritative servers before releasing addresses.
+Require authoritative replies with no A answer or run-owned challenge TXT value; timeout/SERVFAIL is not proof of deletion. After interruption, inspect current records and continue only with remaining owned records. Respect provider retry intervals. API acceptance can precede authoritative convergence: wait for all authoritative servers before releasing addresses.
 
 Then select each cluster's separate Hetzner machine context for `cluster-2`, `cluster-3`, and finally `cluster-1`, and follow Base's [Remove the selected cluster](https://github.com/bartlapp/base-k3s/blob/main/README.md#remove-the-selected-cluster). Inspect remaining consumers and compare live resources with retained observations before authorizing deletion. Base removes cluster/VM and retired deployment records only after resource absence is verified. For interrupted provisioning/deletion, reconcile the provider inventory and remove only remaining owned resources instead of replaying the normal recipe. Deleting A destroys the synthetic backup history. Confirm no run-owned provider allocations remain. Local deletion is a separate authorized retention decision.
 
