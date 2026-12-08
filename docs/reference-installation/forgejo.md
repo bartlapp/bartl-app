@@ -10,7 +10,7 @@ cd "$WORK_DIR/clusters/cluster-2"
 
 At the next prompt follow the [Forgejo README](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#supported-profile-and-release) from latest-stable acquisition. Keep the existing `WORK_DIR` and `VALUES`, not its sample paths. In **Configure a new deployment**, choose `DEPLOYMENT=forgejo`, `INSTANCE=forgejo`, `NS=forgejo`, `RELEASE=forgejo` and `PACKAGE=forgejo`. After the grouped creation block enters its directory, wait for the next prompt.
 
-Run [Select the test issuer](README.md#test-tls-profile) in the selected Forgejo deployment directory before rendering its declarations.
+The cluster's [staging DNS-01 issuer](README.md#test-tls-profile) is already prepared. Application values select only the TLS Secret, not its issuer.
 
 Before declaration rendering, record the composition choices:
 
@@ -25,7 +25,7 @@ yq -i '.services.forgejo.identityProvider = "keycloak" |
 
 Use the selected package's native default. Continue declaration rendering and independent state/staging claim creation; 20Gi each is a synthetic sizing choice subject to the approved capacity.
 
-At **DNS, TLS and SSH exposure**, use the [DNS checkpoint](applications.md#dns-checkpoint) with `HOST="$FORGEJO_HOST"` and `IP="$B_IP"` after sourcing the workstation helper. Continue the package's managed/external TLS path. The SSH firewall checkpoint below supplies the actual NodePort route.
+At **DNS, TLS and SSH exposure**, use the [DNS checkpoint](applications.md#dns-checkpoint) with `HOST="$FORGEJO_HOST"` and `IP="$B_IP"` after sourcing the workstation helper. Continue the package's shared Certificate handoff and return with the ready Secret. The SSH firewall checkpoint below supplies the actual NodePort route.
 
 At **Optional composition with Keycloak and Restic**, use these provider selections in its binding blocks instead of its sample locations:
 

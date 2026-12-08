@@ -43,9 +43,9 @@ cd "$WORK_DIR/clusters/cluster-1"
 
 At the next prompt follow the [Restic README](https://github.com/bartlapp/bartl-restic/blob/main/README.md#prerequisites-and-release) from latest-stable acquisition through **Configure a new endpoint**, keeping this selected cluster. In its creation block choose `DEPLOYMENT=restic`, `INSTANCE=restic`, `NS=backup`, `RELEASE=backup`, `PACKAGE=restic`, `REPOSITORY=keycloak` and `CAPACITY=25Gi`. Verify that the selected histories fit this synthetic capacity. The grouped block enters Restic's deployment directory; wait for its next prompt before rendering.
 
-After that prompt, run [Select the test issuer](README.md#test-tls-profile) before declaration rendering. For `acme.fke.systems`, continue with managed staging issuance and the independently prepared test CA trust.
+The cluster's [staging DNS-01 issuer](README.md#test-tls-profile) and isolated test trust are already prepared; no certificate settings belong in the application's values.
 
-Continue through declaration rendering and storage creation. At **Prepare DNS, TLS and repository credentials**, use the [DNS checkpoint](#dns-checkpoint) below with `HOST="$RESTIC_HOST"` and `IP="$A_IP"`, then resume the package's TLS and credential preparation. Retain its repository encryption key, distinct reader/writer/admin transport passwords, `htpasswd` and validating CA independently. Use managed TLS or explicitly retained external TLS, never competing certificate owners.
+Continue through declaration rendering and storage creation. At **Prepare DNS, TLS and repository credentials**, use the [DNS checkpoint](#dns-checkpoint) below with `HOST="$RESTIC_HOST"` and `IP="$A_IP"`, then follow the package's shared Certificate handoff and credential preparation. Retain its repository encryption key, distinct reader/writer/admin transport passwords, `htpasswd` and validating CA independently. cert-manager alone owns issuance and renewal of the declared Secret.
 
 At the package's **validating CA bundle** input, supply the prepared test bundle before creating any repository credential Secrets:
 
@@ -115,7 +115,7 @@ Follow the [Keycloak new-deployment procedure](https://github.com/bartlapp/bartl
 
 Run the complete Configure creation block and wait for the next prompt in its deployment directory. It creates an empty `services.keycloak` entry. Only **after that block**, and before its declaration rendering or installation, supply the composition choices:
 
-First run [Select the test issuer](README.md#test-tls-profile) in the selected Keycloak deployment directory, then apply the composition settings below.
+The cluster's staging issuer is already prepared. Apply the composition settings below.
 
 ```bash
 yq -i '.services.keycloak.backup.endpoint = "restic" |
@@ -159,7 +159,7 @@ Return to the paused Keycloak terminal when the handoff is complete; no nested n
 
 The handoff copies the retained encryption key, scoped reader/writer usernames and transport passwords, and validating CA into Keycloak's `repository/reader/` and `repository/writer/`. It does not hand off repository-admin authority. On resumption, retain these files rather than recopying or regenerating them. The composed URL already comes from Restic's declaration; do not execute the handoff prose's alternative direct-URL assignment.
 
-Return to Keycloak's **Install and inspect** in the selected deployment. Refresh declarations, create namespace `keycloak-blue`, credential/repository Secrets, then **Select initial runtime intent before controller execution** with explicitly selected running=true/replicas=1. Create the CR natively before installing its static Helm release, and complete TLS/current-generation readiness, **Verify Keycloak** and **Retain operating and recovery inputs**. This synthetic exercise retains the initial administrator in `credentials/bootstrap/`; verify fresh administration through its real HTTPS hostname. Runtime stop/start/scale later uses the CR, not Helm or local runtime values.
+Return to Keycloak's **Install and inspect** in the selected deployment. Refresh declarations, create namespace `keycloak-blue`, credential/repository Secrets and the separately owned Certificate through its TLS handoff. Then **Select initial runtime intent before controller execution** with explicitly selected running=true/replicas=1. Create the CR natively before installing its static Helm release, and complete current-generation readiness, **Verify Keycloak** and **Retain operating and recovery inputs**. This synthetic exercise retains the initial administrator in `credentials/bootstrap/`; verify fresh administration through its real HTTPS hostname. Runtime stop/start/scale later uses the CR, not Helm or local runtime values.
 
 ## Install Paperless on B
 
@@ -170,8 +170,6 @@ cd "$WORK_DIR/clusters/cluster-2"
 ```
 
 At the next prompt follow the [Paperless README](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#select-cluster-access-and-obtain-the-release) from latest-stable acquisition. In **Configure a new deployment**, choose `DEPLOYMENT=paperless`, `INSTANCE=paperless`, `NS=paperless`, `RELEASE=paperless` and `PACKAGE=paperless`. After the grouped creation block and next prompt, select the capture schedule before declaration rendering:
-
-Run [Select the test issuer](README.md#test-tls-profile) in the selected Paperless deployment directory before continuing.
 
 ```bash
 yq -i '.services.paperless.backup.schedule = "*/5 * * * *" |
@@ -197,35 +195,35 @@ Run this workstation checkpoint separately when each package has rendered its ho
 ```bash
 source "$WORK_DIR/operations/workstation.env"
 : "${HOST:?Set the package-declared hostname}" "${IP:?Set its selected ingress address}"
-DNS_SUBNAME=${HOST%."$DNS_ZONE"}
-test "$DNS_SUBNAME.$DNS_ZONE" = "$HOST"
-desec "$DNS_API/"
-desec "$DNS_API/rrsets/" | jq .
-DNS_TTL=$(desec "$DNS_API/" | jq -er '.minimum_ttl')
+printf 'header = "X-API-Key: %s"\n' "$UNITED_DOMAINS_DNS" |
+  curl --config - --fail --silent --show-error "$DNS_API/zones/$ZONE_ID" |
+  jq --arg host "$HOST" '.records[] | select(.name == $host)'
 ```
 
-Reuse a matching A record. For an absent authorized record only:
+Reuse a matching A record. For an absent authorized name only:
 
 ```bash
-desec --request POST "$DNS_API/rrsets/" --json \
-  "$(jq -nc --arg name "$DNS_SUBNAME" --arg ip "$IP" --argjson ttl "$DNS_TTL" \
-    '{subname:$name,type:"A",ttl:$ttl,records:[$ip]}')"
+DNS_TTL=120
+printf 'header = "X-API-Key: %s"\n' "$UNITED_DOMAINS_DNS" |
+  curl --config - --fail --silent --show-error --request POST "$DNS_API/zones/$ZONE_ID/records" \
+    --json "$(jq -nc --arg host "$HOST" --arg ip "$IP" --argjson ttl "$DNS_TTL" \
+      '[{name:$host,type:"A",content:$ip,ttl:$ttl,prio:0,disabled:false}]')"
 ```
 
-Inspect conflicts, including AAAA, before proceeding. An uncertain response requires a live read, not a blind write retry. Retain only the run's confirmed record and verify resolution:
+Inspect conflicts, including AAAA, before proceeding. An uncertain response requires a live read, not a blind write retry. For a reused record, read its TTL from the provider instead of replacing it. Retain the run's confirmed address and verify resolution:
 
 ```bash
 HOST="$HOST" IP="$IP" DNS_TTL="$DNS_TTL" yq -i '.operations.dns[strenv(HOST)] = {
   "type":"A", "address":strenv(IP), "ttl":env(DNS_TTL)
 }' "$VALUES"
-for resolver in ns1.desec.io ns2.desec.org; do
+for resolver in $(dig +short "$DNS_ZONE" NS); do
   dig @"$resolver" "$HOST" A +norecurse +noall +comments +answer
 done
 dig @1.1.1.1 "$HOST" A +noall +comments +answer
 dig @8.8.8.8 "$HOST" A +noall +comments +answer
 ```
 
-Require authoritative `aa` answers and the intended address everywhere before certificate issuance. Do not remove unrelated records or overwrite another installation. Respect deSEC retry intervals.
+Require authoritative `aa` answers and the intended address everywhere before useful HTTPS acceptance. DNS-01 issuance is independent of the A record. Do not remove unrelated records or overwrite another installation; respect provider retry intervals.
 
 ## Retain source and replacement access
 
