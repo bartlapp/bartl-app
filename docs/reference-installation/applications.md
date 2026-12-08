@@ -43,9 +43,9 @@ cd "$WORK_DIR/clusters/cluster-1"
 
 At the next prompt follow the [Restic README](https://github.com/bartlapp/bartl-restic/blob/main/README.md#prerequisites-and-release) from latest-stable acquisition through **Configure a new endpoint**, keeping this selected cluster. In its creation block choose `DEPLOYMENT=restic`, `INSTANCE=restic`, `NS=backup`, `RELEASE=backup`, `PACKAGE=restic`, `REPOSITORY=keycloak` and `CAPACITY=25Gi`. Verify that the selected histories fit this synthetic capacity. The grouped block enters Restic's deployment directory; wait for its next prompt before rendering.
 
-After that prompt, run [Select the test issuer](README.md#test-tls-profile) before declaration rendering. For `acme.fke.systems`, continue with managed staging issuance and the independently prepared test CA trust.
+The cluster's [staging DNS-01 issuer](README.md#test-tls-profile) and isolated test trust are already prepared; no certificate settings belong in the application's values.
 
-Continue through declaration rendering and storage creation. At **Prepare DNS, TLS and repository credentials**, use the [DNS checkpoint](#dns-checkpoint) below with `HOST="$RESTIC_HOST"` and `IP="$A_IP"`, then resume the package's TLS and credential preparation. Retain its repository encryption key, distinct reader/writer/admin transport passwords, `htpasswd` and validating CA independently. Use managed TLS or explicitly retained external TLS, never competing certificate owners.
+Continue through declaration rendering and storage creation. At **Prepare DNS, TLS and repository credentials**, use the [DNS checkpoint](#dns-checkpoint) below with `HOST="$RESTIC_HOST"` and `IP="$A_IP"`, then follow the package's shared Certificate handoff and credential preparation. Retain the independent repository encryption key, repository-named append-only account, transport password, native bcrypt `htpasswd` and validating CA. cert-manager alone owns issuance and renewal; Traefik adopts the declared Secret.
 
 At the package's **validating CA bundle** input, supply the prepared test bundle before creating any repository credential Secrets:
 
@@ -65,7 +65,7 @@ done
 current_condition "$KA" backup resticapplication/backup-restic Ready
 ```
 
-Require certificate-verified HTTPS under the selected test trust and authenticated reader access through the package's procedure. Readers may manage native locks but not mutate backup content; writers are append-only; maintenance authority stays separate. A survives this exercise but is not an independent secondary backup: its loss is outside the claim.
+Require certificate-verified HTTPS under the selected test trust and authenticated backup/recovery through the package procedure. Both use the same repository-scoped append-only account and native locks. Destructive maintenance uses separately protected filesystem access. A survives this exercise but is not an independent secondary backup: its loss is outside the claim.
 
 
 ## Verify a repository from A
@@ -79,7 +79,7 @@ CLIENT_DIR="/root/bartl-reference/repositories/$REPOSITORY/client"
 REPOSITORY_URL=$(yq -er '.backup.providers[strenv(INSTANCE)].repositories[strenv(REPOSITORY)].repository' \
   "$INSTALL_DIR/restic-connections.yaml")
 ssh -F "$CLIENT_SSH" cluster-1-node1 "umask 077; mkdir -p '$CLIENT_DIR'"
-for key in password writer.restPassword reader.restPassword; do
+for key in password username restPassword; do
   ssh -F "$CLIENT_SSH" cluster-1-node1 "umask 077; cat > '$CLIENT_DIR/$key'" \
     < "$INSTALL_DIR/protected/repositories/$REPOSITORY/$key"
 done
@@ -99,9 +99,9 @@ The new prompt is on A in the selected repository's client directory. Load the s
 source ./client.env
 ```
 
-Execute only the round-trip block from Restic's [Verify repository access from a client](https://github.com/bartlapp/bartl-restic/blob/main/README.md#verify-repository-access-from-a-client), keeping these supplied variables instead of its example assignments. Require authenticated write, reader restore and byte equality over the public HTTPS endpoint. Do not read the backend volume or disable certificate verification. Then run `exit` to return to the paused workstation deployment.
+Execute only the round-trip block from Restic's [Verify repository access from a client](https://github.com/bartlapp/bartl-restic/blob/main/README.md#verify-repository-access-from-a-client), keeping these supplied variables. Require authenticated backup, restore with the same append-only account and byte equality over HTTPS. Do not read the backend volume or disable certificate verification. Then run `exit` to return to the workstation deployment.
 
-For later checks of the same repository, reuse its retained client files rather than re-copying or regenerating credentials. Enter its existing client directory on A and load `client.env`. No admin password or `htpasswd` is sent to this client. The workstation's HTTPS/401 check above remains a separate public reachability check.
+For later checks, reuse the retained client files: enter the existing client directory on A and load `client.env`. No `htpasswd` or cluster-administrator access is handed to the recovery client. The workstation's HTTPS/401 check remains a separate reachability check.
 
 ## Create Keycloak's deployment on B
 
@@ -115,7 +115,7 @@ Follow the [Keycloak new-deployment procedure](https://github.com/bartlapp/bartl
 
 Run the complete Configure creation block and wait for the next prompt in its deployment directory. It creates an empty `services.keycloak` entry. Only **after that block**, and before its declaration rendering or installation, supply the composition choices:
 
-First run [Select the test issuer](README.md#test-tls-profile) in the selected Keycloak deployment directory, then apply the composition settings below.
+The cluster's staging issuer is already prepared. Apply the composition settings below.
 
 ```bash
 yq -i '.services.keycloak.backup.endpoint = "restic" |
@@ -157,9 +157,9 @@ export CONSUMER_DIR="$WORK_DIR/clusters/cluster-2/applications/keycloak"
 
 Return to the paused Keycloak terminal when the handoff is complete; no nested no-hook shell is required.
 
-The handoff copies the retained encryption key, scoped reader/writer usernames and transport passwords, and validating CA into Keycloak's `repository/reader/` and `repository/writer/`. It does not hand off repository-admin authority. On resumption, retain these files rather than recopying or regenerating them. The composed URL already comes from Restic's declaration; do not execute the handoff prose's alternative direct-URL assignment.
+The handoff copies the retained encryption key, append-only username and transport password, and validating CA into Keycloak's `repository/`. One runtime Secret supplies both capture and recovery bindings. On resumption, retain these files rather than recopying or regenerating them. The composed URL already comes from Restic's declaration; do not also assign the alternative direct URL.
 
-Return to Keycloak's **Install and inspect** in the selected deployment. Refresh declarations, create namespace `keycloak-blue`, credential/repository Secrets, then **Select initial runtime intent before controller execution** with explicitly selected running=true/replicas=1. Create the CR natively before installing its static Helm release, and complete TLS/current-generation readiness, **Verify Keycloak** and **Retain operating and recovery inputs**. This synthetic exercise retains the initial administrator in `credentials/bootstrap/`; verify fresh administration through its real HTTPS hostname. Runtime stop/start/scale later uses the CR, not Helm or local runtime values.
+Return to Keycloak's **Install and inspect** in the selected deployment. Refresh declarations, create namespace `keycloak-blue`, credential/repository Secrets and the separately owned Certificate through its TLS handoff. Then **Select initial runtime intent before controller execution** with explicitly selected running=true/replicas=1. Create the CR natively before installing its static Helm release, and complete current-generation readiness, **Verify Keycloak** and **Retain operating and recovery inputs**. This synthetic exercise retains the initial administrator in `credentials/bootstrap/`; verify fresh administration through its real HTTPS hostname. Runtime stop/start/scale later uses the CR, not Helm or local runtime values.
 
 ## Install Paperless on B
 
@@ -170,8 +170,6 @@ cd "$WORK_DIR/clusters/cluster-2"
 ```
 
 At the next prompt follow the [Paperless README](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#select-cluster-access-and-obtain-the-release) from latest-stable acquisition. In **Configure a new deployment**, choose `DEPLOYMENT=paperless`, `INSTANCE=paperless`, `NS=paperless`, `RELEASE=paperless` and `PACKAGE=paperless`. After the grouped creation block and next prompt, select the capture schedule before declaration rendering:
-
-Run [Select the test issuer](README.md#test-tls-profile) in the selected Paperless deployment directory before continuing.
 
 ```bash
 yq -i '.services.paperless.backup.schedule = "*/5 * * * *" |
@@ -184,7 +182,7 @@ At **Compose with an existing Keycloak**, choose `KC_DEPLOYMENT=keycloak` and `K
 
 At **External backup inputs**, use **Select a composed Restic repository** with `RESTIC_DEPLOYMENT=restic`, `RESTIC_CONNECTIONS="$WORK_DIR/clusters/cluster-1/applications/restic/restic-connections.yaml"` and `REPOSITORY_NAME=paperless`. Do not execute the alternative direct-URL block.
 
-At **Supply repository credentials**, pause the Paperless terminal. In the separate Restic terminal, resume its selected deployment and use **Connect an application** with `REPOSITORY=paperless` and `CONSUMER_DIR="$WORK_DIR/clusters/cluster-2/applications/paperless"`. Its output is the scoped reader/writer directories, not administrative access. Return to Paperless and create its credential Secrets through the remainder of **Supply repository credentials**.
+At **Supply repository credentials**, pause the Paperless terminal. In the separate Restic terminal, resume its selected deployment and use **Connect an application** with `REPOSITORY=paperless` and `CONSUMER_DIR="$WORK_DIR/clusters/cluster-2/applications/paperless"`. Its output is one append-only credential directory, not administrative access. Return to Paperless and create its shared backup/recovery Secret through the remainder of **Supply repository credentials**.
 
 Before **Render configuration**, copy the [test client CA bundle](README.md#prepare-test-client-trust) to Paperless's retained input and complete its **Custom client CA trust** handoff. Then complete configuration and **Install and verify**. Preserve the independent Paperless key and OIDC client secret. Require current-generation Ready, the package's native-version check, trusted HTTPS and fresh native administrator login. The cross-service document and permission fixtures are in [service acceptance](verification.md#paperless-source-acceptance).
 
@@ -204,7 +202,7 @@ desec "$DNS_API/rrsets/" | jq .
 DNS_TTL=$(desec "$DNS_API/" | jq -er '.minimum_ttl')
 ```
 
-Reuse a matching A record. For an absent authorized record only:
+Reuse a matching A record. For an absent authorized name only:
 
 ```bash
 desec --request POST "$DNS_API/rrsets/" --json \
@@ -212,20 +210,20 @@ desec --request POST "$DNS_API/rrsets/" --json \
     '{subname:$name,type:"A",ttl:$ttl,records:[$ip]}')"
 ```
 
-Inspect conflicts, including AAAA, before proceeding. An uncertain response requires a live read, not a blind write retry. Retain only the run's confirmed record and verify resolution:
+Inspect conflicts, including AAAA, before proceeding. An uncertain response requires a live read, not a blind write retry. For a reused record, read its TTL from the provider instead of replacing it. Retain the run's confirmed address and verify resolution:
 
 ```bash
 HOST="$HOST" IP="$IP" DNS_TTL="$DNS_TTL" yq -i '.operations.dns[strenv(HOST)] = {
   "type":"A", "address":strenv(IP), "ttl":env(DNS_TTL)
 }' "$VALUES"
-for resolver in ns1.desec.io ns2.desec.org; do
+for resolver in $(dig +short "$DNS_ZONE" NS); do
   dig @"$resolver" "$HOST" A +norecurse +noall +comments +answer
 done
 dig @1.1.1.1 "$HOST" A +noall +comments +answer
 dig @8.8.8.8 "$HOST" A +noall +comments +answer
 ```
 
-Require authoritative `aa` answers and the intended address everywhere before certificate issuance. Do not remove unrelated records or overwrite another installation. Respect deSEC retry intervals.
+Require authoritative `aa` answers and the intended address everywhere before useful HTTPS acceptance. DNS-01 issuance is independent of the A record. Do not remove unrelated records or overwrite another installation; respect provider retry intervals.
 
 ## Retain source and replacement access
 

@@ -16,7 +16,7 @@ The ordinary path develops and tests the competent installation administrator's 
 
 ## Prerequisites and cost
 
-Use the [operator workstation](../operator-workstation.md), compatible kubectl, Helm 4, Mike Farah yq v4, jq, OpenSSL, curl and shasum. Native Restic 0.19.1 is installed on A by [client preparation](applications.md#prepare-the-verification-client-on-a), not on the workstation. You need an authorized dedicated Hetzner project, a registered SSH identity, a delegated deSEC zone and usable credentials for both providers. Select and approve three Debian 13 amd64 servers in `hel1` or the retained locations. The qualified synthetic profile uses CPX32 on A and CPX42 on B/C; check the selected charts' requests/limits, all claims, export/restore staging and node headroom before changing those sizes or the workload. Include IPv4 and traffic; powered-off servers still cost money. No additional volumes, load balancers, snapshots or paid backups are required by this node-local exercise.
+Use the [operator workstation](../operator-workstation.md), compatible kubectl, Helm 4, Mike Farah yq v4, jq, OpenSSL, curl and shasum. Native Restic 0.19.1 is installed on A by [client preparation](applications.md#prepare-the-verification-client-on-a), not on the workstation. You need an authorized dedicated Hetzner project, a registered SSH identity, a delegated deSEC zone and usable credentials for both providers. Select and approve three Debian 13 amd64 servers in `hel1` or the retained locations. The synthetic profile uses CPX32 on A and CPX42 on B/C; check the selected charts' requests/limits, all claims, export/restore staging and node headroom before changing those sizes or the workload. Include IPv4 and traffic; powered-off servers still cost money. No additional volumes, load balancers, snapshots or paid backups are required by this node-local exercise.
 
 Run the workstation's [common check](../operator-workstation.md#check-the-workstation) and [Hetzner check](../operator-workstation.md#hetzner-operations). This exercise accepts supplied credentials; the encrypted-store and GitHub-administration checks apply only if you use those arrangements.
 
@@ -92,20 +92,17 @@ Require three distinct `kube-system` UIDs, one Ready node per cluster, usable Co
 
 ## Test TLS profile
 
-Runs under `acme.fke.systems` and its subdomains use [Let's Encrypt staging](https://letsencrypt.org/docs/staging-environment/). Use managed issuance and renewal, not copied certificates from a previous run. This is an installation-level test choice; package production defaults remain unchanged.
+Use [Let's Encrypt staging](https://letsencrypt.org/docs/staging-environment/) for this synthetic exercise. Prepare one cert-manager DNS-01 issuer per cluster, separately from application charts; never copy certificates from a previous run.
 
-After each package's new-deployment configuration block and directory activation, but before declaration rendering or installation, select the test issuer:
+After Base preparation, use the [shared deSEC DNS-01 procedure](https://github.com/bartlapp/base-k3s/blob/main/docs/k3s.md#desec) in each cluster's workstation shell. Derive the suffix from the retained installation and keep these values instead of the shared procedure's examples:
 
 ```bash
-case "$(yq -er '(.services[strenv(INSTANCE)].hostname // .dns.root) | downcase' "$VALUES")" in
-  acme.fke.systems|*.acme.fke.systems)
-    yq -i '.services[strenv(INSTANCE)].tls.acmeServer =
-      "https://acme-staging-v02.api.letsencrypt.org/directory"' "$VALUES"
-    ;;
-esac
+export DNS_SUFFIX
+DNS_SUFFIX=$(yq -er '.dns.root' "$VALUES")
+export ACME_SERVER=https://acme-staging-v02.api.letsencrypt.org/directory
 ```
 
-Run this handoff for Restic, Keycloak, Paperless and Forgejo. Creation initializes the service entry, so setting it earlier would be overwritten. Replacement retains the service's selected issuer. Other domains retain their selected CA configuration; this block does not change them.
+Complete webhook/credential/issuer preparation on A, B and C before installing applications. Reuse these choices, not an issuer selected separately by each application. On resumption, read the existing ClusterIssuer as described in the shared procedure. During each package's TLS preparation, use its per-application Certificate handoff and return with the ready Secret before Helm installation. DNS-01 works while application ingress is disabled and ports 80/443 are restricted. Renewal requires no temporary public firewall opening.
 
 Staging certificates are not publicly trusted. Keep certificate and hostname verification enabled and supply staging roots only to isolated test clients, never ordinary workstation/browser trust. Client trust must cover the operator's curl calls, A's curl/Git/Restic calls, the browser and server-side OIDC clients.
 
@@ -215,13 +212,18 @@ Before provisioning, check that latest stable supplies the required interface us
 
 This exercise starts with the selected packages' native defaults and tests their composed operation and replacement. Do not install an older native version merely to manufacture an upgrade. If source and target resolve to the same release, the result is same-release recovery, not upgrade evidence. No compatibility with historical installations is required for this fresh lab.
 
-The procedures below require the application-owned `v1alpha2` runtime interface, native client-CA support and Paperless's complete database/file capture. If stable acquisition returns an incompatible interface, stop before infrastructure creation. Do not substitute a prerelease, use newer commands against an older package, or claim that editing documentation delivered the required stable artifact. The [integration preflight record](#selected-prerelease-baseline) retains the observed delivery boundary.
+The procedures below require the application-owned `v1alpha2` runtime interface, Secret-only TLS charts, native client-CA support and Paperless's complete database/file capture. If stable acquisition returns an incompatible interface, stop before infrastructure creation and use that release's matching procedure. Do not silently substitute a prerelease or claim that editing documentation delivered a stable artifact. Explicit candidate qualification supplies its local archives instead of the `helm pull` below; it does not establish public availability.
 
 ```bash
 for package in keycloak paperless restic forgejo; do
-  helm show crds "oci://ghcr.io/bartlapp/bartl-$package" |
+  stage=$(mktemp -d "$WORK_DIR/packages/.preflight.XXXXXX")
+  helm pull "oci://ghcr.io/bartlapp/bartl-$package" --untar --untardir "$stage"
+  chart="$stage/bartl-$package"
+  helm show crds "$chart" |
     yq -e '.spec.versions[] | select(.name == "v1alpha2" and .served == true) |
       .schema.openAPIV3Schema.properties.spec.properties.running.type == "boolean"' >/dev/null
+  jq -e '.definitions.service.properties | has("tls") | not' "$chart/interface.schema.json"
+  rm -r "$stage"
 done
 ```
 
@@ -314,25 +316,54 @@ Protected inputs remain independently usable outside B/C and their Keycloak. Syn
 
 After authorized data disposition, remove reachable Paperless and Forgejo targets through their package finalization/uninstall steps, not the subsequent reinstall blocks. Remove Paperless's operator-owned review Ingress/Middleware if still present. Remove Keycloak next and Restic last. Keep backup access and DNS usable until required publication and package finalization finish. Preserve independently required history and keys; do not restart retired B for cosmetic uninstall.
 
-If a failed target reports `Stopped` but not `Quiescent`, its normal uninstall precondition has not passed. Do not erase the failure to satisfy it. For explicitly authorized disposal of this entire synthetic lab, retain diagnostics, enforce host retirement and destroy only the inspected, independently owned VM and its local data through Base. This is destructive failed-target disposal, not successful application uninstall or recovery.
+In each reachable application's selected shell, use its retained connection declaration after application finalization. Resumption does not retain the issuance shell's variables:
 
-Retain `VALUES` and access files until all cloud deletions finish. Remove only this run's retained DNS records after reading live identity/address and checking against `operations.dns`; never delete the zone or unrelated names. For each recorded A record:
+| Package | Connection declaration under `INSTALL_DIR` |
+| --- | --- |
+| Keycloak | `connections.yaml` |
+| Restic | `restic-connections.yaml` |
+| Forgejo | `forgejo-connections.yaml` |
+| Paperless | `paperless-connections.yaml` |
 
 ```bash
-for host in "$BACKUP_HOST" "$KC_HOST" "$FORGEJO_HOST" "$PAPERLESS_HOST"; do
-  subname=${host%.$DNS_ZONE}
-  desec "$DNS_API/rrsets/$subname/A/" | jq .
-  # Compare the result with operations.dns and the currently active cluster first.
-  desec --request DELETE "$DNS_API/rrsets/$subname/A/"
-  for resolver in ns1.desec.io ns2.desec.org; do
-    dig @"$resolver" "$host" A +norecurse +noall +comments +answer
-  done
+CONNECTIONS="$INSTALL_DIR/restic-connections.yaml"  # Use this package's filename from the table.
+TLS_HOST=$(yq -er '.services[strenv(INSTANCE)].endpoints.https.hostname' "$CONNECTIONS")
+TLS_SECRET=$(yq -er '.credentials.bindings[strenv(INSTANCE)].tls.secretName' "$CONNECTIONS")
+kubectl --context "$KUBE_CONTEXT" -n "$NS" delete "certificate/$TLS_SECRET" --wait=true
+kubectl --context "$KUBE_CONTEXT" -n "$NS" get challenges
+for resolver in $(dig +short "$DNS_ZONE" NS); do
+  dig @"$resolver" "_acme-challenge.$TLS_HOST" TXT +norecurse +noall +comments +answer
 done
 ```
 
-Require authoritative replies with no A answer for every deleted name; a timeout/SERVFAIL is not proof of deletion.
+Keep cert-manager, the webhook and credentials running until challenge cleanup completes. Require no run-owned TXT values at every authoritative server. B is already off; inspect its challenge names through DNS without restarting it, and remove only confirmed run-owned leftover values from their RRsets if needed.
 
-After an interrupted DNS loop, inspect the live RRset collection and continue only with remaining owned records; do not replay deletions of already absent names. Respect a rate-limit response's delay before the next request. API acceptance can precede authoritative convergence, so wait for both authoritative servers before releasing the addresses.
+If a failed target reports `Stopped` but not `Quiescent`, its normal uninstall precondition has not passed. Do not erase the failure to satisfy it. For explicitly authorized disposal of this entire synthetic lab, retain diagnostics, enforce host retirement and destroy only the inspected, independently owned VM and its local data through Base. This is destructive failed-target disposal, not successful application uninstall or recovery.
+
+Retain `VALUES` and access files until all cloud deletions finish. Inspect this run's retained A records, comparing the live names and addresses with `operations.dns`; never delete the zone or unrelated names:
+
+```bash
+desec "$DNS_API/rrsets/" | jq .
+yq '.operations.dns' "$VALUES"
+```
+
+For each inspected, run-owned hostname, select it once and derive its RRset. If it is already absent, skip deletion and verify DNS. Delete only the expected exclusive A RRset; an additional value stops this block rather than deleting unrelated data:
+
+```bash
+HOST="$BACKUP_HOST"  # Then repeat for KC_HOST, FORGEJO_HOST and PAPERLESS_HOST.
+DNS_SUBNAME=${HOST%."$DNS_ZONE"}
+test "$DNS_SUBNAME.$DNS_ZONE" = "$HOST"
+EXPECTED_IP=$(HOST="$HOST" yq -er '.operations.dns[strenv(HOST)].address' "$VALUES")
+desec "$DNS_API/rrsets/$DNS_SUBNAME/A/" |
+  jq -e --arg ip "$EXPECTED_IP" '.records == [$ip]'
+desec --request DELETE "$DNS_API/rrsets/$DNS_SUBNAME/A/"
+for resolver in $(dig +short "$DNS_ZONE" NS); do
+  dig @"$resolver" "$HOST" A +norecurse +noall +comments +answer
+  dig @"$resolver" "_acme-challenge.$HOST" TXT +norecurse +noall +comments +answer
+done
+```
+
+Require authoritative replies with no A answer or run-owned challenge TXT value; timeout/SERVFAIL is not proof of deletion. After interruption, inspect current records and continue only with remaining owned records. Respect provider retry intervals. API acceptance can precede authoritative convergence: wait for all authoritative servers before releasing addresses.
 
 Then select each cluster's separate Hetzner machine context for `cluster-2`, `cluster-3`, and finally `cluster-1`, and follow Base's [Remove the selected cluster](https://github.com/bartlapp/base-k3s/blob/main/README.md#remove-the-selected-cluster). Inspect remaining consumers and compare live resources with retained observations before authorizing deletion. Base removes cluster/VM and retired deployment records only after resource absence is verified. For interrupted provisioning/deletion, reconcile the provider inventory and remove only remaining owned resources instead of replaying the normal recipe. Deleting A destroys the synthetic backup history. Confirm no run-owned provider allocations remain. Local deletion is a separate authorized retention decision.
 
