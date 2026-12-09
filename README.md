@@ -6,14 +6,14 @@ Source of [bartl.app](https://bartl.app), with English documentation and English
 
 - [Operating philosophy](docs/philosophy.md): executable operator knowledge, independently usable procedures, and the same native startup and migration for existing and restored data.
 - [Application contract](docs/application-contract.md): required application behavior, qualification and the technical handoff for service recovery and activation.
-- [How to bartlize and operate](docs/how-to-bartlize.md): native procedures, the selected Kubernetes package architecture, installation inputs, qualification and handover.
+- [How to bartlize](docs/how-to-bartlize.md): native procedures, the selected Kubernetes package architecture, installation inputs and qualification.
 - [Installation schema](schemas/installation.schema.json): versioned shared resource structure; [resource and ownership rules](docs/how-to-bartlize.md#versioned-resource-contract) define its operating boundary.
-- [Operator workstation setup](docs/operator-workstation.md): ordinary tools, directory context, explicit customer access selection and independently usable operator identities.
+- [Operator manual](docs/operator-workstation.md): workstation setup, daily operation, native SSH, protected inputs, independent retrieval and handover.
 - [Reference installation walkthrough](docs/reference-installation/README.md): build three independent bases, install Restic, Keycloak, Paperless and Forgejo, exercise replacement/recovery and remove the lab using your own inputs.
 
 Application repositories own their supported configurations, operator instructions, design and release evidence. Historical experiments do not govern current implementation.
 
-For development, start with the contract and implementation guide, then the relevant package's design, source and release evidence. For operation, use the selected packages' procedures with the effective installation configuration. Handover requires independently available artifacts, protected inputs and infrastructure access, not a separate installation repository or chat history. The administrator coordinates cross-application work through documented interfaces.
+For development, start with the contract and implementation guide, then the relevant package's design, source and release evidence. For operation, start with the [Operator manual](docs/operator-workstation.md) and the selected packages' procedures with the effective installation configuration. Handover requires independently available artifacts, protected inputs and infrastructure access, not a separate installation repository or chat history. The administrator coordinates cross-application work through documented interfaces.
 
 ## Validate an installation record
 
@@ -69,6 +69,8 @@ npm run preview  # start a background server for the built site
 ```
 
 When finished with the preview, stop it with `npm run preview -- stop`.
+
+Run `node --test tests/operator-manual.test.mjs` after changing the operator procedures. These checks use Bash, Mike Farah yq, Git and OpenSSH with temporary fixtures; they exercise the documented commands without live services or credentials.
 
 Astro 7 uses the explicit `unified()` Markdown processor with `remark-breaks` and HTML-aware whitespace compression to preserve the existing document rendering. The scoped `postcss-selector-parser` override supplies the patched 6.x parser for `@tailwindcss/typography`, whose current dependency pins vulnerable 6.0.10 (GHSA-rj75-hqrm-r3gf). Remove the override when the plugin itself selects a patched parser. After dependency changes, run `npm audit`, the build and installation-schema tests, then check the rendered pages and startup interaction; an audit result alone does not establish site compatibility.
 

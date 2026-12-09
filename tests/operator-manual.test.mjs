@@ -1,0 +1,313 @@
+// SPDX-License-Identifier: Apache-2.0
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const manualPath = join(root, 'docs/operator-workstation.md');
+const manual = readFileSync(manualPath, 'utf8');
+const section = heading => manual.split(`## ${heading}\n`)[1]?.split('\n## ')[0];
+const blocks = (heading, language = 'bash') => [...section(heading).matchAll(new RegExp('```' + language + '\\n([\\s\\S]*?)```', 'g'))].map(match => match[1]);
+const run = (script, env = {}, cwd = root) => spawnSync('bash', ['-c', script], {
+  cwd, env: { ...process.env, ...env }, encoding: 'utf8',
+});
+const success = result => assert.equal(result.status, 0, result.stderr);
+const temporary = t => {
+  const path = mkdtempSync(join(tmpdir(), 'operator-manual-'));
+  t.after(() => rmSync(path, { recursive: true, force: true }));
+  return path;
+};
+const put = (path, content = '') => {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, content);
+};
+
+function passFixture(t) {
+  const path = temporary(t);
+  const store = join(path, 'store');
+  const bin = join(path, 'bin');
+  mkdirSync(store);
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'pass'), `#!/bin/bash
+[ "$1" = show ] || exit 2
+if [ "$2" = "$FAIL_ENTRY" ]; then
+  printf 'synthetic partial plaintext'
+  exit 1
+fi
+cat "$PASSWORD_STORE_DIR/$2.gpg"
+`, { mode: 0o700 });
+  return { path, store, env: { PASSWORD_STORE_DIR: store, PATH: `${bin}:${process.env.PATH}`, FAIL_ENTRY: '' } };
+}
+
+const anchors = source => new Set([
+  ...[...source.matchAll(/^#{1,6} (.+)$/gm)].map(match => match[1].toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/ /g, '-')),
+  ...[...source.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]),
+]);
+
+test('manual retains setup anchors and exposes the new operating entry points', () => {
+  assert.match(manual, /^# Operator manual$/m);
+  const expected = [
+    'operator-workstation', 'tools', 'install-and-configure', 'verification-and-recovery-clients',
+    'select-the-operating-identity', 'verify-recipient-identities', 'working-files-and-context',
+    'optional-pass-backed-public-profiles', 'use-supplied-cluster-access', 'check-the-workstation',
+    'hetzner-operations', 'encrypted-pass-store', 'github-repository-administration',
+    'daily-operation', 'native-installation-ssh', 'retrieve-protected-inputs',
+    'retrieve-installation-repositories', 'change-an-operators-access', 'operate-and-hand-over-an-installation',
+  ];
+  for (const anchor of expected) assert.ok(anchors(manual).has(anchor), anchor);
+  assert.match(section('Use supplied cluster access'), /without provisioning or adopting its infrastructure/);
+  assert.match(section('Optional pass-backed public profiles'), /remains independent of `pass`/);
+  const guide = readFileSync(join(root, 'docs/how-to-bartlize.md'), 'utf8');
+  const compatibility = guide.split('## Operate and hand over an installation\n')[1].split('\n## ')[0];
+  assert.match(compatibility, /operator-workstation\.md#operate-and-hand-over-an-installation/);
+  assert.doesNotMatch(compatibility, /For a planned replacement upgrade/);
+  assert.match(section('Operate and hand over an installation'), /For a planned replacement upgrade/);
+});
+
+test('local documentation links and public manual links resolve to retained anchors', () => {
+  for (const relative of ['README.md', 'docs/operator-workstation.md', 'docs/how-to-bartlize.md', 'docs/reference-installation/README.md', 'docs/reference-installation/recovery.md']) {
+    const path = join(root, relative);
+    for (const match of readFileSync(path, 'utf8').matchAll(/\]\(([^)]+)\)/g)) {
+      let href = match[1];
+      const publicManual = 'https://github.com/bartlapp/bartl-app/blob/main/docs/operator-workstation.md';
+      if (href.startsWith(publicManual)) href = manualPath + href.slice(publicManual.length);
+      else if (/^[a-z]+:/i.test(href)) continue;
+      const [file, fragment] = href.split('#');
+      const target = file ? resolve(dirname(path), file) : path;
+      assert.ok(statSync(target).isFile(), `${relative}: ${href}`);
+      if (fragment && target.endsWith('.md')) {
+        assert.ok(anchors(readFileSync(target, 'utf8')).has(fragment), `${relative}: ${href}`);
+      }
+    }
+  }
+});
+
+test('all added Bash snippets parse without executing external operations', () => {
+  for (const heading of ['Daily operation', 'Native installation SSH', 'Retrieve protected inputs', 'Retrieve installation repositories', "Change an operator's access"]) {
+    for (const script of blocks(heading)) {
+      success(spawnSync('bash', ['-n'], { input: script, encoding: 'utf8' }));
+    }
+  }
+});
+
+test('deployment selection uses inventory for ordinary and nested replacement selectors', t => {
+  if (spawnSync('yq', ['--version']).status !== 0) return t.skip('Mike Farah yq v4 required');
+  const work = temporary(t);
+  const values = join(work, 'installation.yaml');
+  put(values, JSON.stringify({ deployments: {
+    app: { cluster: 'cluster-2', instance: 'app' },
+    replacement: { cluster: 'cluster-7', instance: 'app' },
+  } }));
+  for (const [deployment, relative] of [
+    ['app', 'clusters/cluster-2/applications/app'],
+    ['replacement', 'clusters/cluster-7/applications/app/deployments/replacement'],
+  ]) {
+    const target = join(work, relative);
+    put(join(target, '.envrc'));
+    const result = run(blocks('Daily operation')[1] + '\npwd\n', {
+      WORK_DIR: work, VALUES: values, TARGET_DEPLOYMENT: deployment,
+    });
+    success(result);
+    assert.equal(result.stdout.trim(), target);
+  }
+  const missing = run(blocks('Daily operation')[1], { WORK_DIR: work, VALUES: values, TARGET_DEPLOYMENT: 'absent' });
+  assert.notEqual(missing.status, 0);
+  const procedure = run(blocks('Daily operation')[2], {
+    DEPLOYMENT: 'replacement', KUBE_CONTEXT: 'retained-context', NS: 'retained-namespace', RELEASE: 'retained-release',
+    CHART_REF: 'oci://ghcr.io/bartlapp/bartl-example', PACKAGE_VERSION: '2.7.4',
+  });
+  success(procedure);
+  assert.match(procedure.stdout, /https:\/\/github.com\/bartlapp\/bartl-example\/blob\/v2\.7\.4\/README\.md/);
+});
+
+test('file retrieval is private, silent, refuses overwrites and cleans partial decryption', t => {
+  const { path, store, env } = passFixture(t);
+  put(join(store, 'credentials/admin.gpg'), 'synthetic credential\n');
+  const file = join(path, 'working/admin');
+  const script = blocks('Retrieve protected inputs')[0];
+  const selected = { ...env, ENTRY: 'credentials/admin', FILE: file };
+  assert.notEqual(run(script, { ...selected, PASSWORD_STORE_DIR: '' }).status, 0);
+  assert.notEqual(run(script, { ...selected, PASSWORD_STORE_DIR: '/dev/null' }).status, 0);
+  const result = run(script, selected);
+  success(result);
+  assert.equal(result.stdout, '');
+  assert.equal(readFileSync(file, 'utf8'), 'synthetic credential\n');
+  assert.equal(statSync(file).mode & 0o777, 0o600);
+  put(join(store, 'credentials/admin.gpg'), 'different synthetic value');
+  assert.notEqual(run(script, selected).status, 0);
+  assert.equal(readFileSync(file, 'utf8'), 'synthetic credential\n');
+  rmSync(file);
+  const failed = run(script, { ...selected, FAIL_ENTRY: 'credentials/admin' });
+  assert.notEqual(failed.status, 0);
+  assert.equal(failed.stdout, '');
+  assert.deepEqual(readdirSync(dirname(file)), []);
+  symlinkSync(join(path, 'absent'), file);
+  assert.notEqual(run(script, selected).status, 0);
+});
+
+test('directory retrieval preserves scoped paths and never publishes failed or empty input', t => {
+  const { path, store, env } = passFixture(t);
+  put(join(store, 'credentials/admin/username.gpg'), 'synthetic user');
+  put(join(store, 'credentials/admin/nested/password.gpg'), 'synthetic password');
+  put(join(store, 'credentials/other.gpg'), 'out of scope');
+  put(join(store, 'credentials/admin/.gpg-id'), 'public recipient metadata');
+  const directory = join(path, 'working/credentials');
+  const script = blocks('Retrieve protected inputs')[1];
+  const selected = { ...env, ENTRY_ROOT: 'credentials/admin', DIRECTORY: directory };
+  const failed = run(script, { ...selected, FAIL_ENTRY: 'credentials/admin/nested/password' });
+  assert.notEqual(failed.status, 0);
+  assert.equal(failed.stdout, '');
+  assert.deepEqual(readdirSync(dirname(directory)), []);
+  const result = run(script, selected);
+  success(result);
+  assert.equal(result.stdout, '');
+  assert.deepEqual(readdirSync(directory).sort(), ['nested', 'username']);
+  assert.equal(readFileSync(join(directory, 'nested/password'), 'utf8'), 'synthetic password');
+  assert.equal(statSync(directory).mode & 0o777, 0o700);
+  assert.equal(statSync(join(directory, 'nested/password')).mode & 0o777, 0o600);
+  assert.notEqual(run(script, selected).status, 0);
+  assert.deepEqual(readdirSync(directory).sort(), ['nested', 'username']);
+  rmSync(directory, { recursive: true });
+  mkdirSync(join(store, 'empty'));
+  assert.notEqual(run(script, { ...selected, ENTRY_ROOT: 'empty' }).status, 0);
+  assert.deepEqual(readdirSync(dirname(directory)), []);
+  symlinkSync(join(path, 'absent'), directory);
+  assert.notEqual(run(script, selected).status, 0);
+});
+
+test('native OpenSSH aliases select only the active installation and fail closed otherwise', t => {
+  const path = temporary(t);
+  const installation = join(path, 'installation');
+  const alias = join(installation, 'ssh.config');
+  const configs = blocks('Native installation SSH', 'sshconfig');
+  const example = '/home/operator/bartl/acme/acme-installation';
+  put(alias, configs[1].replaceAll(example, installation));
+  const config = join(path, 'ssh.config');
+  put(config, configs[0].replaceAll(example, installation));
+  const effective = (host, selected) => {
+    const env = { ...process.env };
+    delete env.BARTL_SSH_CONFIG;
+    if (selected !== undefined) env.BARTL_SSH_CONFIG = selected;
+    const result = spawnSync('ssh', ['-F', config, '-G', host], { env, encoding: 'utf8' });
+    success(result);
+    return result.stdout;
+  };
+  const selected = effective('c1n1', alias);
+  assert.match(selected, /^hostname 192\.0\.2\.10$/m);
+  assert.match(selected, /^user debian$/m);
+  assert.match(selected, /^stricthostkeychecking true$/m);
+  assert.ok(selected.includes(`identityfile ${installation}/administrator.pub`));
+  assert.ok(selected.includes(`userknownhostsfile ${installation}/clusters/cluster-1/base/known_hosts`));
+  assert.doesNotMatch(selected, /^proxycommand \/usr\/bin\/false$/m);
+  for (const output of [effective('c1n1'), effective('c1n1', `${path}/other/ssh.config`), effective('c2n3', alias)]) {
+    assert.match(output, /^hostname installation-alias-unavailable\.invalid$/m);
+    assert.match(output, /^proxycommand \/usr\/bin\/false$/m);
+  }
+  assert.match(effective('ordinary.example'), /^hostname ordinary\.example$/m);
+});
+
+test('independent retrieval uses explicit branches, fresh clones and the cloned store for decryption', t => {
+  const { path, env } = passFixture(t);
+  const branch = spawnSync('git', ['branch', '--show-current'], { cwd: root, encoding: 'utf8' }).stdout.trim();
+  assert.ok(branch);
+  const script = blocks('Retrieve installation repositories')[0];
+  const result = run(script + '\nprintf "%s" "$CHECK"\n', {
+    INSTALLATION_REMOTE: root, INSTALLATION_BRANCH: branch, SECRETS_REMOTE: root, SECRETS_BRANCH: branch,
+  });
+  success(result);
+  const check = result.stdout.trim();
+  t.after(() => rmSync(check, { recursive: true, force: true }));
+  for (const repository of ['installation', 'secrets']) {
+    const cloned = spawnSync('git', ['branch', '--show-current'], { cwd: join(check, repository), encoding: 'utf8' });
+    success(cloned);
+    assert.equal(cloned.stdout.trim(), branch);
+  }
+  const sourceStore = join(path, 'source-store');
+  // Reuse an existing commit for fixture clones; no fixture commits or remote writes.
+  success(spawnSync('git', ['clone', '--quiet', '--single-branch', '--branch', branch, root, sourceStore], { encoding: 'utf8' }));
+  put(join(sourceStore, '.gpg-id'), 'synthetic fingerprint\n');
+  put(join(check, 'secrets/.gpg-id'), 'synthetic fingerprint\n');
+  const comparison = blocks('Retrieve installation repositories')[1];
+  const compared = run(comparison, {
+    CHECK: check, WORK_DIR: root, PASSWORD_STORE_DIR: sourceStore,
+  });
+  success(compared);
+  put(join(check, 'secrets/required/credential.gpg'), 'synthetic independent credential');
+  const decrypted = run(blocks('Retrieve installation repositories')[2], {
+    ...env, CHECK: check, ENTRY: 'required/credential', PASSWORD_STORE_DIR: sourceStore,
+  });
+  success(decrypted);
+  assert.equal(decrypted.stdout, '');
+  const failed = run(blocks('Retrieve installation repositories')[2], {
+    ...env, CHECK: check, ENTRY: 'required/credential', FAIL_ENTRY: 'required/credential',
+  });
+  assert.notEqual(failed.status, 0);
+  assert.equal(failed.stdout, '');
+});
+
+test('recipient change passes the preserved approved list to native pass and refuses an empty list', t => {
+  const path = temporary(t);
+  const bin = join(path, 'bin');
+  mkdirSync(bin);
+  const received = join(path, 'received');
+  writeFileSync(join(bin, 'pass'), '#!/bin/bash\nprintf "%s\\n" "$@" > "$RECEIVED"\n', { mode: 0o700 });
+  const recipients = join(path, '.gpg-id');
+  const approved = ['A'.repeat(40), 'B'.repeat(40)];
+  put(recipients, approved.join('\n') + '\n');
+  const env = { PATH: `${bin}:${process.env.PATH}`, RECIPIENT_FILE: recipients, RECEIVED: received };
+  const script = blocks("Change an operator's access")[2];
+  success(run(script, env));
+  assert.deepEqual(readFileSync(received, 'utf8').trim().split('\n'), ['init', ...approved]);
+  assert.equal(readFileSync(recipients, 'utf8'), approved.join('\n') + '\n');
+  rmSync(received);
+  put(recipients);
+  assert.notEqual(run(script, env).status, 0);
+  assert.ok(!readdirSync(path).includes('received'));
+});
+
+test('permanent checkout derives the sibling store and refuses unrelated existing destinations', t => {
+  if (spawnSync('yq', ['--version']).status !== 0) return t.skip('Mike Farah yq v4 required');
+  const path = temporary(t);
+  const remote = join(path, 'fixture.git');
+  success(spawnSync('git', ['init', '--bare', '--quiet', remote], { encoding: 'utf8' }));
+  const inventory = 'credentials:\n  passStore: retained-secrets\n';
+  const fixture = [
+    'blob', 'mark :1', `data ${Buffer.byteLength(inventory)}`, inventory,
+    'commit refs/heads/handover',
+    'committer Fixture <fixture@example.invalid> 1 +0000',
+    'data 7', 'fixture',
+    'M 100644 :1 installation.yaml', '', '',
+  ].join('\n');
+  success(spawnSync('git', ['-C', remote, 'fast-import', '--quiet'], { input: fixture, encoding: 'utf8' }));
+  const script = blocks('Retrieve installation repositories')[3];
+  const selected = {
+    INSTALLATION_REMOTE: remote, INSTALLATION_BRANCH: 'handover',
+    SECRETS_REMOTE: remote, SECRETS_BRANCH: 'handover',
+  };
+  const work = join(path, 'success/installation');
+  const result = run(script.trimEnd() + ' && printf "%s" "$PASSWORD_STORE_DIR"\n', { ...selected, WORK_DIR: work });
+  success(result);
+  assert.equal(result.stdout, join(path, 'success/retained-secrets'));
+  for (const checkout of [work, result.stdout]) {
+    assert.equal(readFileSync(join(checkout, 'installation.yaml'), 'utf8'), inventory);
+    const branch = spawnSync('git', ['branch', '--show-current'], { cwd: checkout, encoding: 'utf8' });
+    success(branch);
+    assert.equal(branch.stdout.trim(), 'handover');
+  }
+  const existingWork = join(path, 'existing-installation');
+  put(join(existingWork, 'unrelated'), 'keep installation target');
+  assert.notEqual(run(script, { ...selected, WORK_DIR: existingWork }).status, 0);
+  assert.deepEqual(readdirSync(existingWork), ['unrelated']);
+  assert.equal(readFileSync(join(existingWork, 'unrelated'), 'utf8'), 'keep installation target');
+  const blockedWork = join(path, 'blocked/installation');
+  const existingStore = join(path, 'blocked/retained-secrets');
+  put(join(existingStore, 'unrelated'), 'keep store target');
+  assert.notEqual(run(script, { ...selected, WORK_DIR: blockedWork }).status, 0);
+  assert.deepEqual(readdirSync(existingStore), ['unrelated']);
+  assert.equal(readFileSync(join(existingStore, 'unrelated'), 'utf8'), 'keep store target');
+  assert.equal(readFileSync(join(blockedWork, 'installation.yaml'), 'utf8'), inventory);
+});

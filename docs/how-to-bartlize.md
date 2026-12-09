@@ -6,7 +6,7 @@ Turn the application-specific work a competent administrator would perform using
 
 The [application contract](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md) defines the behavior. This guide explains how to implement it, without prescribing Kubernetes or a shared runtime.
 
-Developers start with the procedure below, then the selected implementation's interface. Administrators use their package README, the [operator workstation](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-workstation.md) and [operation and handover](#operate-and-hand-over-an-installation). Shared procedures live in the `bartlapp` repositories and their referenced upstream documentation; actual installation values and protected inputs stay separate from shared source.
+Developers start with the procedure below, then the selected implementation's interface. Administrators start with the [Operator manual](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-workstation.md) and their selected package README. Shared procedures live in the `bartlapp` repositories and their referenced upstream documentation; actual installation values and protected inputs stay separate from shared source.
 
 ## Start with one supported configuration
 
@@ -286,26 +286,7 @@ Package documentation includes the declaration command, field meanings, required
 
 ## Operate and hand over an installation
 
-Select the package releases and create complete installation values first. Establish the base and independently usable access, then only the selected services in their dependency order. Backup and identity providers are prerequisites only for consumers configured to use them; an installation may contain a base alone. Follow each selected package's installation and current-generation status checks, then verify the agreed useful behavior through the real access path. The [manual Restic/Keycloak/Paperless/Forgejo walkthrough](https://github.com/bartlapp/bartl-app/blob/main/docs/reference-installation/README.md) provides a worked composition using operator-supplied infrastructure, DNS and credentials, not a mandatory service selection. Its integration record owns the exact exercised revisions, results and remaining limits.
-
-During operation, check scheduled and manual backup outcomes, capture age, independent replication where required, storage/staging capacity, certificate validity and application health. Assign alert delivery and response to an operator through a path that survives the covered failure. Configure retention and maintenance through the backup service's supported procedures with separate authority. Do not assume that installing a chart provides monitoring or qualified automatic retention; keep history until a safe supported retention procedure and sufficient capacity are established.
-
-For a planned replacement upgrade, the operator follows this order through the owning package and infrastructure procedures:
-
-1. Select the destination version and target; retain the effective static configuration, compatible artifacts and independently usable recovery inputs. Ensure capacity and required intermediate native-version artifacts are available.
-2. Close production access and let the package quiesce source writes and background work. Keep the database and other native capture prerequisites available until capture is complete.
-3. Create and verify the final consistent backup, without briefly resuming source writers, and leave the source ordinarily stopped. Install the independent target from that point; it automatically restores, then runs the same native startup and supported data migrations used with already-present data. It does not contact or retire the source.
-4. Check data, identity, dependencies and agreed useful application behavior. Internal readiness and restore completion do not switch production routing and require no second technical restore-release command.
-5. Activate production through the documented routing and authority controls, then remove the old installation under its retention decision. Account for every old access/write path and prevent unintended return; DNS changes alone are not retirement.
-6. Perform new work through the production access path and produce another usable backup.
-
-If the operator abandons the switch before any target production work or effects, confirm target termination and explicitly restart the intact source through its ordinary operating interface. Do not require source uninstall or a special cancellation/repair procedure as a prerequisite for target preparation. If data, execution or authority is genuinely uncertain, keep the affected operation blocked; do not infer safe resumption from a failed command alone.
-
-A source-loss recovery uses independently preserved inputs and the same target reconstruction without access to the source. The human operator owns source isolation and production activation under the [service boundary](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#service-authority-and-promotion); reconstruction must not require a predecessor-exclusion proof or package-owned fencing interface. If the operator cannot establish safe activation, keep production access closed. After an interrupted cutover, inspect actual service state before continuing; do not automatically reactivate the source if the replacement may have accepted writes or produced effects. Do not turn a failed or ambiguous application transition into success by deleting markers, changing status or rolling software back against migrated state.
-
-For stop and removal, follow the selected release's supported procedure and confirm that owned work has drained or ended and dedicated components have actually stopped; a requested state alone is not confirmation. In this architecture, whole-application stop uses durable application-CR intent and includes the dedicated database, unlike setting only the serving component's replicas to zero. Neither stop changes external/shared database intent. Keep finalization machinery alive until it has drained owned work. Retain or destroy data only under the customer's explicit decision, then remove only identified infrastructure and DNS resources. Application removal and infrastructure teardown are separate operations. Replacement restores application data into independent target storage; it does not adopt an old CR, retained volume or controller state. Any retained-state reinstall needs its own supported and qualified procedure, not an inference from this replacement path.
-
-A successor receives administrative control, effective installation configuration, usable release artifacts and licenses, backup history, protected inputs and the operating/acceptance procedures. Confirm that backups and necessary scheduling continue without our services; arrange replacement monitoring, stop old automation and revoke outgoing access. The successor may supply their own tools, but must not invent missing application procedures.
+Use the [Operator manual's operation and handover procedure](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-workstation.md#operate-and-hand-over-an-installation) with the selected packages and the actual installation's inputs.
 
 ## Worked example: Keycloak
 

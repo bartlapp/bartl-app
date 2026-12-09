@@ -1,6 +1,10 @@
-# Operator workstation
+<a id="operator-workstation"></a>
 
-Prepare the common tools for the selected package procedure, then add only the tools needed for its provider, repository administration and credential storage. Supplied cluster access and protected credential files do not require Hetzner tools or a `pass` store. Installation records identify the actual providers and access arrangements; application packages retain their own supported deployment and recovery requirements.
+# Operator manual
+
+For an existing installation, start with [daily operation](#daily-operation). For a new workstation, prepare the common tools below, then [retrieve retained repositories](#retrieve-installation-repositories) if the installation uses them, review its selectors and access configuration, and retrieve only the [protected inputs](#retrieve-protected-inputs) needed for the operation. [Operation and handover](#operate-and-hand-over-an-installation) covers the cross-application sequence; each selected package owns its executable operating procedures.
+
+Add only the tools needed for the selected provider, repository administration and credential storage. Supplied cluster access and protected credential files do not require Hetzner tools, a `pass` store or an installation repository. Installation records identify the actual providers and access arrangements; application packages retain their own supported deployment and recovery requirements.
 
 ## Tools
 
@@ -234,3 +238,237 @@ gh api user --jq .login
 For supplied cluster access and protected credential files, continue directly with the selected package's access procedure. For a Git-backed installation with an encrypted store, clone both repositories and follow its access-selection and decryption procedure. Then use the read-only provider or cluster checks required by the operation. Cluster access cannot exist before its credentials have been issued. With multiple clusters, select the target explicitly; never merge with personal kubeconfigs.
 
 Application tokens and secret-bearing kubeconfigs must never enter Git in plaintext. Reviewed public profiles may be retained with installation configuration. Full-kubeconfig and supplied-file paths may materialize restricted-permission credentials in ignored runtime storage; public-profile mode does not put private client keys or tokens in its generated working config. Ending the session does not erase retained files or revoke active clients. Preserve independently needed inputs before any authorized disposal. Credential creation, infrastructure provisioning and rotation are explicit operating steps, never side effects of directory entry.
+
+## Daily operation
+
+Use the installation's retained absolute `WORK_DIR` in a direnv-hooked Bash with the [intended operating identity](#select-the-operating-identity). Enter its root, review `.envrc` and the selectors it sources before first approval, then run `direnv allow`. Wait for the next prompt. Review changed selectors again before approving them; directory entry is not permission to provision or rotate anything.
+
+For interactive Kubernetes work, select and check the [public-profile context and namespace](#optional-pass-backed-public-profiles), or enter the retained cluster directory for [supplied cluster access](#use-supplied-cluster-access). For package work, list deployment keys from the inventory and choose one:
+
+```bash
+yq -r '.deployments | keys | .[]' "$VALUES"
+read -r -p 'Deployment key: ' TARGET_DEPLOYMENT
+export TARGET_DEPLOYMENT
+```
+
+Resolve and enter its retained directory, including replacement targets whose deployment key differs from the instance:
+
+```bash
+TARGET_DIR=$(
+  TARGET_CLUSTER=$(yq -er '.deployments[strenv(TARGET_DEPLOYMENT)].cluster | select(. != "")' "$VALUES") || exit 1
+  TARGET_INSTANCE=$(yq -er '.deployments[strenv(TARGET_DEPLOYMENT)].instance | select(. != "")' "$VALUES") || exit 1
+  TARGET_DIR="$WORK_DIR/clusters/$TARGET_CLUSTER/applications/$TARGET_INSTANCE"
+  if [ "$TARGET_DEPLOYMENT" != "$TARGET_INSTANCE" ]; then
+    TARGET_DIR="$TARGET_DIR/deployments/$TARGET_DEPLOYMENT"
+  fi
+  test -f "$TARGET_DIR/.envrc" || exit 1
+  printf '%s\n' "$TARGET_DIR"
+) && cd "$TARGET_DIR"
+```
+
+On first use review its selector and approve it with `direnv allow`. Wait for the next prompt so the loader selects the retained cluster, deployment and package. Check the target and open the exact recorded package's README:
+
+```bash
+printf 'deployment=%s context=%s namespace=%s release=%s\n' \
+  "$DEPLOYMENT" "$KUBE_CONTEXT" "$NS" "$RELEASE"
+printf 'https://github.com/%s/blob/v%s/README.md\n' \
+  "${CHART_REF#oci://ghcr.io/}" "$PACKAGE_VERSION"
+```
+
+This URL convention applies to the Bartl packages published from `bartlapp` to GHCR. For another package source, use the procedure retained with that exact artifact. Do not select `main`, a newer release or a second version list for an existing deployment. Use the README's resumption, status, stop/start, capture, configuration, recovery or removal procedure as appropriate. Ordinary runtime control does not require downloading a chart; acquire artifacts only when its procedure requires them. For replacement, select the destination release explicitly and follow [the service sequence](#operate-and-hand-over-an-installation).
+
+Use package commands with their explicit `--context "$KUBE_CONTEXT"` and namespace targets; these are independent of an interactive `kubectx`/`kubens` choice. Confirm useful application behavior over the real access path, not just readiness. Machine administration instead uses Base's selected provider procedure and the retained `base/` selector.
+
+## Native installation SSH
+
+OpenSSH can use the installation's retained `ssh.config` directly; no wrapper, Nix configuration or particular operator's workstation is required. Review this file, its `Match exec` commands and every referenced file before including it. An `Include` grants executable configuration trust even outside the installation's direnv scope. Do not include an unchecked glob of installation repositories or expand an optional environment variable in `Include`: OpenSSH expands it even in an inactive `Match`.
+
+In your native `~/.ssh/config`, add explicit reviewed paths, followed by the alias fallback below. Place them before generic `Host *` defaults so those defaults do not win OpenSSH's first-value selection. Replace the example absolute installation path with the actual retained `WORK_DIR`; add another explicit Include only after reviewing that installation:
+
+```sshconfig
+Include /home/operator/bartl/acme/acme-installation/ssh.config
+
+Match originalhost c*n* exec "printf '%%s' '%n' | grep -Eq '^c[0-9]+n[0-9]+$'"
+    HostName installation-alias-unavailable.invalid
+    ProxyCommand /usr/bin/false
+Match all
+```
+
+The installation file scopes every alias to its own absolute configuration path. This generalized example shows the native semantics; use the actual address, login, authorized public identity and independently verified host-key file retained by the Base access procedure, not these illustrative values:
+
+```sshconfig
+Match originalhost c1n1 exec "test \"$BARTL_SSH_CONFIG\" = \"/home/operator/bartl/acme/acme-installation/ssh.config\""
+    HostName 192.0.2.10
+    User debian
+    IdentityFile /home/operator/bartl/acme/acme-installation/administrator.pub
+    IdentitiesOnly yes
+    AddKeysToAgent no
+    UserKnownHostsFile /home/operator/bartl/acme/acme-installation/clusters/cluster-1/base/known_hosts
+    HostKeyAlgorithms ssh-ed25519
+    StrictHostKeyChecking yes
+    ProxyCommand none
+Match all
+```
+
+Keep the matching private SSH key in your own custody, available through your agent; `administrator.pub` is public. Rebind absolute paths through the installation's access preparation when moving workstation; do not weaken host-key verification. The reviewed root loader exports `BARTL_SSH_CONFIG="$WORK_DIR/ssh.config"` while this installation is selected. Each alias's matching `ProxyCommand none` precedes the fallback; without the selected installation, `cNnM` cannot silently resolve through DNS or another installation. `Match all` ends each conditional scope. Other hostnames retain ordinary SSH behavior.
+
+After entering the installation and waiting for direnv, inspect effective configuration before connecting:
+
+```bash
+ssh -G c1n1 | grep -E '^(hostname|user|identityfile|userknownhostsfile|stricthostkeychecking|proxycommand) '
+env -u BARTL_SSH_CONFIG ssh -G c1n1 | grep -E '^(hostname|proxycommand) '
+ssh c1n1
+```
+
+The selected alias must show its intended host, user, public identity and pinned host-key file. The unselected check must show `installation-alias-unavailable.invalid` and `/usr/bin/false`; stop if it does not. The final connection must authenticate using your identity and the retained host key. Alias numbering is installation-local, not a global machine identity.
+
+## Retrieve protected inputs
+
+Use the installation's retained entry-to-working-path mapping and the selected package's input requirements. References in `installation.yaml` remain authoritative where present; its README supplies only mappings not represented there. Do not infer a new entry name or regenerate credentials to replace missing access. Select the store and your usable keyring as described under [operating identity](#select-the-operating-identity), and disable shell tracing (`set +x`) before handling secrets. Do not send decrypted values to terminal output, logs or Git.
+
+For one mapped file, set `ENTRY` to its retained pass entry (without `.gpg`) and `FILE` to the required absolute working path. Run this Bash block; it refuses an existing file, directory or symlink and publishes only a completed decryption:
+
+```bash
+(
+  set +x
+  umask 077
+  test -n "$PASSWORD_STORE_DIR" && test -d "$PASSWORD_STORE_DIR" || exit 1
+  test -n "$ENTRY" && test -n "$FILE" || exit 1
+  test ! -e "$FILE" && test ! -L "$FILE" || exit 1
+  mkdir -p "$(dirname "$FILE")" || exit 1
+  TEMP_FILE=$(mktemp "$FILE.partial.XXXXXX") || exit 1
+  trap 'rm -f "$TEMP_FILE"' EXIT
+  PASSWORD_STORE_DIR="$PASSWORD_STORE_DIR" pass show "$ENTRY" > "$TEMP_FILE" || exit 1
+  ln "$TEMP_FILE" "$FILE" || exit 1
+)
+```
+
+For a mapped directory, set `ENTRY_ROOT` to the retained entry prefix (without a trailing slash) and `DIRECTORY` to its required absolute working directory. This retrieves only encrypted entries beneath that prefix, preserves their relative paths, and removes the private staging directory on any decryption error:
+
+```bash
+(
+  set +x
+  umask 077
+  test -n "$PASSWORD_STORE_DIR" && test -n "$ENTRY_ROOT" && test -n "$DIRECTORY" || exit 1
+  test -d "$PASSWORD_STORE_DIR/$ENTRY_ROOT" || exit 1
+  test ! -e "$DIRECTORY" && test ! -L "$DIRECTORY" || exit 1
+  mkdir -p "$(dirname "$DIRECTORY")" || exit 1
+  STAGING=$(mktemp -d "$DIRECTORY.partial.XXXXXX") || exit 1
+  trap 'rm -rf "$STAGING"' EXIT
+  mkdir "$STAGING/content" || exit 1
+  find "$PASSWORD_STORE_DIR/$ENTRY_ROOT" -type f -name '*.gpg' -print0 > "$STAGING/entries" || exit 1
+  test -s "$STAGING/entries" || exit 1
+  while IFS= read -r -d '' ENCRYPTED_FILE; do
+    ENTRY=${ENCRYPTED_FILE#"$PASSWORD_STORE_DIR/"}
+    RELATIVE_FILE=${ENTRY#"$ENTRY_ROOT/"}
+    RELATIVE_FILE=${RELATIVE_FILE%.gpg}
+    mkdir -p "$(dirname "$STAGING/content/$RELATIVE_FILE")" || exit 1
+    PASSWORD_STORE_DIR="$PASSWORD_STORE_DIR" pass show "${ENTRY%.gpg}" > "$STAGING/content/$RELATIVE_FILE" || exit 1
+  done < "$STAGING/entries"
+  test ! -e "$DIRECTORY" && test ! -L "$DIRECTORY" || exit 1
+  mv -n "$STAGING/content" "$DIRECTORY" || exit 1
+  test ! -d "$STAGING/content" || exit 1
+)
+```
+
+Continue only after the block succeeds; a failed decryption leaves no partial target. Existing working copies require an explicit replacement/disposal decision, not an overwrite switch. Verify required files through the owning package without displaying their contents. Remove unneeded working copies under the installation's custody decision; leaving direnv does not delete them.
+
+In [public-profile mode](#optional-pass-backed-public-profiles), do **not** retrieve an ExecCredential entry into a kubeconfig file: the retained profile is native public configuration, and Kubernetes invokes `pass` directly for authentication. Full secret kubeconfigs and supplied protected files retain their separate supported path.
+
+## Retrieve installation repositories
+
+This section applies only to Git-backed installations. The handover supplies the authorized `INSTALLATION_REMOTE`, `INSTALLATION_BRANCH`, `SECRETS_REMOTE` and `SECRETS_BRANCH`, expected revisions, recipient identities and required protected-input mappings. Use those values, not assumed default branches or company-specific repository paths. Authenticate with your own authorized Git identity. Obtain verified recipient public keys and use your own independently usable GPG private key; never copy another operator's private key.
+
+To check independent retention, clone the supplied branches into a fresh directory, without relying on an existing clone:
+
+```bash
+CHECK=$(mktemp -d) &&
+git clone --branch "$INSTALLATION_BRANCH" --single-branch "$INSTALLATION_REMOTE" "$CHECK/installation" &&
+git clone --branch "$SECRETS_BRANCH" --single-branch "$SECRETS_REMOTE" "$CHECK/secrets"
+```
+
+Continue only if both clones succeeded. Compare their `git rev-parse HEAD` results with the handover's expected revisions, and verify the cloned store's `.gpg-id` against the approved full recipient fingerprints. When checking a newly retained local change, compare with the exact source commits and recipient file instead:
+
+```bash
+test "$(git -C "$CHECK/installation" rev-parse HEAD)" = "$(git -C "$WORK_DIR" rev-parse HEAD)" &&
+test "$(git -C "$CHECK/secrets" rev-parse HEAD)" = "$(git -C "$PASSWORD_STORE_DIR" rev-parse HEAD)" &&
+cmp -- "$PASSWORD_STORE_DIR/.gpg-id" "$CHECK/secrets/.gpg-id"
+```
+
+With your selected `GNUPGHOME`, set `ENTRY` from a required retained `passEntry` or input mapping and test the newly cloned store, suppressing decrypted output:
+
+```bash
+PASSWORD_STORE_DIR="$CHECK/secrets" pass show "$ENTRY" >/dev/null
+```
+
+Repeat for every protected input needed for the intended operation or handover; successful Git access, encryption or one decryptable entry does not prove complete access. Perform any required byte comparisons without printing values. Leave `CHECK` available for those comparisons, then remove only that disposable check directory when finished. Do not approve cloned `.envrc` files as part of this retention check.
+
+For a permanent workstation checkout, select its actual absolute `WORK_DIR` and use the handover's same remote/branch variables. This clones into absent destinations and derives the sibling store from the retrieved inventory:
+
+```bash
+[[ "$WORK_DIR" = /* ]] &&
+test ! -e "$WORK_DIR" && test ! -L "$WORK_DIR" &&
+git clone --branch "$INSTALLATION_BRANCH" --single-branch "$INSTALLATION_REMOTE" "$WORK_DIR" &&
+STORE_NAME=$(yq -er '.credentials.passStore | select(. != "")' "$WORK_DIR/installation.yaml") &&
+[[ "$STORE_NAME" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] &&
+PASSWORD_STORE_DIR="$(dirname "$WORK_DIR")/$STORE_NAME" &&
+test ! -e "$PASSWORD_STORE_DIR" && test ! -L "$PASSWORD_STORE_DIR" &&
+git clone --branch "$SECRETS_BRANCH" --single-branch "$SECRETS_REMOTE" "$PASSWORD_STORE_DIR" &&
+export PASSWORD_STORE_DIR
+```
+
+Continue only after both clones succeed. Existing destinations are not overwritten or adopted; inspect them before deciding how to resume, preserving any successful clone if a later step failed. Keep plaintext working files out of both repositories. Review the retained loaders, public profiles and SSH configuration before enabling them, then use [daily operation](#daily-operation) and [scoped protected-input retrieval](#retrieve-protected-inputs). Independently retained repositories, artifacts, backup history, keys and access must survive the covered failure; remotes on the installation's own host do not establish host-loss protection.
+
+## Change an operator's access
+
+Obtain authorization for the exact grant or revocation and its installation/store scope first. Git repository permissions, GPG recipients and live service identities are separate grants; changing one does not change the others. Keep the remaining operator's independently usable private key and recovery access in their own custody. Before changing recipients, select the intended `PASSWORD_STORE_DIR` and `GNUPGHOME` and decrypt a required retained `ENTRY` without printing it:
+
+```bash
+pass show "$ENTRY" >/dev/null
+```
+
+For a new recipient, obtain their public key through the agreed channel, set `RECIPIENT_PUBLIC_KEY_FILE` to that file and import it into your selected keyring:
+
+```bash
+gpg --import "$RECIPIENT_PUBLIC_KEY_FILE"
+```
+
+Verify the full fingerprint against an independently confirmed identity. Never transfer a private key. Select `RECIPIENT_FILE="$PASSWORD_STORE_DIR/.gpg-id"` and edit that file to add only approved full recipient fingerprints or remove only explicitly revoked ones, preserving all other recipients. Use [recipient-identity verification](#verify-recipient-identities) for newly supplied keys. At least one remaining recipient must have demonstrated usable private-key access.
+
+On the selected store's authorized work branch, re-encrypt through native `pass`; it may create local Git commits:
+
+```bash
+RECIPIENTS=($(cat "$RECIPIENT_FILE"))
+test "${#RECIPIENTS[@]}" -gt 0 && pass init "${RECIPIENTS[@]}"
+```
+
+Continue only after re-encryption succeeds. If the store has nested `.gpg-id` files, review their separate grants too: they override the root recipients. For an approved nested change, read that scope's recipient file into the array and use `pass init --path "$PASS_SCOPE" "${RECIPIENTS[@]}"`, with `PASS_SCOPE` the store-relative directory. Do not silently replace separate scoped grants with the root grant.
+
+Verify the remaining operator can still decrypt required entries, retain the changed encrypted store through its established authorized repository procedure, and have the successor perform [independent retrieval](#retrieve-installation-repositories) and decryption with their own keyring. Grant their Git access separately. Confirm usable operational/alert responsibility and recovery access before revoking outgoing access.
+
+Removing a GPG recipient or Git grant cannot revoke plaintext or old encrypted history already received. Revoke outgoing live identities and rotate affected credentials/keys through their owning package/provider procedures when required by the authorized access change. Account for retained clones, backups and running clients; do not claim cryptographic revocation from re-encryption alone.
+
+Preserve the decryption keys needed by retained backup history.
+
+## Operate and hand over an installation
+
+Select the package releases and create complete installation values first. Establish the base and independently usable access, then only the selected services in their dependency order. Backup and identity providers are prerequisites only for consumers configured to use them; an installation may contain a base alone. Follow each selected package's installation and current-generation status checks, then verify the agreed useful behavior through the real access path. The [manual Restic/Keycloak/Paperless/Forgejo walkthrough](https://github.com/bartlapp/bartl-app/blob/main/docs/reference-installation/README.md) provides a worked composition using operator-supplied infrastructure, DNS and credentials, not a mandatory service selection. Its integration record owns the exact exercised revisions, results and remaining limits.
+
+During operation, check scheduled and manual backup outcomes, capture age, independent replication where required, storage/staging capacity, certificate validity and application health. Assign alert delivery and response to an operator through a path that survives the covered failure. Configure retention and maintenance through the backup service's supported procedures with separate authority. Do not assume that installing a chart provides monitoring or qualified automatic retention; keep history until a safe supported retention procedure and sufficient capacity are established.
+
+For a planned replacement upgrade, the operator follows this order through the owning package and infrastructure procedures:
+
+1. Select the destination version and target; retain the effective static configuration, compatible artifacts and independently usable recovery inputs. Ensure capacity and required intermediate native-version artifacts are available.
+2. Close production access and let the package quiesce source writes and background work. Keep the database and other native capture prerequisites available until capture is complete.
+3. Create and verify the final consistent backup, without briefly resuming source writers, and leave the source ordinarily stopped. Install the independent target from that point; it automatically restores, then runs the same native startup and supported data migrations used with already-present data. It does not contact or retire the source.
+4. Check data, identity, dependencies and agreed useful application behavior. Internal readiness and restore completion do not switch production routing and require no second technical restore-release command.
+5. Activate production through the documented routing and authority controls, then remove the old installation under its retention decision. Account for every old access/write path and prevent unintended return; DNS changes alone are not retirement.
+6. Perform new work through the production access path and produce another usable backup.
+
+If the operator abandons the switch before any target production work or effects, confirm target termination and explicitly restart the intact source through its ordinary operating interface. Do not require source uninstall or a special cancellation/repair procedure as a prerequisite for target preparation. If data, execution or authority is genuinely uncertain, keep the affected operation blocked; do not infer safe resumption from a failed command alone.
+
+A source-loss recovery uses independently preserved inputs and the same target reconstruction without access to the source. The human operator owns source isolation and production activation under the [service boundary](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#service-authority-and-promotion); reconstruction must not require a predecessor-exclusion proof or package-owned fencing interface. If the operator cannot establish safe activation, keep production access closed. After an interrupted cutover, inspect actual service state before continuing; do not automatically reactivate the source if the replacement may have accepted writes or produced effects. Do not turn a failed or ambiguous application transition into success by deleting markers, changing status or rolling software back against migrated state.
+
+For stop and removal, follow the selected release's supported procedure and confirm that owned work has drained or ended and dedicated components have actually stopped; a requested state alone is not confirmation. In this architecture, whole-application stop uses durable application-CR intent and includes the dedicated database, unlike setting only the serving component's replicas to zero. Neither stop changes external/shared database intent. Keep finalization machinery alive until it has drained owned work. Retain or destroy data only under the customer's explicit decision, then remove only identified infrastructure and DNS resources. Application removal and infrastructure teardown are separate operations. Replacement restores application data into independent target storage; it does not adopt an old CR, retained volume or controller state. Any retained-state reinstall needs its own supported and qualified procedure, not an inference from this replacement path.
+
+A successor receives administrative control, effective installation configuration, usable release artifacts and licenses, backup history, protected inputs and the operating/acceptance procedures. Confirm that backups and necessary scheduling continue without our services; arrange replacement monitoring, stop old automation and revoke outgoing access. The successor may supply their own tools, but must not invent missing application procedures.
