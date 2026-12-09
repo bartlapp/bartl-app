@@ -445,8 +445,8 @@
       ],
       "properties": {
         "name": {
-          "description": "Desired provider-visible server name, distinct from the installation-local VM key and observed.server.id. The Base new-cluster recipe derives <installation>-<cluster> (acme-cluster-1) and retains it; the schema does not derive or enforce naming uniqueness. Avoid collisions in the selected Hetzner project and respect provider naming rules.",
-          "examples": ["acme-cluster-1"],
+          "description": "Desired provider-visible server name, distinct from the installation-local VM key and observed.server.id. The Base new-cluster recipe derives <customer>-cNn1 from cluster-N (acme-c1n1) and retains it as the guest hostname and initial Kubernetes node name; the schema does not derive or enforce naming uniqueness. Avoid collisions in the selected Hetzner project and respect provider naming rules.",
+          "examples": ["acme-c1n1"],
           "type": "string",
           "minLength": 1
         },
@@ -538,13 +538,13 @@
           ],
           "properties": {
             "id": {
-              "description": "Provider-issued server ID in the selected Hetzner project, not vm-1, cluster-1 or acme-cluster-1. Retain the returned identity for reconciliation and live checks.",
+              "description": "Provider-issued server ID in the selected Hetzner project, not vm-1, cluster-1 or acme-c1n1. Retain the returned identity for reconciliation and live checks.",
               "examples": [12345678],
               "$ref": "#/definitions/hetznerId"
             },
             "name": {
               "description": "Server name observed from the provider, not an identity substitute or a second desired-name input. It may differ from configuration.name.",
-              "examples": ["acme-cluster-1"],
+              "examples": ["acme-c1n1"],
               "type": "string",
               "minLength": 1
             },
