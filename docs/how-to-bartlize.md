@@ -106,12 +106,12 @@ Use the package's ordinary static upgrade with `--server-side=false --reset-valu
 
 For such a release, first finish or explicitly restore temporary recovery edits. Use the retained chart/configuration for this same package version, not a replacement version. Confirm that the desired static configuration is the intended result before applying it. Select the package's existing resource:
 
-| Package | `APPLICATION` |
-| --- | --- |
-| Keycloak | `keycloakapplication/keycloak` |
-| Paperless | `paperlessapplication/paperless` |
-| Restic | `resticapplication/backup-restic` |
-| Forgejo | `forgejoapplication/forgejo` |
+| Package   | `APPLICATION`                     |
+| --------- | --------------------------------- |
+| Keycloak  | `keycloakapplication/keycloak`    |
+| Paperless | `paperlessapplication/paperless`  |
+| Restic    | `resticapplication/backup-restic` |
+| Forgejo   | `forgejoapplication/forgejo`      |
 
 The following native patch reconciles only static top-level fields of these current v1alpha2 schemas. It preserves the CR identity and runtime fields (`running`, `replicas`, and Keycloak's runtime-only `application` object). It is an explicit one-time static correction, not an ongoing reconciliation service:
 
@@ -135,6 +135,8 @@ A failed resource-version test means the object changed: inspect it before gener
 ## Installation inputs
 
 Each customer installation has exactly one authoritative `installation.yaml` for installation and application identities, static configuration, selected releases, resource relationships, protected-input references and the resource identities needed for operation. It MUST NOT compete with the live runtime intent held in each application CR. An installation may contain standalone VMs, self-managed or provider-managed Kubernetes clusters and networks; it is not a mandatory installation-to-cluster-to-VM hierarchy. Operators must not reconcile directory names, shell variables and separate inventories to determine what belongs to an installation. A Git repository and a particular secret-store implementation are not prerequisites for standalone package operation.
+
+Optional `repositoryLocations` retains exact installation and secrets remote URLs and branches only when remote retrieval or synchronization is selected; local Git repositories and the sibling store selected by `credentials.passStore` work without it or an `origin`. The [Operator manual](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-workstation.md#retain-local-repositories) owns local commit-before-use, separate optional upload, custody and retrieval.
 
 Normally, one installation covers one customer's environment and operational credentials; its ID defaults to the customer ID. Separate installations where administrative access must be kept separate, not merely because another cluster, application or upgrade slot is needed. Each installation's protected store and access grants follow that boundary. Separate stores do not isolate installations if their provider credentials grant access across the intended boundary.
 
@@ -292,10 +294,10 @@ Use the [Operator manual's operation and handover procedure](https://github.com/
 
 The Keycloak operating package pairs native Keycloak with PostgreSQL and declares its supported release transitions. Its reconstruction path illustrates the method:
 
-| Native procedure | Missing coordination supplied by the package |
-| --- | --- |
-| PostgreSQL starts and exposes the owned database. | Determine whether application state exists. Existing state goes to native Keycloak startup; only absence selects backup lookup. |
-| PostgreSQL reconstructs a native dump transactionally. | Select and verify the latest matching backup, keep conflicting writers stopped and bind exclusion to the restore transaction. One finite Job performs the work. |
+| Native procedure                                        | Missing coordination supplied by the package                                                                                                                                         |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| PostgreSQL starts and exposes the owned database.       | Determine whether application state exists. Existing state goes to native Keycloak startup; only absence selects backup lookup.                                                      |
+| PostgreSQL reconstructs a native dump transactionally.  | Select and verify the latest matching backup, keep conflicting writers stopped and bind exclusion to the restore transaction. One finite Job performs the work.                      |
 | `kc.sh start` initializes or performs native migration. | Use the same native startup with existing data or after required reconstruction succeeds; withhold ordinary access until native readiness, without independent schema certification. |
 
 Failed or uncertain mutation leaves the target unavailable with diagnostics. Preserved recovery inputs permit reconstruction on another empty target instead of automatic repair. Recovery retains native session semantics; it does not add privileged realm administration as a startup dependency. Authentication and authorization changes after the selected backup may be lost. Source retirement, private startup and verified reconstruction remain required.

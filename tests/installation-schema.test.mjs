@@ -445,3 +445,31 @@ test('accepts explicit pass-backed public kubeconfig profiles without changing l
   record.clusters.base.kubeconfig.credential = { file: '/private/kubeconfig' };
   valid(record);
 });
+
+test('local encrypted-store retention needs no remote metadata but specified locations must be complete', () => {
+  const record = { ...identity(), credentials: { passStore: 'retained-secrets' } };
+  valid(record);
+  const location = { url: 'ssh://git@git.example/install.git', branch: 'handover' };
+  for (const repositoryLocations of [
+    null, {}, { installation: location }, { secrets: location },
+    { installation: { branch: 'handover' }, secrets: location },
+    { installation: location, secrets: { url: '' , branch: 'handover' } },
+    { installation: location, secrets: { url: location.url } },
+    { installation: location, secrets: { ...location, branch: '' } },
+    { installation: location, secrets: { ...location, extra: true } },
+  ]) {
+    invalid({ ...record, repositoryLocations }, 'schema', '/repositoryLocations');
+  }
+  const withRemotes = { ...record, repositoryLocations: { installation: location, secrets: location } };
+  valid(withRemotes);
+  for (const branch of ['../other', 'main.lock', 'branch..name', 'refs//bad', '-option', 'a:other', 'a[bad', '@']) {
+    const changed = structuredClone(withRemotes);
+    changed.repositoryLocations.secrets.branch = branch;
+    assert.equal(validateInstallation(changed).valid, false, branch);
+  }
+  for (const url of ['https://user:password@git.example/secrets.git', 'ssh://user:password@git.example/secrets.git']) {
+    const changed = structuredClone(withRemotes);
+    changed.repositoryLocations.secrets.url = url;
+    invalid(changed, 'semantic', '/repositoryLocations/secrets/url');
+  }
+});

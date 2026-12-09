@@ -24,6 +24,14 @@
       "examples": ["acme", "production"],
       "$ref": "#/definitions/identifier"
     },
+    "repositoryLocations": {
+      "description": "Optional private remote destinations for retrieval or synchronization. Local Git repositories and the encrypted sibling store do not require these locations or an origin remote.",
+      "type": "object", "additionalProperties": false, "required": ["installation", "secrets"],
+      "properties": {
+        "installation": { "$ref": "#/definitions/repositoryLocation" },
+        "secrets": { "$ref": "#/definitions/repositoryLocation" }
+      }
+    },
     "dns": {
       "type": "object",
       "additionalProperties": false,
@@ -204,6 +212,13 @@
     "text": {
       "type": "string",
       "minLength": 1
+    },
+    "repositoryLocation": {
+      "type": "object", "additionalProperties": false, "required": ["url", "branch"],
+      "properties": {
+        "url": { "type": "string", "minLength": 1, "pattern": "^[^-\\s][^\\s]*$" },
+        "branch": { "type": "string", "minLength": 1, "pattern": "^[^-\\s][^\\s]*$" }
+      }
     },
     "ownership": {
       "enum": [

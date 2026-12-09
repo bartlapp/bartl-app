@@ -50,6 +50,11 @@ export function validateInstallationText(source) {
 
 function validateReferences(record, errors) {
   const fail = (path, message) => errors.push({ kind: 'semantic', path, message });
+  for (const [id, location] of Object.entries(record.repositoryLocations ?? {})) {
+    if (location.branch === '@' || /[~^:?*[\]\\\s]|\.\.|@\{|\/\/|\/$|^\/|\.$/.test(location.branch) ||
+        location.branch.split('/').some(part => part.startsWith('.') || part.endsWith('.lock'))) fail(pointer('repositoryLocations', id, 'branch'), 'Invalid native Git branch name');
+    if (/^https?:\/\/[^/]*@/.test(location.url) || /^ssh:\/\/[^/]*:[^/]*@/.test(location.url)) fail(pointer('repositoryLocations', id, 'url'), 'Retain repository location without embedded credentials');
+  }
   const has = (map, key) => Object.hasOwn(map ?? {}, key);
   const reference = (section, id, path) => {
     if (!has(record[section], id)) {

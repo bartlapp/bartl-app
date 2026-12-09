@@ -8,23 +8,23 @@ Add only the tools needed for the selected provider, repository administration a
 
 ## Tools
 
-| Tool | Purpose | Requirement |
-| --- | --- | --- |
-| Git | Obtain source or clone/synchronize configuration and encrypted stores | Only for Git-backed operations |
-| OpenSSH | Access hosts or SSH Git remotes | Only for those connections, with an authorized identity |
-| GitHub CLI (`gh`) | Create private repositories and inspect access and repository rules | Required for GitHub; authenticated as the authorized operator |
-| Bash and standard Unix utilities | Run explicit access preparation and commissioning commands | Bash, including when the interactive shell is Zsh |
-| direnv | Select installation and package context | Required for the Base recipe; use the [normal shell hook](https://direnv.net/docs/hook.html) |
-| pass | Read, generate and update encrypted credentials | Only when using a `pass` store |
-| GnuPG, gpg-agent and pinentry | Encrypt/decrypt entries and unlock the operator key | Only for GPG-backed custody; usable private key and local prompt |
-| [Mike Farah yq](https://github.com/mikefarah/yq#install) | Read YAML inventory as JSON | Go-based yq v4, not the Python tool of the same name |
-| jq | Query JSON and check operation results | jq 1.6 or later |
-| kubectl | Prepare access files and operate Kubernetes | Within one minor version of the target API server |
-| kubectx, kubens and fzf | Select interactive Kubernetes context and namespace | For interactive public-profile access; native selectors with fuzzy selection |
-| Helm | Install and operate application packages | Helm 4.x, minimum supported version 4.3.0; select 4.3.2 for new workstation installations |
-| OpenSSL / LibreSSL | Generate credentials and backup endpoint password hashes | `rand -hex` and `passwd -apr1 -stdin` |
-| hcloud | Hetzner project operations | Only when creating or administering Hetzner resources |
-| curl and dig | HTTPS client calls and DNS checks | Common package procedures; DNS administration uses the selected provider's interface |
+| Tool                                                     | Purpose                                                               | Requirement                                                                                  |
+| -------------------------------------------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Git                                                      | Obtain source or clone/synchronize configuration and encrypted stores | Only for Git-backed operations                                                               |
+| OpenSSH                                                  | Access hosts or SSH Git remotes                                       | Only for those connections, with an authorized identity                                      |
+| GitHub CLI (`gh`)                                        | Create private repositories and inspect access and repository rules   | Required for GitHub; authenticated as the authorized operator                                |
+| Bash and standard Unix utilities                         | Run explicit access preparation and commissioning commands            | Bash, including when the interactive shell is Zsh                                            |
+| direnv                                                   | Select installation and package context                               | Required for the Base recipe; use the [normal shell hook](https://direnv.net/docs/hook.html) |
+| pass                                                     | Read, generate and update encrypted credentials                       | Only when using a `pass` store                                                               |
+| GnuPG, gpg-agent and pinentry                            | Encrypt/decrypt entries and unlock the operator key                   | Only for GPG-backed custody; usable private key and local prompt                             |
+| [Mike Farah yq](https://github.com/mikefarah/yq#install) | Read YAML inventory as JSON                                           | Go-based yq v4, not the Python tool of the same name                                         |
+| jq                                                       | Query JSON and check operation results                                | jq 1.6 or later                                                                              |
+| kubectl                                                  | Prepare access files and operate Kubernetes                           | Within one minor version of the target API server                                            |
+| kubectx, kubens and fzf                                  | Select interactive Kubernetes context and namespace                   | For interactive public-profile access; native selectors with fuzzy selection                 |
+| Helm                                                     | Install and operate application packages                              | Helm 4.x, minimum supported version 4.3.0; select 4.3.2 for new workstation installations    |
+| OpenSSL / LibreSSL                                       | Generate credentials and backup endpoint password hashes              | `rand -hex` and `passwd -apr1 -stdin`                                                        |
+| hcloud                                                   | Hetzner project operations                                            | Only when creating or administering Hetzner resources                                        |
+| curl and dig                                             | HTTPS client calls and DNS checks                                     | Common package procedures; DNS administration uses the selected provider's interface         |
 
 These recipes require Helm 4.3.0 or later and use its `--wait=legacy` syntax; Helm 3's boolean `--wait` is not compatible. This is a recipe compatibility constraint, not a technical minimum of Keycloak or K3s. Record the actual tool versions with an exercised installation.
 
@@ -101,7 +101,6 @@ done
 
 These certifications stay in the operator's keyring and are non-exportable. They establish recipient identity without assigning recipients ownertrust. Use ordinary `pass` encryption and verify decryption through the installation procedure; no `--trust-model always` override is needed.
 
-
 ## Working files and context
 
 For an existing installation, select its actual absolute `WORK_DIR`; derive `VALUES="$WORK_DIR/installation.yaml"`. Do not reconstruct its location from customer names. For a new standalone installation, the Base recipe selects `WORK_DIR_ROOT` (default `$HOME/bartl`) and creates `$WORK_DIR_ROOT/$CUSTOMER_ID/${INSTALLATION_ID}-installation`. Neither the working directory nor a supplied credential file requires a Git repository.
@@ -115,6 +114,14 @@ Wait for the next shell prompt after changing directory so direnv activates the 
 `CHART` names the disposable unpacked cache `packages/<package>/<version>`. The package procedure acquires the exact recorded artifact explicitly for installation, replacement or static configuration work and exposes it only after download completes. Ordinary runtime control needs no chart. Rendered connection declarations are derived working files, not competing configuration. Independently available release artifacts and recovery inputs remain necessary; a local cache is not their durable custody.
 
 Retain `installation.yaml`, root/cluster/deployment selectors and, for Base machine administration, `base/.envrc`. Preserve protected access independently of the covered failure. On another workstation, retrieve these inputs through the installation's access procedure, review selectors before `direnv allow`, then resume through the package README rather than rerunning creation. Git-backed installations track selectors but exclude plaintext credentials and disposable runtime files.
+
+### Retain local repositories
+
+For the local Git/pass operating route, retain the installation as a local Git repository and its encrypted `pass` store as a separate sibling Git repository selected by `credentials.passStore`. Both must exist before provisioning; neither needs an `origin`, another Git remote or `repositoryLocations`. Other operators may use the independently supplied-input paths documented here and in the packages.
+
+Review and commit the required nonsecret installation configuration and encrypted inputs locally before relying on them. Native `pass` operations may already commit store changes; verify both repositories contain the intended committed inputs, without plaintext credentials, private keys or disposable working files. Reconcile and commit new resource observations as the owning procedure records them. A local commit is not an upload: publishing or synchronizing either repository is a separate authorized operation and may be arranged later.
+
+Use [fresh local retrieval](#retrieve-local-repositories) to check retained commits and decryption. Custody and backup must independently satisfy the installation's agreed failure and data-loss boundary; a second directory or Git history on the same host is not an independent backup. No particular remote service or backup destination follows from this local operating route.
 
 ### Optional pass-backed public profiles
 
@@ -377,17 +384,9 @@ In [public-profile mode](#optional-pass-backed-public-profiles), do **not** retr
 
 ## Retrieve installation repositories
 
-This section applies only to Git-backed installations. The handover supplies the authorized `INSTALLATION_REMOTE`, `INSTALLATION_BRANCH`, `SECRETS_REMOTE` and `SECRETS_BRANCH`, expected revisions, recipient identities and required protected-input mappings. Use those values, not assumed default branches or company-specific repository paths. Authenticate with your own authorized Git identity. Obtain verified recipient public keys and use your own independently usable GPG private key; never copy another operator's private key.
+For Git-backed installations, choose either [local retrieval](#retrieve-local-repositories) from supplied complete repositories or [remote retrieval](#retrieve-remote-repositories) from selected remotes. Handover supplies the source paths or conditional remote URLs, explicit branches, expected revisions, approved recipient identities and required input names. Do not infer sources or branches from forge namespaces, default branches, README mappings or `.git/config`.
 
-To check independent retention, clone the supplied branches into a fresh directory, without relying on an existing clone:
-
-```bash
-CHECK=$(mktemp -d) &&
-git clone --branch "$INSTALLATION_BRANCH" --single-branch "$INSTALLATION_REMOTE" "$CHECK/installation" &&
-git clone --branch "$SECRETS_BRANCH" --single-branch "$SECRETS_REMOTE" "$CHECK/secrets"
-```
-
-Continue only if both clones succeeded. Compare their `git rev-parse HEAD` results with the handover's expected revisions, and verify the cloned store's `.gpg-id` against the approved full recipient fingerprints. When checking a newly retained local change, compare with the exact source commits and recipient file instead:
+After fresh retrieval through either path, compare the copied commits with the handover's expected revisions and verify the store's `.gpg-id` against approved full recipient fingerprints. When checking newly retained local changes, compare with the exact source commits and recipient file instead:
 
 ```bash
 test "$(git -C "$CHECK/installation" rev-parse HEAD)" = "$(git -C "$WORK_DIR" rev-parse HEAD)" &&
@@ -395,7 +394,7 @@ test "$(git -C "$CHECK/secrets" rev-parse HEAD)" = "$(git -C "$PASSWORD_STORE_DI
 cmp -- "$PASSWORD_STORE_DIR/.gpg-id" "$CHECK/secrets/.gpg-id"
 ```
 
-With your selected `GNUPGHOME`, set `ENTRY` from a required retained `passEntry` or input mapping and test the newly cloned store, suppressing decrypted output:
+With your selected `GNUPGHOME`, set `ENTRY` from a required retained credential reference and test the freshly retrieved store, suppressing decrypted output:
 
 ```bash
 PASSWORD_STORE_DIR="$CHECK/secrets" pass show "$ENTRY" >/dev/null
@@ -403,12 +402,69 @@ PASSWORD_STORE_DIR="$CHECK/secrets" pass show "$ENTRY" >/dev/null
 
 Repeat for every protected input needed for the intended operation or handover; successful Git access, encryption or one decryptable entry does not prove complete access. Perform any required byte comparisons without printing values. Leave `CHECK` available for those comparisons, then remove only that disposable check directory when finished. Do not approve cloned `.envrc` files as part of this retention check.
 
+### Retrieve local repositories
+
+Select the supplied absolute `INSTALLATION_SOURCE` and `SECRETS_SOURCE` paths and explicit `INSTALLATION_BRANCH` and `SECRETS_BRANCH`. For a check of the current retained repositories, set `INSTALLATION_SOURCE="$WORK_DIR"` and `SECRETS_SOURCE="$PASSWORD_STORE_DIR"`; obtain the intended branch names from their custodian rather than assuming a default. Sources must contain the complete committed inputs and encrypted entries. They need no remote or `repositoryLocations`.
+
+Create fresh copies with independent Git objects, not local hardlinks, and remove the clone-created `origin` so the result does not imply a synchronization arrangement:
+
+```bash
+[[ "$INSTALLATION_SOURCE" = /* && "$SECRETS_SOURCE" = /* ]] &&
+CHECK=$(mktemp -d) &&
+git clone --no-local --branch "$INSTALLATION_BRANCH" --single-branch "$INSTALLATION_SOURCE" "$CHECK/installation" &&
+git -C "$CHECK/installation" remote remove origin &&
+git clone --no-local --branch "$SECRETS_BRANCH" --single-branch "$SECRETS_SOURCE" "$CHECK/secrets" &&
+git -C "$CHECK/secrets" remote remove origin
+```
+
+Continue only after both copies succeed, then perform the [commit, recipient and decryption checks](#retrieve-installation-repositories) above. This tests retrieval of committed inputs, not recovery after losing the source host. Deliver complete repositories through the authorized custody channel when another host or operator needs them, with decryption independently available through their own keyring.
+
+For a permanent checkout, select an absent absolute `WORK_DIR` and use the same source paths and branches. The inventory selects the sibling store name, not a remote:
+
+```bash
+[[ "$WORK_DIR" = /* && "$INSTALLATION_SOURCE" = /* && "$SECRETS_SOURCE" = /* ]] &&
+test ! -e "$WORK_DIR" && test ! -L "$WORK_DIR" &&
+git clone --no-local --branch "$INSTALLATION_BRANCH" --single-branch "$INSTALLATION_SOURCE" "$WORK_DIR" &&
+git -C "$WORK_DIR" remote remove origin &&
+STORE_NAME=$(yq -er '.credentials.passStore | select(. != "")' "$WORK_DIR/installation.yaml") &&
+[[ "$STORE_NAME" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] &&
+PASSWORD_STORE_DIR="$(dirname "$WORK_DIR")/$STORE_NAME" &&
+test ! -e "$PASSWORD_STORE_DIR" && test ! -L "$PASSWORD_STORE_DIR" &&
+git clone --no-local --branch "$SECRETS_BRANCH" --single-branch "$SECRETS_SOURCE" "$PASSWORD_STORE_DIR" &&
+git -C "$PASSWORD_STORE_DIR" remote remove origin &&
+export PASSWORD_STORE_DIR
+```
+
+Verify expected commits, recipients and required decryption in the permanent copies too. Existing destinations are not overwritten or adopted; preserve successful copies if a later step fails. Review the retained loader before enabling it, then use [daily operation](#daily-operation) and [protected-input retrieval](#retrieve-protected-inputs).
+
+### Retrieve remote repositories
+
+Remote retrieval and synchronization are optional. If selected, handover supplies the authorized `INSTALLATION_REMOTE` and `INSTALLATION_BRANCH`; inventory must retain matching `repositoryLocations.installation` and `repositoryLocations.secrets`, each with an exact `url` and `branch`. Authenticate with your own authorized Git identity. A mismatched location, unavailable selected remote or missing branch stops this path; do not silently substitute a local repository or another remote.
+
+To check remote retention, clone the supplied branches into a fresh directory:
+
+```bash
+CHECK=$(mktemp -d) &&
+git clone --branch "$INSTALLATION_BRANCH" --single-branch "$INSTALLATION_REMOTE" "$CHECK/installation" &&
+test "$(yq -er '.repositoryLocations.installation.url' "$CHECK/installation/installation.yaml")" = "$INSTALLATION_REMOTE" &&
+test "$(yq -er '.repositoryLocations.installation.branch' "$CHECK/installation/installation.yaml")" = "$INSTALLATION_BRANCH" &&
+SECRETS_REMOTE=$(yq -er '.repositoryLocations.secrets.url' "$CHECK/installation/installation.yaml") &&
+SECRETS_BRANCH=$(yq -er '.repositoryLocations.secrets.branch' "$CHECK/installation/installation.yaml") &&
+git clone --branch "$SECRETS_BRANCH" --single-branch "$SECRETS_REMOTE" "$CHECK/secrets"
+```
+
+Continue only after both clones succeed, then perform the [commit, recipient and decryption checks](#retrieve-installation-repositories) above.
+
 For a permanent workstation checkout, select its actual absolute `WORK_DIR` and use the handover's same remote/branch variables. This clones into absent destinations and derives the sibling store from the retrieved inventory:
 
 ```bash
 [[ "$WORK_DIR" = /* ]] &&
 test ! -e "$WORK_DIR" && test ! -L "$WORK_DIR" &&
 git clone --branch "$INSTALLATION_BRANCH" --single-branch "$INSTALLATION_REMOTE" "$WORK_DIR" &&
+test "$(yq -er '.repositoryLocations.installation.url' "$WORK_DIR/installation.yaml")" = "$INSTALLATION_REMOTE" &&
+test "$(yq -er '.repositoryLocations.installation.branch' "$WORK_DIR/installation.yaml")" = "$INSTALLATION_BRANCH" &&
+SECRETS_REMOTE=$(yq -er '.repositoryLocations.secrets.url' "$WORK_DIR/installation.yaml") &&
+SECRETS_BRANCH=$(yq -er '.repositoryLocations.secrets.branch' "$WORK_DIR/installation.yaml") &&
 STORE_NAME=$(yq -er '.credentials.passStore | select(. != "")' "$WORK_DIR/installation.yaml") &&
 [[ "$STORE_NAME" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] &&
 PASSWORD_STORE_DIR="$(dirname "$WORK_DIR")/$STORE_NAME" &&
@@ -472,3 +528,5 @@ A source-loss recovery uses independently preserved inputs and the same target r
 For stop and removal, follow the selected release's supported procedure and confirm that owned work has drained or ended and dedicated components have actually stopped; a requested state alone is not confirmation. In this architecture, whole-application stop uses durable application-CR intent and includes the dedicated database, unlike setting only the serving component's replicas to zero. Neither stop changes external/shared database intent. Keep finalization machinery alive until it has drained owned work. Retain or destroy data only under the customer's explicit decision, then remove only identified infrastructure and DNS resources. Application removal and infrastructure teardown are separate operations. Replacement restores application data into independent target storage; it does not adopt an old CR, retained volume or controller state. Any retained-state reinstall needs its own supported and qualified procedure, not an inference from this replacement path.
 
 A successor receives administrative control, effective installation configuration, usable release artifacts and licenses, backup history, protected inputs and the operating/acceptance procedures. Confirm that backups and necessary scheduling continue without our services; arrange replacement monitoring, stop old automation and revoke outgoing access. The successor may supply their own tools, but must not invent missing application procedures.
+
+For Git-backed handover, deliver complete local installation and encrypted-store repositories at identified commits, with explicit branches and authorized decryption through the successor's own keyring. Supply URLs and matching `repositoryLocations` only when remote retrieval or synchronization is selected. Have the successor exercise the selected [fresh retrieval path](#retrieve-installation-repositories) and all required protected-input checks; Git access alone is insufficient.

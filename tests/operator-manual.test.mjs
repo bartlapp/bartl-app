@@ -43,6 +43,22 @@ cat "$PASSWORD_STORE_DIR/$2.gpg"
   return { path, store, env: { PASSWORD_STORE_DIR: store, PATH: `${bin}:${process.env.PATH}`, FAIL_ENTRY: '' } };
 }
 
+function repositoryFixture(path, locations = true, secretsLocation) {
+  const remote = join(path, 'fixture.git');
+  success(spawnSync('git', ['init', '--bare', '--quiet', remote], { encoding: 'utf8' }));
+  const location = { url: remote, branch: 'handover' };
+  const inventory = JSON.stringify({ credentials: { passStore: 'retained-secrets' },
+    ...(locations ? { repositoryLocations: { installation: location, secrets: secretsLocation ?? location } } : {}) });
+  const fixture = [
+    'blob', 'mark :1', `data ${Buffer.byteLength(inventory)}`, inventory,
+    'commit refs/heads/handover', 'committer Fixture <fixture@example.invalid> 1 +0000',
+    'data 7', 'fixture', 'M 100644 :1 installation.yaml', 'M 100644 :1 .gpg-id',
+    'M 100644 :1 required/credential.gpg', '', '',
+  ].join('\n');
+  success(spawnSync('git', ['-C', remote, 'fast-import', '--quiet'], { input: fixture, encoding: 'utf8' }));
+  return { remote, inventory };
+}
+
 const anchors = source => new Set([
   ...[...source.matchAll(/^#{1,6} (.+)$/gm)].map(match => match[1].toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/ /g, '-')),
   ...[...source.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]),
@@ -57,6 +73,7 @@ test('manual retains setup anchors and exposes the new operating entry points', 
     'hetzner-operations', 'encrypted-pass-store', 'github-repository-administration',
     'daily-operation', 'native-installation-ssh', 'retrieve-protected-inputs',
     'retrieve-installation-repositories', 'change-an-operators-access', 'operate-and-hand-over-an-installation',
+    'retain-local-repositories', 'retrieve-local-repositories', 'retrieve-remote-repositories',
   ];
   for (const anchor of expected) assert.ok(anchors(manual).has(anchor), anchor);
   assert.match(section('Use supplied cluster access'), /without provisioning or adopting its infrastructure/);
@@ -212,11 +229,11 @@ test('native OpenSSH aliases select only the active installation and fail closed
 
 test('independent retrieval uses explicit branches, fresh clones and the cloned store for decryption', t => {
   const { path, env } = passFixture(t);
-  const branch = spawnSync('git', ['branch', '--show-current'], { cwd: root, encoding: 'utf8' }).stdout.trim();
-  assert.ok(branch);
-  const script = blocks('Retrieve installation repositories')[0];
+  const { remote } = repositoryFixture(path);
+  const branch = 'handover';
+  const script = blocks('Retrieve remote repositories')[0];
   const result = run(script + '\nprintf "%s" "$CHECK"\n', {
-    INSTALLATION_REMOTE: root, INSTALLATION_BRANCH: branch, SECRETS_REMOTE: root, SECRETS_BRANCH: branch,
+    INSTALLATION_REMOTE: remote, INSTALLATION_BRANCH: branch,
   });
   success(result);
   const check = result.stdout.trim();
@@ -227,22 +244,21 @@ test('independent retrieval uses explicit branches, fresh clones and the cloned 
     assert.equal(cloned.stdout.trim(), branch);
   }
   const sourceStore = join(path, 'source-store');
-  // Reuse an existing commit for fixture clones; no fixture commits or remote writes.
-  success(spawnSync('git', ['clone', '--quiet', '--single-branch', '--branch', branch, root, sourceStore], { encoding: 'utf8' }));
+  success(spawnSync('git', ['clone', '--quiet', '--single-branch', '--branch', branch, remote, sourceStore], { encoding: 'utf8' }));
   put(join(sourceStore, '.gpg-id'), 'synthetic fingerprint\n');
   put(join(check, 'secrets/.gpg-id'), 'synthetic fingerprint\n');
-  const comparison = blocks('Retrieve installation repositories')[1];
+  const comparison = blocks('Retrieve installation repositories')[0];
   const compared = run(comparison, {
-    CHECK: check, WORK_DIR: root, PASSWORD_STORE_DIR: sourceStore,
+    CHECK: check, WORK_DIR: sourceStore, PASSWORD_STORE_DIR: sourceStore,
   });
   success(compared);
   put(join(check, 'secrets/required/credential.gpg'), 'synthetic independent credential');
-  const decrypted = run(blocks('Retrieve installation repositories')[2], {
+  const decrypted = run(blocks('Retrieve installation repositories')[1], {
     ...env, CHECK: check, ENTRY: 'required/credential', PASSWORD_STORE_DIR: sourceStore,
   });
   success(decrypted);
   assert.equal(decrypted.stdout, '');
-  const failed = run(blocks('Retrieve installation repositories')[2], {
+  const failed = run(blocks('Retrieve installation repositories')[1], {
     ...env, CHECK: check, ENTRY: 'required/credential', FAIL_ENTRY: 'required/credential',
   });
   assert.notEqual(failed.status, 0);
@@ -272,18 +288,8 @@ test('recipient change passes the preserved approved list to native pass and ref
 test('permanent checkout derives the sibling store and refuses unrelated existing destinations', t => {
   if (spawnSync('yq', ['--version']).status !== 0) return t.skip('Mike Farah yq v4 required');
   const path = temporary(t);
-  const remote = join(path, 'fixture.git');
-  success(spawnSync('git', ['init', '--bare', '--quiet', remote], { encoding: 'utf8' }));
-  const inventory = 'credentials:\n  passStore: retained-secrets\n';
-  const fixture = [
-    'blob', 'mark :1', `data ${Buffer.byteLength(inventory)}`, inventory,
-    'commit refs/heads/handover',
-    'committer Fixture <fixture@example.invalid> 1 +0000',
-    'data 7', 'fixture',
-    'M 100644 :1 installation.yaml', '', '',
-  ].join('\n');
-  success(spawnSync('git', ['-C', remote, 'fast-import', '--quiet'], { input: fixture, encoding: 'utf8' }));
-  const script = blocks('Retrieve installation repositories')[3];
+  const { remote, inventory } = repositoryFixture(path);
+  const script = blocks('Retrieve remote repositories')[1];
   const selected = {
     INSTALLATION_REMOTE: remote, INSTALLATION_BRANCH: 'handover',
     SECRETS_REMOTE: remote, SECRETS_BRANCH: 'handover',
@@ -310,4 +316,76 @@ test('permanent checkout derives the sibling store and refuses unrelated existin
   assert.deepEqual(readdirSync(existingStore), ['unrelated']);
   assert.equal(readFileSync(join(existingStore, 'unrelated'), 'utf8'), 'keep store target');
   assert.equal(readFileSync(join(blockedWork, 'installation.yaml'), 'utf8'), inventory);
+});
+
+test('documented local retrieval works without origin or repositoryLocations and checks copied credentials', t => {
+  const { path, env } = passFixture(t);
+  const { remote, inventory } = repositoryFixture(path, false);
+  const installationSource = join(path, 'source-installation');
+  const secretsSource = join(path, 'source-secrets');
+  for (const source of [installationSource, secretsSource]) {
+    success(spawnSync('git', ['clone', '--quiet', '--branch', 'handover', remote, source], { encoding: 'utf8' }));
+    success(spawnSync('git', ['-C', source, 'remote', 'remove', 'origin'], { encoding: 'utf8' }));
+    assert.equal(spawnSync('git', ['-C', source, 'remote'], { encoding: 'utf8' }).stdout, '');
+  }
+  const selected = {
+    INSTALLATION_SOURCE: installationSource, SECRETS_SOURCE: secretsSource,
+    INSTALLATION_BRANCH: 'handover', SECRETS_BRANCH: 'handover',
+  };
+  assert.equal(spawnSync('git', ['-C', remote, 'remote'], { encoding: 'utf8' }).stdout, '');
+  assert.equal(JSON.parse(inventory).repositoryLocations, undefined);
+  const script = blocks('Retrieve local repositories')[0];
+  const result = run(script.trimEnd() + ' && printf "%s" "$CHECK"', selected);
+  success(result);
+  const check = result.stdout;
+  t.after(() => rmSync(check, { recursive: true, force: true }));
+  for (const repository of ['installation', 'secrets']) {
+    const cwd = join(check, repository);
+    assert.equal(spawnSync('git', ['remote'], { cwd, encoding: 'utf8' }).stdout, '');
+    assert.equal(spawnSync('git', ['branch', '--show-current'], { cwd, encoding: 'utf8' }).stdout.trim(), 'handover');
+  }
+  success(run(blocks('Retrieve installation repositories')[0], {
+    CHECK: check, WORK_DIR: installationSource, PASSWORD_STORE_DIR: secretsSource,
+  }));
+  const decrypt = blocks('Retrieve installation repositories')[1];
+  const decrypted = run(decrypt, { ...env, CHECK: check, ENTRY: 'required/credential' });
+  success(decrypted);
+  assert.equal(decrypted.stdout, '');
+  const failed = run(decrypt, { ...env, CHECK: check, ENTRY: 'required/credential', FAIL_ENTRY: 'required/credential' });
+  assert.notEqual(failed.status, 0);
+  assert.equal(failed.stdout, '');
+  const work = join(path, 'local/installation');
+  const permanent = blocks('Retrieve local repositories')[1];
+  success(run(permanent, { ...selected, WORK_DIR: work }));
+  for (const cwd of [work, join(path, 'local/retained-secrets')]) {
+    assert.equal(readFileSync(join(cwd, 'installation.yaml'), 'utf8'), inventory);
+    assert.equal(spawnSync('git', ['remote'], { cwd, encoding: 'utf8' }).stdout, '');
+  }
+  assert.notEqual(run(permanent, { ...selected, WORK_DIR: work }).status, 0);
+  // The documented local route never substitutes another branch or source.
+  const failedCheck = join(path, 'failed-check');
+  mkdirSync(failedCheck);
+  const bad = run(script, { ...selected, SECRETS_BRANCH: 'missing', TMPDIR: failedCheck });
+  assert.notEqual(bad.status, 0);
+});
+
+test('selected remote retrieval refuses missing, mismatched and unavailable locations', t => {
+  const path = temporary(t);
+  const { remote } = repositoryFixture(path);
+  const script = blocks('Retrieve remote repositories')[0];
+  const selected = { INSTALLATION_REMOTE: remote, INSTALLATION_BRANCH: 'handover', TMPDIR: path };
+  // Inventory names the original remote: even an equivalent copied repository is not that selection.
+  const alternate = join(path, 'alternate.git');
+  success(spawnSync('git', ['clone', '--bare', '--quiet', remote, alternate], { encoding: 'utf8' }));
+  assert.notEqual(run(script, { ...selected, INSTALLATION_REMOTE: alternate }).status, 0);
+  assert.notEqual(run(script, { ...selected, INSTALLATION_BRANCH: 'missing' }).status, 0);
+  assert.notEqual(run(script, { ...selected, INSTALLATION_REMOTE: join(path, 'unavailable.git') }).status, 0);
+  const local = join(path, 'local-only');
+  mkdirSync(local);
+  const noLocations = repositoryFixture(local, false);
+  assert.notEqual(run(script, { ...selected, INSTALLATION_REMOTE: noLocations.remote }).status, 0);
+  const unavailable = join(path, 'unavailable-secrets');
+  mkdirSync(unavailable);
+  const broken = repositoryFixture(unavailable, true, { url: join(path, 'missing-secrets.git'), branch: 'handover' });
+  assert.notEqual(run(script, { ...selected, INSTALLATION_REMOTE: broken.remote }).status, 0);
 });
