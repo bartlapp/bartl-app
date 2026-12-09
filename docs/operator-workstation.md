@@ -10,12 +10,13 @@ Prepare the common tools for the selected package procedure, then add only the t
 | OpenSSH | Access hosts or SSH Git remotes | Only for those connections, with an authorized identity |
 | GitHub CLI (`gh`) | Create private repositories and inspect access and repository rules | Required for GitHub; authenticated as the authorized operator |
 | Bash and standard Unix utilities | Run explicit access preparation and commissioning commands | Bash, including when the interactive shell is Zsh |
-| direnv | Select Base's cluster-local working context | Required for the Base recipe; [hook into Bash](https://direnv.net/docs/hook.html) |
+| direnv | Select installation and package context | Required for the Base recipe; use the [normal shell hook](https://direnv.net/docs/hook.html) |
 | pass | Read, generate and update encrypted credentials | Only when using a `pass` store |
 | GnuPG, gpg-agent and pinentry | Encrypt/decrypt entries and unlock the operator key | Only for GPG-backed custody; usable private key and local prompt |
 | [Mike Farah yq](https://github.com/mikefarah/yq#install) | Read YAML inventory as JSON | Go-based yq v4, not the Python tool of the same name |
 | jq | Query JSON and check operation results | jq 1.6 or later |
 | kubectl | Prepare access files and operate Kubernetes | Within one minor version of the target API server |
+| kubectx, kubens and fzf | Select interactive Kubernetes context and namespace | For interactive public-profile access; native selectors with fuzzy selection |
 | Helm | Install and operate application packages | Helm 4.x, minimum supported version 4.3.0; select 4.3.2 for new workstation installations |
 | OpenSSL / LibreSSL | Generate credentials and backup endpoint password hashes | `rand -hex` and `passwd -apr1 -stdin` |
 | hcloud | Hetzner project operations | Only when creating or administering Hetzner resources |
@@ -37,6 +38,17 @@ This command does not pin versions. Select [Helm 4.3.2](https://github.com/helm/
 
 For Git-backed operations, install Git (`brew install git`) and check `git --version`; for SSH connections, check `ssh -V`. For Hetzner resource operations, install `hcloud` (`brew install hcloud`). For a `pass` store, install `pass`, GnuPG and a usable pinentry (`brew install pass gnupg pinentry-mac` on macOS).
 
+For interactive public-profile access, install `kubectx` (which includes `kubens`) and `fzf` (`brew install kubectx fzf` on macOS). In the supported interactive Bash startup, initialize a nonsecret shell identifier before the normal direnv hook:
+
+```bash
+if [[ $- == *i* ]]; then
+  export BARTL_SHELL_SESSION="$$-$(openssl rand -hex 16)"
+  eval "$(direnv hook bash)"
+fi
+```
+
+Each new interactive shell generates its own identifier; ordinary child processes inherit it. Do not generate it inside `.envrc`, whose exports direnv reverses before reloading. On a declaratively managed workstation, add this to its existing shell configuration rather than editing generated dotfiles. Start a new Bash or tmux pane after activation; do not terminate existing sessions to apply it. No credential wrapper, extra lifecycle hook or Kubernetes subshell is required.
+
 For GitHub, install `gh` if missing (`brew install gh` on macOS). Supply `GH_TOKEN`/`GITHUB_TOKEN`, or authenticate with `gh auth login --hostname github.com`.
 
 On macOS, if the supplied `openssl` fails the capability checks below, install and select Homebrew's OpenSSL:
@@ -54,11 +66,11 @@ Manual repository inspection or file recovery requires native Restic on the sele
 
 ### Select the operating identity
 
-Base and the package recipes use direnv to select retained cluster and deployment context, including for externally supplied clusters. Use a dedicated shell without inherited provider tokens, Helm target overrides or personal Kubernetes configuration. Select the intended cluster context and the credentials required by the operation; supplied credential files need no password-store setup. Until cluster selection succeeds, use `KUBECONFIG=/dev/null`. For Hetzner operations, select the intended provider token and use `HCLOUD_CONFIG=/dev/null` to avoid a personal default. Leaving a direnv scope restores the previous environment, not necessarily an empty one.
+Base and the package recipes use direnv to select retained installation and deployment context, including for externally supplied clusters. Use a dedicated shell without inherited provider tokens, Helm target overrides or personal Kubernetes configuration. Select the intended cluster context and the credentials required by the operation; supplied credential files need no password-store setup. Use `KUBECONFIG=/dev/null` until installation access is selected; public-profile mode then offers contexts without guessing an active cluster. For Hetzner operations, select the intended provider token and use `HCLOUD_CONFIG=/dev/null` to avoid a personal default. Leaving a direnv scope restores the previous environment, not necessarily an empty one.
 
 When using a `pass` store, select `PASSWORD_STORE_DIR` explicitly (use `/dev/null` until selection succeeds). A missing store or failed decryption must stop the operation, not select a personal default. Use your own GPG identity and explicitly select its keyring. Each authorized operator needs the recipient public keys and their own usable private key; never share private keys. On macOS, a terminal-independent prompt can be selected with `pinentry-program /usr/local/bin/pinentry-mac` in the relevant keyring's `gpg-agent.conf` (use the actual installed path, commonly `/opt/homebrew/bin/pinentry-mac` on Apple Silicon). Reload that dedicated agent after configuration changes. An execution environment with a sandbox needs access to its own keyring and agent sockets, not another operator's personal keyring.
 
-If the installation uses a sibling encrypted store, read its location from `credentials.passStore` and entries from the retained `passEntry` references. Instance-specific secrets retain their identity when applications move between clusters. Private keys remain outside installation and secret repositories. Keep application data and backups on their designated volumes and backup targets, not in workstation working directories.
+If the installation uses a sibling encrypted store, read its location from `credentials.passStore` and entries from the retained `passEntry` references. Instance-specific secrets retain their identity when applications move between clusters. Operator GPG and SSH private keys remain outside installation and secret repositories. Keep application data and backups on their designated volumes and backup targets, not in workstation working directories.
 
 ### Verify recipient identities
 
@@ -92,13 +104,34 @@ For an existing installation, select its actual absolute `WORK_DIR`; derive `VAL
 
 Package procedures create deployment selectors under `clusters/<cluster>/applications/<instance>/`. A deployment whose key differs from its instance uses that directory's `deployments/<deployment>/` subdirectory. Namespace, release and artifact selection come from `installation.yaml`, not directory names.
 
-The root `.envrc` supplies Base's `load_cluster` and `load_deployment` functions. Cluster selectors source it and select a cluster key; deployment selectors source their cluster selector and select a deployment key. The loader checks cluster membership and directory identity and exports `DEPLOYMENT`, `INSTANCE`, `NS`, `RELEASE`, `PACKAGE`, `PACKAGE_VERSION`, `CHART_REF`, `INSTALL_DIR` and `CHART`. For an external cluster, use [supplied cluster access](#use-supplied-cluster-access); no VM or provider credentials are needed. Machine administration instead enters `base/`, whose selector calls the matching `load_hetzner` or `load_proxmox`. Proxmox scope selects the retained node, SSH configuration/host and observed VMID; neither selector authenticates or provisions anything. Return to cluster scope for shared K3s and application work.
+The root `.envrc` supplies Base's `load_cluster` and `load_deployment` functions. Cluster selectors source it and select a cluster key; deployment selectors source their cluster selector and select a deployment key. The loader checks cluster membership and directory identity and exports package metadata, including `CLUSTER_ID`, `KUBE_CONTEXT`, `DEPLOYMENT`, `INSTANCE`, `NS`, `RELEASE`, `PACKAGE`, `PACKAGE_VERSION`, `CHART_REF`, `INSTALL_DIR` and `CHART`. These explicit package targets do not overwrite the interactive current-context or namespace in public-profile mode. For an external cluster, use [supplied cluster access](#use-supplied-cluster-access); no VM or provider credentials are needed. Machine administration instead enters `base/`, whose selector calls the matching `load_hetzner` or `load_proxmox`. Proxmox scope selects the retained node, SSH configuration/host and observed VMID. Return to cluster scope for shared K3s and application work.
 
-Wait for the next shell prompt after changing directory so direnv selects the new context. Returning to cluster scope clears deployment fields; installation scope clears cluster selection; leaving restores the previous environment. Directory entry reads context only. It does not contact infrastructure, download charts, retrieve credentials or create files. Credential restoration writes to the selected `KUBECONFIG`.
+Wait for the next shell prompt after changing directory so direnv activates the scope. Returning to cluster scope clears deployment metadata; installation scope clears package cluster selection. In public-profile mode, interactive context and namespace survive these directory changes within the installation; leaving restores the previous environment. Directory activation may create the nonsecret working configuration described below, but does not provision infrastructure, download charts or issue credentials. Other access paths prepare or restore protected files explicitly.
 
 `CHART` names the disposable unpacked cache `packages/<package>/<version>`. The package procedure acquires the exact recorded artifact explicitly for installation, replacement or static configuration work and exposes it only after download completes. Ordinary runtime control needs no chart. Rendered connection declarations are derived working files, not competing configuration. Independently available release artifacts and recovery inputs remain necessary; a local cache is not their durable custody.
 
 Retain `installation.yaml`, root/cluster/deployment selectors and, for Base machine administration, `base/.envrc`. Preserve protected access independently of the covered failure. On another workstation, retrieve these inputs through the installation's access procedure, review selectors before `direnv allow`, then resume through the package README rather than rerunning creation. Git-backed installations track selectors but exclude plaintext credentials and disposable runtime files.
+
+### Optional pass-backed public profiles
+
+Use Base's [Enable public Kubernetes profiles](https://github.com/bartlapp/base-k3s/blob/main/README.md#enable-public-kubernetes-profiles) procedure to prepare this mode. It is optional; the [supplied-kubeconfig path](#use-supplied-cluster-access) below remains independent of `pass`.
+
+For each opted-in cluster, `clusters.<id>.kubeconfig.profile` names a native, nonsecret kubeconfig relative to the installation directory. It contains the trusted server, CA and context plus native `exec.command: pass` authentication. With this field, `kubeconfig.credential.passEntry` identifies encrypted `client.authentication.k8s.io/v1` ExecCredential JSON, not a complete kubeconfig. Without `profile`, the credential reference keeps its complete-kubeconfig meaning.
+
+Review profiles as executable access configuration before allowing the loader: the server and CA determine where credentials are sent, and exec references run local commands. The loader binds the selected store's absolute `PASSWORD_STORE_DIR` into the native exec environment, so changing a shell's store cannot redirect an existing profile to a personal default. Missing profile or store selection must stop access rather than fall back. The per-terminal mutable `KUBECONFIG` contains only public connection data and exec references, never a private client key or token. It is a working copy, not a secret kubeconfig export.
+
+At installation root, this mode offers all configured installation contexts with no guessed active cluster. Each terminal has its own working configuration. At the next prompt after entry, select your interactive target:
+
+```bash
+kubectx
+kubens
+kubectl config get-contexts
+kubectl get --raw=/readyz
+```
+
+`kubectx` and `kubens` use fzf for selection. Check the marked current context and namespace before operating; an empty namespace means `default`. Keep both visible in an existing Kubernetes-aware prompt if available. Package commands using `--context "$KUBE_CONTEXT" -n "$NS"` deliberately use the retained deployment target instead of that interactive choice.
+
+Selecting a context reads public configuration; namespace listing and other API operations can request authentication. The Kubernetes client invokes `pass` directly, which decrypts the ExecCredential for that client without writing its private material to the working kubeconfig. GPG may prompt through pinentry or use its existing agent cache. Do not change the keyring's cache lifetime as part of this setup. Leaving the directory or expiry of the GPG cache does not revoke credentials already held by running clients; stop those clients and use the issuer's revocation or rotation procedure when access must end.
 
 ## Use supplied cluster access
 
@@ -166,6 +199,8 @@ printf 'synthetic-check\n' | openssl passwd -apr1 -stdin >/dev/null
 
 Verify the displayed yq implementation and major version, Helm version and kubectl compatibility against the table. These checks establish executable availability and parser/hash behavior, not provider authentication.
 
+For interactive public-profile access, also check `command -v kubectx`, `command -v kubens` and `command -v fzf`, then perform the [context selection and API check](#optional-pass-backed-public-profiles).
+
 ### Hetzner operations
 
 Before creating or administering Hetzner resources:
@@ -198,4 +233,4 @@ gh api user --jq .login
 
 For supplied cluster access and protected credential files, continue directly with the selected package's access procedure. For a Git-backed installation with an encrypted store, clone both repositories and follow its access-selection and decryption procedure. Then use the read-only provider or cluster checks required by the operation. Cluster access cannot exist before its credentials have been issued. With multiple clusters, select the target explicitly; never merge with personal kubeconfigs.
 
-Application tokens and kubeconfigs must never enter Git in plaintext. Access preparation may materialize restricted-permission credentials in ignored runtime storage. Ending the session does not erase these files; retain independently needed inputs before any authorized disposal. Credential creation, infrastructure provisioning and rotation are explicit operating steps, never side effects of directory entry.
+Application tokens and secret-bearing kubeconfigs must never enter Git in plaintext. Reviewed public profiles may be retained with installation configuration. Full-kubeconfig and supplied-file paths may materialize restricted-permission credentials in ignored runtime storage; public-profile mode does not put private client keys or tokens in its generated working config. Ending the session does not erase retained files or revoke active clients. Preserve independently needed inputs before any authorized disposal. Credential creation, infrastructure provisioning and rotation are explicit operating steps, never side effects of directory entry.
