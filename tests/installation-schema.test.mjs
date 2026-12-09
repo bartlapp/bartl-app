@@ -417,3 +417,31 @@ test('validates optional retained Proxmox guest admission networks', () => {
     invalid(record, 'semantic', '/vms/node/configuration/allowedIPv4CIDRs/0');
   }
 });
+
+test('accepts explicit pass-backed public kubeconfig profiles without changing legacy access', () => {
+  const record = base();
+  record.credentials = { passStore: 'production-secrets' };
+  record.clusters.base.kubeconfig = {
+    context: 'acme-production-base',
+    profile: 'clusters/base/access profile.yaml',
+    credential: { passEntry: 'clusters/base/exec-credential' },
+  };
+  valid(record);
+  for (const profile of ['', '/absolute/config', '../other/config', 'clusters/../../other', 'clusters/base/..', 'clusters/base\nconfig']) {
+    const changed = structuredClone(record);
+    changed.clusters.base.kubeconfig.profile = profile;
+    invalid(changed, 'schema', '/clusters/base/kubeconfig/profile');
+  }
+  for (const credential of [undefined, { file: '/private/kubeconfig' }, { environment: 'KUBECONFIG' }]) {
+    const changed = structuredClone(record);
+    changed.clusters.base.kubeconfig.credential = credential;
+    invalid(changed, 'schema', '/clusters/base/kubeconfig');
+  }
+  const noStore = structuredClone(record);
+  delete noStore.credentials;
+  invalid(noStore, 'semantic', '/clusters/base/kubeconfig/credential');
+  delete record.clusters.base.kubeconfig.profile;
+  valid(record);
+  record.clusters.base.kubeconfig.credential = { file: '/private/kubeconfig' };
+  valid(record);
+});

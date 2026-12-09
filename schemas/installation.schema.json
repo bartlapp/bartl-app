@@ -1067,10 +1067,31 @@
           "type": "string",
           "minLength": 1
         },
+        "profile": {
+          "type": "string",
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\r\\n]+$",
+          "description": "Installation-relative native kubeconfig profile containing public connection data and pass exec authentication only. With a profile, credential.passEntry names an encrypted client.authentication.k8s.io/v1 ExecCredential, not a complete kubeconfig. The operating context binds the selected sibling store and creates a separate nonsecret working configuration."
+        },
         "credential": {
-          "$ref": "#/definitions/credentialRef"
+          "$ref": "#/definitions/credentialRef",
+          "description": "Protected complete kubeconfig when profile is absent; encrypted ExecCredential JSON when profile is present."
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "profile": {} }, "required": ["profile"] },
+          "then": {
+            "required": ["credential"],
+            "properties": {
+              "credential": {
+                "type": "object",
+                "properties": { "passEntry": { "type": "string" } },
+                "required": ["passEntry"]
+              }
+            }
+          }
+        }
+      ]
     },
     "api": {
       "type": "object",
