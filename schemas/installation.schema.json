@@ -79,6 +79,39 @@
         }
       }
     },
+    "protectedInputs": { "type": "object", "propertyNames": { "$ref": "#/definitions/identifier" }, "additionalProperties": { "$ref": "#/definitions/protectedInput" } },
+    "sshAccess": { "$ref": "#/definitions/ssh" },
+    "tls": { "type": "object", "propertyNames": { "$ref": "#/definitions/identifier" }, "additionalProperties": { "$ref": "#/definitions/tlsSelection" } },
+    "storage": { "type": "object", "propertyNames": { "$ref": "#/definitions/identifier" }, "additionalProperties": { "$ref": "#/definitions/storageSelection" } },
+    "hostFacts": { "type": "object", "propertyNames": { "$ref": "#/definitions/identifier" }, "additionalProperties": { "$ref": "#/definitions/hostFacts" } },
+    "certificateAuthorities": {
+      "type": "object", "propertyNames": { "$ref": "#/definitions/identifier" },
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false, "required": ["certificates", "files"],
+        "properties": {
+          "certificates": { "$ref": "#/definitions/text" },
+          "files": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/definitions/relativePath" } }
+        }
+      }
+    },
+    "serviceAccess": {
+      "type": "object", "propertyNames": { "$ref": "#/definitions/identifier" },
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false, "required": ["ssh"],
+        "properties": {
+          "ssh": {
+            "type": "object", "additionalProperties": false, "required": ["host", "port", "hostKeys", "knownHostsFile"],
+            "properties": {
+              "host": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9.:-]*$" },
+              "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+              "hostKeys": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/definitions/sshPublicKey" } },
+              "knownHostsFile": { "$ref": "#/definitions/relativePath" },
+              "publicKeyFile": { "$ref": "#/definitions/relativePath" }
+            }
+          }
+        }
+      }
+    },
     "providers": {
       "type": "object",
       "propertyNames": {
@@ -204,6 +237,150 @@
     }
   },
   "definitions": {
+    "relativePath": { "type": "string", "pattern": "^(?![-/~])(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)(?!.*\\/$)[A-Za-z0-9._/-]+$" },
+    "ownerReference": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "id"],
+      "properties": {
+        "kind": { "enum": ["provider", "vm", "cluster", "service", "deployment"] },
+        "id": { "$ref": "#/definitions/identifier" }
+      }
+    },
+    "protectedInput": {
+      "type": "object", "additionalProperties": false, "required": ["owner", "purpose", "credential"],
+      "properties": {
+        "owner": { "$ref": "#/definitions/ownerReference" },
+        "purpose": { "$ref": "#/definitions/text" },
+        "credential": { "$ref": "#/definitions/credentialRef" },
+        "consumers": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/definitions/ownerReference" } },
+        "destination": {
+          "oneOf": [
+            { "type": "object", "additionalProperties": false, "required": ["file"], "properties": { "file": { "$ref": "#/definitions/relativePath" } } },
+            { "type": "object", "additionalProperties": false, "required": ["environment"], "properties": { "environment": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" } } }
+          ]
+        }
+      }
+    },
+    "sshPublicKey": { "type": "string", "pattern": "^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)) [A-Za-z0-9+/]+={0,3}( [^\\r\\n]+)?$" },
+    "ssh": {
+      "type": "object", "additionalProperties": false, "required": ["identities", "endpoints"],
+      "properties": {
+        "identities": {
+          "type": "object", "propertyNames": { "$ref": "#/definitions/identifier" },
+          "additionalProperties": {
+            "type": "object", "additionalProperties": false, "required": ["publicKey", "publicKeyFile"],
+            "properties": {
+              "publicKey": { "$ref": "#/definitions/sshPublicKey" },
+              "publicKeyFile": { "$ref": "#/definitions/relativePath" },
+              "privateKeyFile": { "type": "string", "pattern": "^/[^\\r\\n\"\\\\%]+$" }
+            }
+          }
+        },
+        "endpoints": {
+          "type": "object", "propertyNames": { "$ref": "#/definitions/identifier" },
+          "additionalProperties": {
+            "type": "object", "additionalProperties": false,
+            "required": ["owner", "aliases", "host", "user", "identity", "hostKeys", "configFile", "knownHostsFile"],
+            "properties": {
+              "owner": { "$ref": "#/definitions/ownerReference" },
+              "aliases": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" } },
+              "host": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9.:-]*$" },
+              "user": { "type": "string", "pattern": "^[a-z_][a-z0-9_-]*$" },
+              "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+              "identity": { "$ref": "#/definitions/identifier" },
+              "hostKeys": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/definitions/sshPublicKey" } },
+              "configFile": { "$ref": "#/definitions/relativePath" },
+              "knownHostsFile": { "$ref": "#/definitions/relativePath" }
+            }
+          }
+        }
+      }
+    },
+    "tlsSelection": {
+      "type": "object", "additionalProperties": false, "required": ["cluster", "issuer", "webhook"],
+      "properties": {
+        "cluster": { "$ref": "#/definitions/identifier" },
+        "issuer": {
+          "type": "object", "additionalProperties": false, "required": ["name", "server", "accountSecret", "dnsZones"],
+          "properties": {
+            "name": { "$ref": "#/definitions/identifier" },
+            "server": { "type": "string", "format": "uri", "pattern": "^https://" },
+            "email": { "type": "string", "format": "email" },
+            "accountSecret": { "$ref": "#/definitions/identifier" },
+            "dnsZones": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "format": "hostname" } }
+          }
+        },
+        "webhook": {
+          "type": "object", "additionalProperties": false,
+          "required": ["provider", "release", "namespace", "chart", "version", "groupName", "solverName", "credentialSecret", "credentialKeys"],
+          "properties": {
+            "provider": { "enum": ["desec", "united-domains"] },
+            "release": { "$ref": "#/definitions/identifier" },
+            "namespace": { "$ref": "#/definitions/identifier" },
+            "chart": { "$ref": "#/definitions/text" },
+            "repository": { "type": "string", "format": "uri", "pattern": "^https://" },
+            "version": { "$ref": "#/definitions/text" },
+            "imageTag": { "$ref": "#/definitions/text" },
+            "groupName": { "type": "string", "format": "hostname" },
+            "solverName": { "$ref": "#/definitions/text" },
+            "apiUrl": { "type": "string", "format": "uri", "pattern": "^https://" },
+            "zoneName": { "type": "string", "format": "hostname" },
+            "credentialSecret": { "$ref": "#/definitions/identifier" },
+            "credentialKeys": {
+              "oneOf": [
+                { "type": "object", "additionalProperties": false, "required": ["token"], "properties": { "token": { "$ref": "#/definitions/text" } } },
+                { "type": "object", "additionalProperties": false, "required": ["publicKey", "secretKey"], "properties": { "publicKey": { "$ref": "#/definitions/text" }, "secretKey": { "$ref": "#/definitions/text" } } }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "storageSelection": {
+      "type": "object", "additionalProperties": false, "required": ["deployment", "name", "size", "accessModes"],
+      "properties": {
+        "deployment": { "$ref": "#/definitions/identifier" },
+        "name": { "$ref": "#/definitions/identifier" },
+        "size": { "type": "string", "pattern": "^[1-9][0-9]*(Mi|Gi|Ti)$" },
+        "accessModes": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["ReadWriteOnce", "ReadOnlyMany", "ReadWriteMany", "ReadWriteOncePod"] } },
+        "storageClass": { "$ref": "#/definitions/text" },
+        "volumeMode": { "enum": ["Filesystem", "Block"] }
+      }
+    },
+    "hostFacts": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "hardwareModel": { "$ref": "#/definitions/text" },
+        "os": { "$ref": "#/definitions/text" },
+        "storage": {
+          "type": "object", "additionalProperties": false, "required": ["pool", "layout", "redundant"],
+          "properties": { "pool": { "$ref": "#/definitions/text" }, "layout": { "enum": ["single-disk", "mirror", "raidz"] }, "redundant": { "type": "boolean" } }
+        },
+        "network": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "wifiSSID": { "$ref": "#/definitions/text" },
+            "managementReservation": { "type": "boolean" },
+            "bridgePhysicalPorts": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/definitions/text" } },
+            "uplinkInterface": { "$ref": "#/definitions/text" },
+            "managementIPv4CIDR": { "$ref": "#/definitions/cidr" },
+            "gatewayIPv4": { "type": "string", "format": "ipv4" },
+            "dnsServers": { "type": "array", "items": { "type": "string", "format": "ipv4" }, "uniqueItems": true },
+            "guestBridge": { "$ref": "#/definitions/text" },
+            "ipv4Forwarding": { "type": "boolean" },
+            "guestRouteVia": { "type": "string", "format": "ipv4" }
+          }
+        },
+        "power": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "lidSwitch": { "enum": ["ignore", "suspend", "hibernate", "poweroff", "lock"] },
+            "lidSwitchExternalPower": { "enum": ["ignore", "suspend", "hibernate", "poweroff", "lock"] },
+            "lidSwitchDocked": { "enum": ["ignore", "suspend", "hibernate", "poweroff", "lock"] },
+            "consoleBlankSeconds": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    },
     "identifier": {
       "type": "string",
       "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
@@ -439,9 +616,8 @@
               "required": ["file"],
               "properties": {
                 "file": {
-                  "type": "string",
-                  "pattern": "^/[^\\r\\n]+$",
-                  "description": "Absolute independently retained SSH config path, used with native ssh -F; not a private key or credential value."
+                  "anyOf": [{ "type": "string", "pattern": "^/[^\\r\\n]+$" }, { "$ref": "#/definitions/relativePath" }],
+                  "description": "Installation-relative generated native SSH config or absolute independently supplied config, used with native ssh -F; never a private key or credential value."
                 }
               }
             }
@@ -1087,14 +1263,22 @@
           "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\r\\n]+$",
           "description": "Installation-relative native kubeconfig profile containing public connection data and pass exec authentication only. With a profile, credential.passEntry names an encrypted client.authentication.k8s.io/v1 ExecCredential, not a complete kubeconfig. The operating context binds the selected sibling store and creates a separate nonsecret working configuration."
         },
+        "access": {
+          "type": "object", "additionalProperties": false, "required": ["certificateAuthorityData"],
+          "properties": {
+            "certificateAuthorityData": { "type": "string", "pattern": "^[A-Za-z0-9+/]+={0,2}$" },
+            "namespace": { "$ref": "#/definitions/identifier" },
+            "interactiveMode": { "enum": ["Never", "IfAvailable"] }
+          }
+        },
         "credential": {
           "$ref": "#/definitions/credentialRef",
-          "description": "Protected complete kubeconfig when profile is absent; encrypted ExecCredential JSON when profile is present."
+          "description": "Protected complete kubeconfig when access and profile are absent; encrypted ExecCredential JSON with inline access or a legacy public profile."
         }
       },
       "allOf": [
         {
-          "if": { "properties": { "profile": {} }, "required": ["profile"] },
+          "if": { "anyOf": [{ "properties": { "profile": {} }, "required": ["profile"] }, { "properties": { "access": {} }, "required": ["access"] }] },
           "then": {
             "required": ["credential"],
             "properties": {
@@ -1105,6 +1289,9 @@
               }
             }
           }
+        },
+        {
+          "not": { "properties": { "profile": {}, "access": {} }, "required": ["profile", "access"] }
         }
       ]
     },

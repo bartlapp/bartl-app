@@ -71,7 +71,7 @@ test('manual retains setup anchors and exposes the new operating entry points', 
     'select-the-operating-identity', 'verify-recipient-identities', 'working-files-and-context',
     'optional-pass-backed-public-profiles', 'use-supplied-cluster-access', 'check-the-workstation',
     'hetzner-operations', 'encrypted-pass-store', 'github-repository-administration',
-    'daily-operation', 'native-installation-ssh', 'retrieve-protected-inputs',
+    'daily-operation', 'native-installation-ssh', 'retain-a-protected-input', 'retrieve-protected-inputs',
     'retrieve-installation-repositories', 'change-an-operators-access', 'operate-and-hand-over-an-installation',
     'retain-local-repositories', 'retrieve-local-repositories', 'retrieve-remote-repositories',
   ];
@@ -104,7 +104,7 @@ test('local documentation links and public manual links resolve to retained anch
 });
 
 test('all added Bash snippets parse without executing external operations', () => {
-  for (const heading of ['Daily operation', 'Native installation SSH', 'Retrieve protected inputs', 'Retrieve installation repositories', "Change an operator's access"]) {
+  for (const heading of ['Daily operation', 'Native installation SSH', 'Retain a protected input', 'Retrieve protected inputs', 'Retrieve installation repositories', "Change an operator's access"]) {
     for (const script of blocks(heading)) {
       success(spawnSync('bash', ['-n'], { input: script, encoding: 'utf8' }));
     }
@@ -141,11 +141,46 @@ test('deployment selection uses inventory for ordinary and nested replacement se
   assert.match(procedure.stdout, /https:\/\/github.com\/bartlapp\/bartl-example\/blob\/v2\.7\.4\/README\.md/);
 });
 
+test('binding producer preserves matching inventory and refuses conflicts or unknown owners', t => {
+  const path = temporary(t);
+  const values = join(path, 'installation.yaml');
+  const file = join(path, 'protected/password');
+  put(file, 'synthetic secret');
+  const binding = { owner: { kind: 'service', id: 'keycloak' }, purpose: 'Administrator password',
+    credential: { passEntry: 'chosen/admin' }, destination: { file: 'protected/password' } };
+  const script = blocks('Retain a protected input')[0];
+  const execute = (owner = 'keycloak') => spawnSync('bash', ['-c', script], {
+    env: { ...process.env, WORK_DIR: path, VALUES: values }, encoding: 'utf8',
+    input: ['admin', 'service', owner, 'Administrator password', 'chosen/admin', file, ''].join('\n'),
+  });
+  const initial = { services: { keycloak: {} }, unrelated: 'preserve' };
+  put(values, JSON.stringify(initial));
+  success(execute());
+  const readInventory = () => {
+    const result = run('yq -o=json \'.\' "$VALUES"', { VALUES: values });
+    success(result);
+    return JSON.parse(result.stdout);
+  };
+  assert.deepEqual(readInventory(), { ...initial, protectedInputs: { admin: binding } });
+  const retained = { ...initial, protectedInputs: { admin: { ...binding,
+    consumers: [{ kind: 'service', id: 'keycloak' }] } } };
+  put(values, JSON.stringify(retained));
+  success(execute());
+  assert.deepEqual(readInventory(), retained);
+  const before = readFileSync(values, 'utf8');
+  assert.notEqual(execute('missing').status, 0);
+  assert.equal(readFileSync(values, 'utf8'), before);
+  retained.protectedInputs.admin.credential.passEntry = 'other/admin';
+  put(values, JSON.stringify(retained));
+  assert.notEqual(execute().status, 0);
+  assert.deepEqual(readInventory(), retained);
+});
+
 test('file retrieval is private, silent, refuses overwrites and cleans partial decryption', t => {
   const { path, store, env } = passFixture(t);
   put(join(store, 'credentials/admin.gpg'), 'synthetic credential\n');
   const file = join(path, 'working/admin');
-  const script = blocks('Retrieve protected inputs')[0];
+  const script = blocks('Retrieve protected inputs')[3];
   const selected = { ...env, ENTRY: 'credentials/admin', FILE: file };
   assert.notEqual(run(script, { ...selected, PASSWORD_STORE_DIR: '' }).status, 0);
   assert.notEqual(run(script, { ...selected, PASSWORD_STORE_DIR: '/dev/null' }).status, 0);
@@ -166,34 +201,42 @@ test('file retrieval is private, silent, refuses overwrites and cleans partial d
   assert.notEqual(run(script, selected).status, 0);
 });
 
-test('directory retrieval preserves scoped paths and never publishes failed or empty input', t => {
+test('required operation bindings fail missing inputs before retrieval, without directory discovery', t => {
   const { path, store, env } = passFixture(t);
-  put(join(store, 'credentials/admin/username.gpg'), 'synthetic user');
-  put(join(store, 'credentials/admin/nested/password.gpg'), 'synthetic password');
-  put(join(store, 'credentials/other.gpg'), 'out of scope');
-  put(join(store, 'credentials/admin/.gpg-id'), 'public recipient metadata');
-  const directory = join(path, 'working/credentials');
-  const script = blocks('Retrieve protected inputs')[1];
-  const selected = { ...env, ENTRY_ROOT: 'credentials/admin', DIRECTORY: directory };
-  const failed = run(script, { ...selected, FAIL_ENTRY: 'credentials/admin/nested/password' });
-  assert.notEqual(failed.status, 0);
-  assert.equal(failed.stdout, '');
-  assert.deepEqual(readdirSync(dirname(directory)), []);
-  const result = run(script, selected);
-  success(result);
-  assert.equal(result.stdout, '');
-  assert.deepEqual(readdirSync(directory).sort(), ['nested', 'username']);
-  assert.equal(readFileSync(join(directory, 'nested/password'), 'utf8'), 'synthetic password');
-  assert.equal(statSync(directory).mode & 0o777, 0o700);
-  assert.equal(statSync(join(directory, 'nested/password')).mode & 0o777, 0o600);
-  assert.notEqual(run(script, selected).status, 0);
-  assert.deepEqual(readdirSync(directory).sort(), ['nested', 'username']);
-  rmSync(directory, { recursive: true });
-  mkdirSync(join(store, 'empty'));
-  assert.notEqual(run(script, { ...selected, ENTRY_ROOT: 'empty' }).status, 0);
-  assert.deepEqual(readdirSync(dirname(directory)), []);
-  symlinkSync(join(path, 'absent'), directory);
-  assert.notEqual(run(script, selected).status, 0);
+  const values = join(path, 'installation.yaml');
+  const binding = id => ({ owner: { kind: 'service', id: 'keycloak' }, purpose: id,
+    credential: { passEntry: `admin/${id}` }, destination: { file: `protected/${id}` } });
+  const inputs = { 'keycloak-admin-username': binding('username'), 'keycloak-admin-password': binding('password') };
+  inputs['identity-provider-access'] = { ...binding('identity'), owner: { kind: 'service', id: 'other' },
+    consumers: [{ kind: 'service', id: 'keycloak' }] };
+  const work = join(path, 'installation');
+  mkdirSync(work);
+  const selected = { ...env, VALUES: values, WORK_DIR: work };
+  const script = blocks('Retrieve protected inputs')[0];
+  for (const protectedInputs of [{}, { 'keycloak-admin-username': inputs['keycloak-admin-username'] }, inputs]) {
+    put(values, JSON.stringify({ protectedInputs }));
+    const result = run(script, selected);
+    assert.equal(result.status === 0, protectedInputs === inputs, result.stderr);
+    assert.equal(result.stdout, '');
+    assert.deepEqual(readdirSync(store), [], 'completeness does not enumerate/decrypt store content');
+  }
+  const candidates = run(blocks('Retrieve protected inputs')[1], selected);
+  success(candidates);
+  assert.deepEqual(candidates.stdout.trim().split('\n').sort(), Object.keys(inputs).sort());
+  const source = blocks('Retrieve protected inputs')[2];
+  put(values, JSON.stringify({ credentials: { passStore: 'store' }, protectedInputs: inputs }));
+  const resolved = run(`set -e\n${source}\nprintf '%s|%s' "$ENTRY" "$FILE"`, selected);
+  success(resolved);
+  assert.equal(resolved.stdout, `admin/password|${work}/protected/password`);
+  const symlinkParent = join(work, 'protected');
+  symlinkSync(join(path, 'outside'), symlinkParent);
+  assert.notEqual(run(source, selected).status, 0, 'parent symlinks are refused without relying on errexit');
+  rmSync(symlinkParent);
+  inputs['keycloak-admin-password'].credential = {};
+  put(values, JSON.stringify({ credentials: { passStore: 'store' }, protectedInputs: inputs }));
+  assert.notEqual(run(source, selected).status, 0, 'missing pass references stop the block itself');
+  rmSync(values);
+  assert.notEqual(run(`set -e\n${source}`, selected).status, 0);
 });
 
 test('native OpenSSH aliases select only the active installation and fail closed otherwise', t => {

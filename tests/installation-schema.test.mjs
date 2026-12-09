@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { spawnSync } from 'node:child_process';
+import Ajv from 'ajv';
 import { validateInstallation, validateInstallationText } from '../scripts/validate-installation.mjs';
 
 const identity = () => ({ schemaVersion: 1, customer: 'acme', installation: 'production' });
@@ -172,7 +174,7 @@ test('requires explicit protected store selection for pass references', () => {
   const record = base();
   record.providers.cloud.credentials = { passEntry: 'providers/cloud' };
   invalid(record, 'semantic', '/providers/cloud/credentials');
-  record.credentials = { passStore: '../acme-secrets' };
+  record.credentials = { passStore: 'acme-secrets' };
   valid(record);
 });
 
@@ -294,7 +296,7 @@ test('requires retained kubeconfig pass references to select their store explici
   const record = base();
   record.clusters.base.kubeconfig = { context: 'production', credential: { passEntry: 'clusters/base/kubeconfig' } };
   invalid(record, 'semantic', '/clusters/base/kubeconfig/credential');
-  record.credentials = { passStore: '../acme-secrets' };
+  record.credentials = { passStore: 'acme-secrets' };
   valid(record);
 });
 
@@ -360,11 +362,14 @@ test('requires every Proxmox setting and closes provider, scope, credentials, VM
     target(record).unknown = 'rejected';
     invalid(record, 'schema', '/');
   }
-  for (const credentials of [{ file: 'relative/config' }, { environment: 'PVE_TOKEN' }, { file: '/config', token: 'not-allowed' }]) {
+  for (const credentials of [{ file: '../escape/config' }, { environment: 'PVE_TOKEN' }, { file: '/config', token: 'not-allowed' }]) {
     const record = proxmox();
     record.providers.cloud.credentials = credentials;
     invalid(record, 'schema', '/providers/cloud');
   }
+  const relative = proxmox();
+  relative.providers.cloud.credentials.file = 'proxmox-admin.config';
+  valid(relative);
 });
 
 test('rejects invalid Proxmox sizing, image selection and native identity', () => {
@@ -426,6 +431,7 @@ test('accepts explicit pass-backed public kubeconfig profiles without changing l
     profile: 'clusters/base/access profile.yaml',
     credential: { passEntry: 'clusters/base/exec-credential' },
   };
+  record.clusters.base.observed = { api: { endpoint: 'https://base.example:6443' } };
   valid(record);
   for (const profile of ['', '/absolute/config', '../other/config', 'clusters/../../other', 'clusters/base/..', 'clusters/base\nconfig']) {
     const changed = structuredClone(record);
@@ -444,6 +450,189 @@ test('accepts explicit pass-backed public kubeconfig profiles without changing l
   valid(record);
   record.clusters.base.kubeconfig.credential = { file: '/private/kubeconfig' };
   valid(record);
+});
+
+test('named protected inputs validate owners, consumers, store and destinations', () => {
+  const record = application();
+  record.credentials = { passStore: 'acme-secrets' };
+  record.protectedInputs = { admin: {
+    owner: { kind: 'service', id: 'app' }, purpose: 'Recovery administrator',
+    credential: { passEntry: 'administration/app/password' },
+    consumers: [{ kind: 'deployment', id: 'app' }],
+    destination: { file: 'applications/app/protected/password' },
+  } };
+  valid(record);
+  for (const change of [
+    r => delete r.credentials,
+    r => { r.credentials.passStore = '../other'; },
+    r => { r.protectedInputs.admin.owner.id = 'absent'; },
+    r => { r.protectedInputs.admin.consumers[0].id = 'absent'; },
+    r => { r.protectedInputs.admin.credential.passEntry = '../other'; },
+    r => { r.protectedInputs.admin.credential.passEntry = 'administration/'; },
+    r => { r.protectedInputs.copy = structuredClone(r.protectedInputs.admin); },
+    r => { r.protectedInputs.admin.destination = { environment: 'KUBECONFIG' }; },
+    r => { r.protectedInputs.admin.destination = { file: 'installation.yaml' }; },
+    r => { r.protectedInputs.admin.destination = { environment: 'IFS' }; },
+    r => { r.protectedInputs.copy = { ...structuredClone(r.protectedInputs.admin), destination: { file: 'applications/app/protected' } }; },
+    r => { r.sshAccess = { identities: { admin: { publicKey: 'ssh-ed25519 AAAA', publicKeyFile: 'applications/app/protected/password/pub' } }, endpoints: {} }; },
+  ]) {
+    const changed = structuredClone(record); change(changed);
+    assert.equal(validateInstallation(changed).valid, false);
+  }
+  for (const file of ['/absolute', '../escape', 'a/../escape', 'a//file', '.envrc', 'a/.git/config']) {
+    const changed = structuredClone(record); changed.protectedInputs.admin.destination.file = file;
+    assert.equal(validateInstallation(changed).valid, false, file);
+  }
+});
+
+test('typed SSH, storage, issuer and host references reject ambiguity', () => {
+  const record = application();
+  record.sshAccess = { identities: { admin: { publicKey: 'ssh-ed25519 AAAA', publicKeyFile: 'administrator.pub' } },
+    endpoints: { guest: { owner: { kind: 'vm', id: 'node' }, aliases: ['c1n1', 'base-node1'],
+      host: '192.0.2.1', user: 'debian', identity: 'admin', hostKeys: ['ssh-ed25519 AAAA'],
+      configFile: 'clusters/base/base/ssh.config', knownHostsFile: 'clusters/base/base/known_hosts' } } };
+  record.storage = { state: { deployment: 'app', name: 'state', size: '20Gi', accessModes: ['ReadWriteOnce'] } };
+  valid(record);
+  for (const change of [
+    r => { r.sshAccess.endpoints.guest.identity = 'missing'; },
+    r => { r.sshAccess.endpoints.guest.owner.id = 'missing'; },
+    r => { r.sshAccess.endpoints.copy = structuredClone(r.sshAccess.endpoints.guest); },
+    r => { r.storage.state.deployment = 'missing'; },
+    r => { r.storage.copy = structuredClone(r.storage.state); },
+    r => { r.certificateAuthorities = { bad: { certificates: '-----BEGIN PRIVATE KEY-----', files: ['ca.crt'] } }; },
+    r => { r.serviceAccess = { absent: { ssh: { host: 'git.example', port: 2222, hostKeys: ['ssh-ed25519 AAAA'], knownHostsFile: 'git_known_hosts' } } }; },
+    r => { r.sshAccess.identities.admin.publicKeyFile = 'ssh.config'; },
+    r => { r.sshAccess.identities.admin.publicKeyFile = 'ssh.config/child'; },
+  ]) {
+    const changed = structuredClone(record); change(changed);
+    assert.equal(validateInstallation(changed).valid, false);
+  }
+});
+
+test('portable generated destinations preserve retained control files and reject case-only conflicts', () => {
+  const record = application();
+  record.credentials = { passStore: 'test-secrets' };
+  record.protectedInputs = { admin: { owner: { kind: 'service', id: 'app' }, purpose: 'Administrator',
+    credential: { passEntry: 'admin/password' }, destination: { file: 'protected/password' } } };
+  record.sshAccess = { identities: { admin: { publicKey: 'ssh-ed25519 AAAA', publicKeyFile: 'administrator.pub' } },
+    endpoints: { guest: { owner: { kind: 'vm', id: 'node' }, aliases: ['c1n1'],
+      host: '192.0.2.1', user: 'debian', identity: 'admin', hostKeys: ['ssh-ed25519 AAAA'],
+      configFile: 'clusters/base/ssh.config', knownHostsFile: 'clusters/base/known_hosts' } } };
+  valid(record);
+  for (const file of ['.gitignore', 'README.md', 'AGENTS.md', 'INSTALLATION.YAML',
+    '.ENVRC', '.GIT/config', '.GITIGNORE', 'nested/Readme.MD', 'nested/Agents.md',
+    'SSH.CONFIG', 'Ssh.Config/child']) {
+    for (const destination of ['public', 'protected']) {
+      const changed = structuredClone(record);
+      if (destination === 'public') changed.sshAccess.identities.admin.publicKeyFile = file;
+      else changed.protectedInputs.admin.destination.file = file;
+      assert.equal(validateInstallation(changed).valid, false, `${destination}: ${file}`);
+    }
+  }
+  for (const file of ['PROTECTED/PASSWORD', 'Protected/Password/child', 'PROTECTED']) {
+    const changed = structuredClone(record);
+    changed.sshAccess.identities.admin.publicKeyFile = file;
+    assert.equal(validateInstallation(changed).valid, false, file);
+  }
+  const shared = structuredClone(record);
+  shared.sshAccess.endpoints.second = { ...structuredClone(shared.sshAccess.endpoints.guest),
+    aliases: ['c1n2'], knownHostsFile: 'clusters/base/second_known_hosts' };
+  valid(shared); // Identical spellings intentionally group endpoints in one config.
+  shared.sshAccess.endpoints.second.configFile = 'CLUSTERS/BASE/SSH.CONFIG';
+  assert.equal(validateInstallation(shared).valid, false, 'case-only config grouping is ambiguous');
+});
+
+test('TLS selections retain explicit issuer and provider inputs without filling defaults', () => {
+  const record = application();
+  record.tls = { primary: { cluster: 'base',
+    issuer: { name: 'issuer', server: 'https://acme.example/directory', accountSecret: 'account', dnsZones: ['example.com'] },
+    webhook: { provider: 'desec', release: 'dns-webhook', namespace: 'system',
+      chart: 'oci://registry.example/webhook', version: '1.2.3', groupName: 'acme.example.com',
+      solverName: 'desec', credentialSecret: 'dns', credentialKeys: { token: 'token' } } } };
+  const before = structuredClone(record);
+  valid(record);
+  assert.deepEqual(record, before);
+  for (const change of [
+    r => { r.tls.primary.cluster = 'missing'; },
+    r => { delete r.tls.primary.issuer.accountSecret; },
+    r => { delete r.tls.primary.webhook.version; },
+    r => { r.tls.primary.webhook.credentialKeys = {}; },
+    r => { r.tls.primary.webhook.credentialKeys = { publicKey: 'public', secretKey: 'private' }; },
+    r => { r.tls.primary.webhook.provider = 'united-domains'; },
+  ]) {
+    const changed = structuredClone(record); change(changed);
+    assert.equal(validateInstallation(changed).valid, false);
+  }
+  record.tls.primary.webhook = { ...record.tls.primary.webhook, provider: 'united-domains',
+    apiUrl: 'https://dns.example/api', zoneName: 'example.com',
+    credentialKeys: { publicKey: 'public', secretKey: 'private' } };
+  valid(record);
+});
+
+test('Proxmox host facts remain typed optional observations', () => {
+  const record = proxmox();
+  record.hostFacts = { cloud: { hardwareModel: 'fixture', storage: { pool: 'local', layout: 'single-disk', redundant: false },
+    network: { managementIPv4CIDR: '192.0.2.10/24', ipv4Forwarding: false, bridgePhysicalPorts: [] },
+    power: { lidSwitch: 'ignore', consoleBlankSeconds: 0 } } };
+  valid(record);
+  for (const change of [
+    r => { r.hostFacts.cloud.storage.redundant = true; },
+    r => { r.hostFacts.missing = r.hostFacts.cloud; },
+    r => { r.hostFacts.cloud.power.lidSwitch = 'invented'; },
+  ]) {
+    const changed = structuredClone(record); change(changed);
+    assert.equal(validateInstallation(changed).valid, false);
+  }
+});
+
+test('rejects unsupported guest locale configuration instead of silently ignoring it', () => {
+  const record = proxmox();
+  record.vms.node.configuration.locale = { lang: 'en_US.UTF-8', generated: ['en_US.UTF-8 UTF-8'] };
+  invalid(record, 'schema', '/vms/node/configuration');
+});
+
+test('inline access and public CA bundles are closed and certificate-only', () => {
+  const generated = spawnSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt',
+    'ec_paramgen_curve:prime256v1', '-nodes', '-subj', '/CN=fixture.invalid',
+    '-days', '1', '-keyout', '/dev/null'], { encoding: 'utf8' });
+  assert.equal(generated.status, 0, generated.stderr);
+  const pem = generated.stdout;
+  const record = base();
+  record.credentials = { passStore: 'test-secrets' };
+  record.clusters.base.kubeconfig = { context: 'acme-production-base',
+    access: { certificateAuthorityData: Buffer.from(pem).toString('base64'), namespace: 'system', interactiveMode: 'IfAvailable' },
+    credential: { passEntry: 'clusters/base/exec' } };
+  record.clusters.base.observed = { api: { endpoint: 'https://base.example:6443' } };
+  record.certificateAuthorities = { repository: { certificates: pem + pem, files: ['repo/ca.crt', 'other/ca.crt'] } };
+  valid(record);
+  for (const change of [
+    r => { r.clusters.base.kubeconfig.profile = 'access.yaml'; },
+    r => { r.clusters.base.kubeconfig.access.interactiveMode = 'Always'; },
+    r => { r.clusters.base.kubeconfig.access.token = 'plaintext'; },
+    r => { r.clusters.base.kubeconfig.access.certificateAuthorityData = Buffer.from('not a certificate').toString('base64'); },
+    r => { r.certificateAuthorities.repository.certificates += '\n-----BEGIN PRIVATE KEY-----\n'; },
+    r => { r.certificateAuthorities.repository.files.push('installation.yaml'); },
+    r => { delete r.clusters.base.observed; },
+    r => { delete r.clusters.base.kubeconfig.credential; },
+    r => { r.clusters.base.kubeconfig.credential = { file: '/protected/credential' }; },
+    r => { r.certificateAuthorities.repository.files.push('ssh.config'); },
+  ]) {
+    const changed = structuredClone(record); change(changed);
+    assert.equal(validateInstallation(changed).valid, false);
+  }
+});
+
+test('repository locations retain native branch selections without embedded credentials', () => {
+  const record = identity();
+  record.repositoryLocations = { installation: { url: 'https://git.example/group/install.git', branch: 'work/customer' },
+    secrets: { url: 'ssh://git@git.example/group/protected.git', branch: 'custody' } };
+  valid(record);
+  for (const branch of ['../other', 'main.lock', 'branch..name', 'refs//bad', '-option', 'a:other', 'a[bad', '@']) {
+    const changed = structuredClone(record); changed.repositoryLocations.secrets.branch = branch;
+    assert.equal(validateInstallation(changed).valid, false, branch);
+  }
+  record.repositoryLocations.secrets.url = 'https://user:password@git.example/protected.git';
+  invalid(record, 'semantic', '/repositoryLocations/secrets/url');
 });
 
 test('local encrypted-store retention needs no remote metadata but specified locations must be complete', () => {
@@ -472,4 +661,27 @@ test('local encrypted-store retention needs no remote metadata but specified loc
     changed.repositoryLocations.secrets.url = url;
     invalid(changed, 'semantic', '/repositoryLocations/secrets/url');
   }
+});
+
+test('inventory metadata avoids package-reserved legacy root keys without renaming service fields', () => {
+  // Focused fixtures for Forgejo 0.4.0 / Restic 0.5.0 root exclusions, not
+  // substitutes for validating each selected chart's complete service schema.
+  const packageRoot = new Ajv().compile({
+    type: 'object', additionalProperties: true, properties: { ssh: false, repositories: false },
+  });
+  const record = identity();
+  record.sshAccess = { identities: {}, endpoints: {} };
+  record.repositoryLocations = {
+    installation: { url: 'https://git.example/group/install.git', branch: 'installation' },
+    secrets: { url: 'https://git.example/group/secrets.git', branch: 'custody' },
+  };
+  record.services = { forgejo: {}, restic: { repositories: { archive: {} } } };
+  record.serviceAccess = { forgejo: { ssh: { host: 'git.example', port: 2222,
+    hostKeys: ['ssh-ed25519 AAAA'], knownHostsFile: 'applications/forgejo/known_hosts' } } };
+  valid(record);
+  assert.equal(packageRoot(record), true);
+  assert.equal(packageRoot({ ...record, ssh: record.sshAccess }), false);
+  assert.equal(packageRoot({ ...record, repositories: record.repositoryLocations }), false);
+  invalid({ ...record, ssh: record.sshAccess }, 'schema', '/');
+  invalid({ ...record, repositories: record.repositoryLocations }, 'schema', '/');
 });

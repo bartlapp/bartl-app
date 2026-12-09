@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { readFileSync } from 'node:fs';
+import { X509Certificate } from 'node:crypto';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv from 'ajv';
@@ -100,11 +101,117 @@ function validateReferences(record, errors) {
     return network.subnets[subnetId];
   };
 
+  const sections = { provider: 'providers', vm: 'vms', cluster: 'clusters', service: 'services', deployment: 'deployments' };
+  const ownerReference = (owner, path) => reference(sections[owner.kind], owner.id, path);
+  const destinations = new Map();
+  const reserve = (name, path) => {
+    // All file paths use ASCII; casefold conservatively for portable custody.
+    if (name.startsWith('file:')) name = name.toLowerCase();
+    if (name.startsWith('file:') && /(^|\/)(installation\.yaml|\.envrc|\.git|\.gitignore|readme\.md|agents\.md)(\/|$)/.test(name.slice(5))) fail(path, 'Generated files must not replace retained inventory, selectors, Git policy or documentation');
+    if (name === 'file:ssh.config' || name.startsWith('file:ssh.config/')) fail(path, 'ssh.config is reserved for the generated root includes');
+    for (const [other, previous] of destinations) {
+      if (name.startsWith('file:') && other.startsWith('file:') && (name.startsWith(`${other}/`) || other.startsWith(`${name}/`))) fail(path, `File/directory destination conflicts with ${previous}`);
+    }
+    if (destinations.has(name)) fail(path, `Destination conflicts with ${destinations.get(name)}`);
+    else destinations.set(name, path);
+  };
+  const credential = (value, path) => {
+    if (!value.passEntry) return;
+    if (!record.credentials?.passStore) fail(path, 'passEntry requires an explicitly selected credentials.passStore');
+    if (!/^(?![-/~])(?!.*(?:^|\/)\.{1,2}(?:\/|$))(?!.*\/\/)[A-Za-z0-9._/-]+$/.test(value.passEntry) || value.passEntry.endsWith('/')) fail(path, 'passEntry must name one safe relative entry, not a prefix or option');
+  };
+  if (record.credentials?.passStore && !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(record.credentials.passStore)) fail('/credentials/passStore', 'Select one sibling store directory name');
+  for (const [id, input] of Object.entries(record.protectedInputs ?? {})) {
+    const path = pointer('protectedInputs', id);
+    ownerReference(input.owner, `${path}/owner`);
+    for (const [index, consumer] of (input.consumers ?? []).entries()) ownerReference(consumer, `${path}/consumers/${index}`);
+    credential(input.credential, `${path}/credential`);
+    if (input.destination?.file) {
+      const file = input.destination.file;
+      if (file.endsWith('/') || /(^|\/)(installation\.yaml|\.envrc|\.git|\.gitignore|readme\.md|agents\.md|ssh\.config)(\/|$)/i.test(file)) fail(`${path}/destination/file`, 'Protected input must not overwrite retained control files or native access configuration');
+      reserve(`file:${file}`, `${path}/destination`);
+    }
+    if (input.destination?.environment) {
+      if (/^(PATH|HOME|PWD|OLDPWD|SHELL|ENV|BASH_ENV|SHELLOPTS|BASHOPTS|CDPATH|IFS|GLOBIGNORE|GNUPGHOME|PASSWORD_STORE_DIR|KUBECONFIG|VALUES|WORK_DIR|SSH_AUTH_SOCK|CLUSTER_ID|CLUSTER_WORK_DIR|VM_ID|VM_NAME|PROVIDER|KUBE_CONTEXT|DEPLOYMENT|INSTANCE|NS|RELEASE|PACKAGE|PACKAGE_VERSION|CHART_REF|INSTALL_DIR|CHART|INPUT|ENTRY|FILE|DESTINATION|SECRET_VALUE)$|^(BARTL_|BASE_|DIRENV_|LD_|DYLD_|GPG_|PVE_)/.test(input.destination.environment)) fail(`${path}/destination/environment`, 'Protected input must not replace operating context');
+      reserve(`environment:${input.destination.environment}`, `${path}/destination`);
+    }
+    const canonical = input.owner.kind === 'provider' ? record.providers?.[input.owner.id]?.credentials
+      : input.owner.kind === 'cluster' ? record.clusters?.[input.owner.id]?.kubeconfig?.credential : undefined;
+    if (canonical && Object.keys(canonical).length === Object.keys(input.credential).length &&
+        Object.entries(canonical).every(([key, value]) => input.credential[key] === value)) fail(`${path}/credential`, 'Use the existing provider or cluster credential reference rather than duplicating it');
+  }
+  const aliases = new Set(), configs = new Set();
+  for (const [id, identity] of Object.entries(record.sshAccess?.identities ?? {})) reserve(`file:${identity.publicKeyFile}`, pointer('sshAccess', 'identities', id));
+  for (const [id, endpoint] of Object.entries(record.sshAccess?.endpoints ?? {})) {
+    const path = pointer('sshAccess', 'endpoints', id);
+    ownerReference(endpoint.owner, `${path}/owner`);
+    if (!['provider', 'vm'].includes(endpoint.owner.kind)) fail(`${path}/owner`, 'SSH endpoint owner must be provider or VM');
+    if (!has(record.sshAccess.identities, endpoint.identity)) fail(`${path}/identity`, 'Unknown SSH identity');
+    for (const alias of endpoint.aliases) {
+      if (aliases.has(alias)) fail(`${path}/aliases`, `Ambiguous SSH alias ${alias}`);
+      aliases.add(alias);
+    }
+    if (endpoint.configFile === 'ssh.config') fail(`${path}/configFile`, 'ssh.config is reserved for the generated root includes');
+    if (!configs.has(endpoint.configFile)) reserve(`file:${endpoint.configFile}`, `${path}/configFile`);
+    configs.add(endpoint.configFile);
+    reserve(`file:${endpoint.knownHostsFile}`, `${path}/knownHostsFile`);
+  }
+  for (const [id, selection] of Object.entries(record.tls ?? {})) {
+    const path = pointer('tls', id), webhook = selection.webhook;
+    reference('clusters', selection.cluster, `${path}/cluster`);
+    if (webhook.provider === 'united-domains' && (!webhook.apiUrl || !webhook.zoneName || !webhook.credentialKeys.publicKey)) fail(`${path}/webhook`, 'united-domains requires API URL, zone name and public/secret key selectors');
+    if (webhook.provider === 'desec' && !webhook.credentialKeys.token) fail(`${path}/webhook`, 'deSEC requires a token key selector');
+  }
+  const claims = new Set();
+  for (const [id, claim] of Object.entries(record.storage ?? {})) {
+    const path = pointer('storage', id), deployment = reference('deployments', claim.deployment, `${path}/deployment`);
+    const target = JSON.stringify([deployment?.cluster, deployment?.namespace, claim.name]);
+    if (claims.has(target)) fail(path, 'Ambiguous PVC selection');
+    claims.add(target);
+  }
+  for (const [id, facts] of Object.entries(record.hostFacts ?? {})) {
+    const provider = reference('providers', id, pointer('hostFacts', id));
+    if (provider && provider.type !== 'proxmox') fail(pointer('hostFacts', id), 'Host facts describe a Proxmox provider host');
+    if (facts.storage?.layout === 'single-disk' && facts.storage.redundant) fail(pointer('hostFacts', id, 'storage'), 'Single-disk storage is not redundant');
+  }
+  const certificatesOnly = pem => {
+    const certificates = pem.match(/-----BEGIN CERTIFICATE-----\r?\n[A-Za-z0-9+/=\r\n]+-----END CERTIFICATE-----/g) ?? [];
+    if (!certificates.length || certificates.reduce((rest, cert) => rest.replace(cert, ''), pem).trim()) throw new Error();
+    for (const certificate of certificates) new X509Certificate(certificate);
+  };
+  for (const [id, authority] of Object.entries(record.certificateAuthorities ?? {})) {
+    const path = pointer('certificateAuthorities', id);
+    try { certificatesOnly(authority.certificates); }
+    catch { fail(`${path}/certificates`, 'Expected public PEM certificates only'); }
+    for (const file of authority.files) reserve(`file:${file}`, `${path}/files`);
+  }
+  for (const [id, access] of Object.entries(record.serviceAccess ?? {})) {
+    const path = pointer('serviceAccess', id);
+    reference('services', id, path);
+    reserve(`file:${access.ssh.knownHostsFile}`, `${path}/ssh/knownHostsFile`);
+    if (access.ssh.publicKeyFile) {
+      if (access.ssh.hostKeys.length !== 1) fail(`${path}/ssh/publicKeyFile`, 'One public-key file requires exactly one host key');
+      reserve(`file:${access.ssh.publicKeyFile}`, `${path}/ssh/publicKeyFile`);
+    }
+  }
+  const contexts = new Set();
+  for (const [id, cluster] of Object.entries(record.clusters ?? {})) {
+    const path = pointer('clusters', id, 'kubeconfig');
+    if (cluster.kubeconfig?.credential) credential(cluster.kubeconfig.credential, `${path}/credential`);
+    if (!cluster.kubeconfig?.access && !cluster.kubeconfig?.profile) continue;
+    if (!cluster.observed?.api?.endpoint) fail(path, 'Exec access requires an observed API endpoint');
+    if (cluster.kubeconfig.context === '__base_access_disabled__' || contexts.has(cluster.kubeconfig.context)) fail(`${path}/context`, 'Exec contexts must be unique and not reserved');
+    contexts.add(cluster.kubeconfig.context);
+    if (cluster.kubeconfig.access) {
+      try {
+        const pem = Buffer.from(cluster.kubeconfig.access.certificateAuthorityData, 'base64').toString('utf8');
+        certificatesOnly(pem);
+      } catch { fail(`${path}/access/certificateAuthorityData`, 'Expected base64-encoded public PEM certificates only'); }
+    }
+  }
   if (record.dns?.provider) providerType(record.dns.provider, 'desec', '/dns/provider');
   for (const [providerId, provider] of Object.entries(record.providers ?? {})) {
-    if (provider.credentials.passEntry && !record.credentials?.passStore) {
-      fail(pointer('providers', providerId, 'credentials'), 'passEntry requires an explicitly selected credentials.passStore');
-    }
+    credential(provider.credentials, pointer('providers', providerId, 'credentials'));
   }
   for (const [networkId, network] of Object.entries(record.networks ?? {})) {
     resourceProvider('network', networkId, network);

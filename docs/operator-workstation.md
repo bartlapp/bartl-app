@@ -127,9 +127,9 @@ Use [fresh local retrieval](#retrieve-local-repositories) to check retained comm
 
 Use Base's [Enable public Kubernetes profiles](https://github.com/bartlapp/base-k3s/blob/main/README.md#enable-public-kubernetes-profiles) procedure to prepare this mode. It is optional; the [supplied-kubeconfig path](#use-supplied-cluster-access) below remains independent of `pass`.
 
-For each opted-in cluster, `clusters.<id>.kubeconfig.profile` names a native, nonsecret kubeconfig relative to the installation directory. It contains the trusted server, CA and context plus native `exec.command: pass` authentication. With this field, `kubeconfig.credential.passEntry` identifies encrypted `client.authentication.k8s.io/v1` ExecCredential JSON, not a complete kubeconfig. Without `profile`, the credential reference keeps its complete-kubeconfig meaning.
+For each opted-in cluster, `clusters.<id>.kubeconfig.access` retains inline public `certificateAuthorityData`, optional `namespace` and `interactiveMode` (`Never` or `IfAvailable`); its existing `observed.api.endpoint` and `kubeconfig.context` retain server and context. `kubeconfig.credential.passEntry` identifies encrypted `client.authentication.k8s.io/v1` ExecCredential JSON, not a complete kubeconfig. Existing separate public `profile` files remain compatible but cannot coexist with inline `access`; without either field, the credential reference keeps its complete-kubeconfig meaning.
 
-Review profiles as executable access configuration before allowing the loader: the server and CA determine where credentials are sent, and exec references run local commands. The loader binds the selected store's absolute `PASSWORD_STORE_DIR` into the native exec environment, so changing a shell's store cannot redirect an existing profile to a personal default. Missing profile or store selection must stop access rather than fall back. The per-terminal mutable `KUBECONFIG` contains only public connection data and exec references, never a private client key or token. It is a working copy, not a secret kubeconfig export.
+Review these access inputs before allowing the loader: the server and CA determine where credentials are sent. The loader derives only native `exec.command: pass` authentication and binds the selected store's absolute `PASSWORD_STORE_DIR`, so changing a shell's store cannot redirect existing access to a personal default. Missing inputs or store selection stop access rather than fall back. The per-terminal mutable `KUBECONFIG` contains only public connection data and exec references, never a private client key or token. It is rebuildable, not a retained secret kubeconfig or another authoritative access file.
 
 At installation root, this mode offers all configured installation contexts with no guessed active cluster. Each terminal has its own working configuration. At the next prompt after entry, select your interactive target:
 
@@ -288,7 +288,7 @@ Use package commands with their explicit `--context "$KUBE_CONTEXT"` and namespa
 
 ## Native installation SSH
 
-OpenSSH can use the installation's retained `ssh.config` directly; no wrapper, Nix configuration or particular operator's workstation is required. Review this file, its `Match exec` commands and every referenced file before including it. An `Include` grants executable configuration trust even outside the installation's direnv scope. Do not include an unchecked glob of installation repositories or expand an optional environment variable in `Include`: OpenSSH expands it even in an inactive `Match`.
+OpenSSH can use the installation's root `ssh.config` directly; no wrapper, Nix configuration or particular operator's workstation is required. In the inventory-backed path Base derives this file, public identity files and pinned host trust from explicit `sshAccess` bindings in `installation.yaml`. Review the inventory and generated native config, its `Match exec` commands and every referenced file before including it. An `Include` grants executable configuration trust even outside the installation's direnv scope. Do not include an unchecked glob of installation repositories or expand an optional environment variable in `Include`: OpenSSH expands it even in an inactive `Match`.
 
 In your native `~/.ssh/config`, add explicit reviewed paths, followed by the alias fallback below. Place them before generic `Host *` defaults so those defaults do not win OpenSSH's first-value selection. Replace the example absolute installation path with the actual retained `WORK_DIR`; add another explicit Include only after reviewing that installation:
 
@@ -329,11 +329,123 @@ ssh c1n1
 
 The selected alias must show its intended host, user, public identity and pinned host-key file. The unselected check must show `installation-alias-unavailable.invalid` and `/usr/bin/false`; stop if it does not. The final connection must authenticate using your identity and the retained host key. Alias numbering is installation-local, not a global machine identity.
 
+## Retain a protected input
+
+Run the selected package's input-preparation procedure first, stopping before those inputs are used to install or change resources. For each protected file it creates or asks you to supply, record one named binding below, then validate the record and retain the bytes before continuing. Existing provider and cluster references remain at their canonical owners. Keep public CA certificates in `certificateAuthorities`, not pass.
+
+In the installation's direnv-hooked Bash, select an existing owner from the inventory, a purpose, a new binding ID, an explicit pass entry and the existing file's absolute destination. These are operating choices, not package-derived naming conventions:
+
+```bash
+set +x
+set -euo pipefail
+read -r -p 'Binding ID: ' INPUT_ID
+read -r -p 'Owner kind (provider, vm, cluster, service, deployment): ' INPUT_OWNER_KIND
+read -r -p 'Existing owner ID: ' INPUT_OWNER_ID
+read -r -p 'Purpose: ' INPUT_PURPOSE
+read -r -p 'Pass entry (without .gpg): ' INPUT_ENTRY
+read -r -p 'Existing protected file (absolute path): ' INPUT_FILE
+test -n "$INPUT_ID" && test -n "$INPUT_PURPOSE" && test -n "$INPUT_ENTRY" || exit 1
+OWNER_SECTION=$(jq -nr --arg kind "$INPUT_OWNER_KIND" \
+  '{provider:"providers",vm:"vms",cluster:"clusters",service:"services",deployment:"deployments"}[$kind] // empty')
+test -n "$OWNER_SECTION"
+yq -o=json '.' "$VALUES" | jq -e --arg section "$OWNER_SECTION" \
+  --arg id "$INPUT_OWNER_ID" '.[$section] | has($id)' >/dev/null
+case "$INPUT_FILE" in "$WORK_DIR"/*) ;; *) exit 1 ;; esac
+test -f "$INPUT_FILE" && test ! -L "$INPUT_FILE" || exit 1
+export INPUT_ID INPUT_BINDING
+INPUT_BINDING=$(jq -nc --arg kind "$INPUT_OWNER_KIND" --arg id "$INPUT_OWNER_ID" \
+  --arg purpose "$INPUT_PURPOSE" --arg entry "$INPUT_ENTRY" \
+  --arg file "${INPUT_FILE#"$WORK_DIR"/}" \
+  '{owner:{kind:$kind,id:$id},purpose:$purpose,credential:{passEntry:$entry},destination:{file:$file}}')
+# Preserve matching retained bindings (including consumers); stop on conflicts.
+yq -o=json '.' "$VALUES" | jq -e --arg id "$INPUT_ID" --argjson binding "$INPUT_BINDING" '
+  .protectedInputs[$id] | . == null or ({owner,purpose,credential,destination} == $binding)' >/dev/null
+if ! INPUT="$INPUT_ID" yq -e '.protectedInputs | has(strenv(INPUT))' "$VALUES" >/dev/null; then
+  yq -i '.protectedInputs[strenv(INPUT_ID)] = env(INPUT_BINDING)' "$VALUES"
+fi
+unset INPUT_BINDING
+```
+
+Run the [central validator](../README.md#validate-an-installation-record) now; an invalid owner, unsafe path or incomplete reference blocks retention and use. Add optional `consumers` references in the inventory when another resource needs this input. Repeat for the package operation's documented required set, not every file in a directory. The inventory producer records references only; it neither generates nor rotates credentials.
+
+For a file-destination binding whose protected working file already exists:
+
+```bash
+set +x
+set -euo pipefail
+test -n "$INPUT_ID"
+ENTRY=$(INPUT="$INPUT_ID" yq -er '.protectedInputs[strenv(INPUT)].credential.passEntry' "$VALUES")
+RELATIVE_FILE=$(INPUT="$INPUT_ID" yq -er '.protectedInputs[strenv(INPUT)].destination.file' "$VALUES")
+STORE=$(yq -er '.credentials.passStore' "$VALUES")
+test "$PASSWORD_STORE_DIR" = "$(dirname "$WORK_DIR")/$STORE"
+FILE="$WORK_DIR/$RELATIVE_FILE"
+test -f "$FILE" && test ! -L "$FILE" || exit 1
+PARENT=$(dirname "$FILE")
+while [ "$PARENT" != "$WORK_DIR" ]; do
+  test "$PARENT" != / && test ! -L "$PARENT" || exit 1
+  PARENT=$(dirname "$PARENT")
+done
+test ! -L "$PASSWORD_STORE_DIR/$ENTRY.gpg"
+if [ -e "$PASSWORD_STORE_DIR/$ENTRY.gpg" ]; then
+  # Failed decryption or differing bytes stops retention; never overwrite/rotate.
+  pass show "$ENTRY" | cmp -s "$FILE" -
+else
+  pass insert --multiline "$ENTRY" < "$FILE"
+  pass show "$ENTRY" | cmp -s "$FILE" -
+fi
+```
+
+For an environment-only input, use the same explicit binding and source variable through the native producer's pipe into `pass insert --multiline`; compare retained bytes against that source without printing them. Confirm store recipients and independently usable decryption under the installation's access grant before retaining inputs. Only after comparison succeeds may the installation's custody procedure remove an unneeded plaintext working copy. Retention does not rotate credentials or authorize publication of either repository.
+
 ## Retrieve protected inputs
 
-Use the installation's retained entry-to-working-path mapping and the selected package's input requirements. References in `installation.yaml` remain authoritative where present; its README supplies only mappings not represented there. Do not infer a new entry name or regenerate credentials to replace missing access. Select the store and your usable keyring as described under [operating identity](#select-the-operating-identity), and disable shell tracing (`set +x`) before handling secrets. Do not send decrypted values to terminal output, logs or Git.
+For the two-store path, `installation.yaml` is the authority for every named `protectedInputs` binding: owner, purpose, optional consumers, credential reference and optional file or environment destination. Existing provider credentials and cluster access references stay at their existing owners; do not duplicate them. Record one concrete input per binding, never a pass prefix, guessed package path or README mapping. Use the selected package's input requirements to identify the complete set for the operation. Missing bindings block that operation; an empty selection is not evidence that no inputs are needed.
 
-For one mapped file, set `ENTRY` to its retained pass entry (without `.gpg`) and `FILE` to the required absolute working path. Run this Bash block; it refuses an existing file, directory or symlink and publishes only a completed decryption:
+Validate the record with the [central validator](../README.md#validate-an-installation-record) before retrieval. It checks references and unsafe or ambiguous destinations, not whether the selected package's operation has all its required inputs. Select the store and your usable keyring under [operating identity](#select-the-operating-identity); disable shell tracing before handling secrets. Do not send decrypted values to terminal output, logs or Git.
+
+Set the required binding names for this operation once, then check every name before retrieving any input. The example names are choices in the installation record, not entry-name conventions:
+
+```bash
+set +x
+set -euo pipefail
+REQUIRED_INPUTS=(keycloak-admin-username keycloak-admin-password)
+test "${#REQUIRED_INPUTS[@]}" -gt 0
+for INPUT in "${REQUIRED_INPUTS[@]}"; do
+  export INPUT
+  yq -e '.protectedInputs[strenv(INPUT)] |
+    select(.owner != null) | select(.purpose != null) | select(.credential != null)' "$VALUES" >/dev/null || exit 1
+done
+```
+
+To select candidates for one owner/consumer, use its explicit reference, then compare the result with the package operation's required set above. This lists binding names only; it is not permission to retrieve every input owned by a service:
+
+```bash
+export INPUT_OWNER_KIND=service INPUT_OWNER_ID=keycloak
+yq -o=json '.protectedInputs' "$VALUES" |
+  jq -r --arg kind "$INPUT_OWNER_KIND" --arg id "$INPUT_OWNER_ID" '
+    to_entries[] | select(.value.owner == {kind:$kind,id:$id} or
+      any(.value.consumers[]?; .kind == $kind and .id == $id)) | .key'
+```
+
+For each required file binding, select its name as `INPUT`. Read its explicit source and destination; neither may be inferred:
+
+```bash
+set -euo pipefail
+export INPUT=keycloak-admin-password
+ENTRY=$(yq -er '.protectedInputs[strenv(INPUT)].credential.passEntry' "$VALUES")
+RELATIVE_FILE=$(yq -er '.protectedInputs[strenv(INPUT)].destination.file' "$VALUES")
+STORE=$(yq -er '.credentials.passStore' "$VALUES")
+test "$PASSWORD_STORE_DIR" = "$(dirname "$WORK_DIR")/$STORE"
+FILE="$WORK_DIR/$RELATIVE_FILE"
+# Refuse symlink traversal, including existing parent components.
+PARENT=$(dirname "$FILE")
+while [ "$PARENT" != "$WORK_DIR" ]; do
+  test "$PARENT" != / && test ! -L "$PARENT" || exit 1
+  PARENT=$(dirname "$PARENT")
+done
+```
+
+Run this Bash block; it refuses an existing file, directory or symlink and publishes only a completed decryption:
 
 ```bash
 (
@@ -350,37 +462,29 @@ For one mapped file, set `ENTRY` to its retained pass entry (without `.gpg`) and
 )
 ```
 
-For a mapped directory, set `ENTRY_ROOT` to the retained entry prefix (without a trailing slash) and `DIRECTORY` to its required absolute working directory. This retrieves only encrypted entries beneath that prefix, preserves their relative paths, and removes the private staging directory on any decryption error:
+Repeat the file block only for the operation's explicitly required named bindings. Do not enumerate a pass directory: that could retrieve unrelated inputs and cannot establish completeness. For an environment binding, read the destination and decrypt into that variable without displaying it:
 
 ```bash
-(
-  set +x
-  umask 077
-  test -n "$PASSWORD_STORE_DIR" && test -n "$ENTRY_ROOT" && test -n "$DIRECTORY" || exit 1
-  test -d "$PASSWORD_STORE_DIR/$ENTRY_ROOT" || exit 1
-  test ! -e "$DIRECTORY" && test ! -L "$DIRECTORY" || exit 1
-  mkdir -p "$(dirname "$DIRECTORY")" || exit 1
-  STAGING=$(mktemp -d "$DIRECTORY.partial.XXXXXX") || exit 1
-  trap 'rm -rf "$STAGING"' EXIT
-  mkdir "$STAGING/content" || exit 1
-  find "$PASSWORD_STORE_DIR/$ENTRY_ROOT" -type f -name '*.gpg' -print0 > "$STAGING/entries" || exit 1
-  test -s "$STAGING/entries" || exit 1
-  while IFS= read -r -d '' ENCRYPTED_FILE; do
-    ENTRY=${ENCRYPTED_FILE#"$PASSWORD_STORE_DIR/"}
-    RELATIVE_FILE=${ENTRY#"$ENTRY_ROOT/"}
-    RELATIVE_FILE=${RELATIVE_FILE%.gpg}
-    mkdir -p "$(dirname "$STAGING/content/$RELATIVE_FILE")" || exit 1
-    PASSWORD_STORE_DIR="$PASSWORD_STORE_DIR" pass show "${ENTRY%.gpg}" > "$STAGING/content/$RELATIVE_FILE" || exit 1
-  done < "$STAGING/entries"
-  test ! -e "$DIRECTORY" && test ! -L "$DIRECTORY" || exit 1
-  mv -n "$STAGING/content" "$DIRECTORY" || exit 1
-  test ! -d "$STAGING/content" || exit 1
-)
+set +x
+set -euo pipefail
+export INPUT=dns-administration
+ENTRY=$(yq -er '.protectedInputs[strenv(INPUT)].credential.passEntry' "$VALUES")
+DESTINATION=$(yq -er '.protectedInputs[strenv(INPUT)].destination.environment' "$VALUES")
+STORE=$(yq -er '.credentials.passStore' "$VALUES")
+test "$PASSWORD_STORE_DIR" = "$(dirname "$WORK_DIR")/$STORE"
+SECRET_VALUE=$(PASSWORD_STORE_DIR="$PASSWORD_STORE_DIR" pass show "$ENTRY") || exit 1
+printf -v "$DESTINATION" '%s' "$SECRET_VALUE"
+export "$DESTINATION"
+unset SECRET_VALUE
 ```
+
+Unset that variable when the operation is finished. Bindings without destinations identify retained administrator/recovery inputs; use their explicit reference through the owning native interface, not a guessed working file. File/environment credential references retain the independently supplied-input path: obtain the declared protected file or variable from its custodian instead of assuming a pass entry.
+
+For standalone operation without an installation repository or pass, supply the protected files and environment variables named by the selected package directly. The package's own procedure remains complete; no inventory binding, README fallback or two-store convention is required for that independent path.
 
 Continue only after the block succeeds; a failed decryption leaves no partial target. Existing working copies require an explicit replacement/disposal decision, not an overwrite switch. Verify required files through the owning package without displaying their contents. Remove unneeded working copies under the installation's custody decision; leaving direnv does not delete them.
 
-In [public-profile mode](#optional-pass-backed-public-profiles), do **not** retrieve an ExecCredential entry into a kubeconfig file: the retained profile is native public configuration, and Kubernetes invokes `pass` directly for authentication. Full secret kubeconfigs and supplied protected files retain their separate supported path.
+In [public-profile mode](#optional-pass-backed-public-profiles), do **not** retrieve an ExecCredential entry into a kubeconfig file: inline `kubeconfig.access` contains the public inputs, and Kubernetes invokes `pass` directly for authentication. Complete supplied kubeconfigs retain their independent supported path. Public `certificateAuthorities` bundles and `serviceAccess` SSH host keys derive native trust files through Base activation without decrypting secrets.
 
 ## Retrieve installation repositories
 
@@ -473,7 +577,7 @@ git clone --branch "$SECRETS_BRANCH" --single-branch "$SECRETS_REMOTE" "$PASSWOR
 export PASSWORD_STORE_DIR
 ```
 
-Continue only after both clones succeed. Existing destinations are not overwritten or adopted; inspect them before deciding how to resume, preserving any successful clone if a later step failed. Keep plaintext working files out of both repositories. Review the retained loaders, public profiles and SSH configuration before enabling them, then use [daily operation](#daily-operation) and [scoped protected-input retrieval](#retrieve-protected-inputs). Independently retained repositories, artifacts, backup history, keys and access must survive the covered failure; remotes on the installation's own host do not establish host-loss protection.
+Continue only after both clones succeed. Existing destinations are not overwritten or adopted; inspect them before deciding how to resume, preserving any successful clone if a later step failed. Keep plaintext working files out of both repositories. Review the retained root loader and inventory access bindings before enabling them. Base activation derives public access files; [reconstruct working selectors](https://github.com/bartlapp/base-k3s/blob/main/README.md#reconstruct-working-selectors) from YAML if they were not retained, without provisioning anything. Then use [daily operation](#daily-operation) and [scoped protected-input retrieval](#retrieve-protected-inputs). Independently retained repositories, artifacts, backup history, keys and access must survive the covered failure; remotes on the installation's own host do not establish host-loss protection.
 
 ## Change an operator's access
 
