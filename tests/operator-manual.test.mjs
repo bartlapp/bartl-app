@@ -266,6 +266,13 @@ test('native OpenSSH aliases select only the active installation and fail closed
   assert.doesNotMatch(configs[1], /UserKnownHostsFile|HostKeyAlgorithms|BatchMode/);
   assert.match(section('Native installation SSH'), /first interactive connection/);
   assert.match(section('Native installation SSH'), /before running checks with `BatchMode=yes`/);
+  assert.match(section('Native installation SSH'), /For every installation, SSH uses Trust on First Use \(TOFU\)/);
+  assert.match(section('Native installation SSH'), /accept the first presented host key/);
+  assert.match(section('Native installation SSH'), /No independent console or fingerprint channel is required/);
+  assert.match(section('Native installation SSH'), /does not exclude a man-in-the-middle attack/);
+  assert.match(section('Native installation SSH'), /changed-key warning must stop/);
+  assert.match(section('Native installation SSH'), /Never automatically remove or reset an existing entry/);
+  assert.match(section('Native installation SSH'), /`BatchMode=yes` and `StrictHostKeyChecking=yes`/);
   assert.doesNotMatch(selected, /^proxycommand \/usr\/bin\/false$/m);
   for (const output of [effective('c1n1'), effective('c1n1', `${path}/other/ssh.config`), effective('c2n3', alias)]) {
     assert.match(output, /^hostname installation-alias-unavailable\.invalid$/m);
@@ -277,7 +284,9 @@ test('native OpenSSH aliases select only the active installation and fail closed
 test('Forgejo reference bootstraps ordinary SSH trust before batch checks without key exports', t => {
   const forgejo = readFileSync(join(root, 'docs/reference-installation/forgejo.md'), 'utf8');
   const verification = readFileSync(join(root, 'docs/reference-installation/verification.md'), 'utf8');
-  assert.match(forgejo, /cat \/data\/data\/ssh\/forgejo\.ed25519\.pub \| ssh-keygen -lf \/dev\/stdin/);
+  assert.match(forgejo, /Operator manual's global TOFU procedure/);
+  assert.match(verification, /accept the first presented host key/);
+  assert.doesNotMatch(forgejo + verification, /cat \/data\/data\/ssh\/forgejo\.ed25519\.pub|authenticated cluster observation/);
   assert.doesNotMatch(forgejo + verification, /UserKnownHostsFile|forgejo-host-key\.pub|host-key\.pub|> known_hosts/);
   assert.match(verification, /BatchMode=yes -o StrictHostKeyChecking=yes/);
   const bootstrap = verification.match(/env -u GIT_SSH_COMMAND git -c core\.sshCommand=.*\\\n  ls-remote .*$/m)?.[0];

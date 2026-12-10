@@ -66,7 +66,7 @@ source client.env
 
 ## Create data before recovery
 
-The first SSH check below deliberately runs interactively. Compare its fingerprint with the [authenticated cluster observation](forgejo.md#provide-actual-ssh-reachability) before accepting. A stores trust only in its operator's normal `~/.ssh/known_hosts`; subsequent Git checks use batch mode and refuse unknown or changed keys. Do not copy host-key or known_hosts files into the test directory.
+The first SSH check below deliberately runs interactively. Match the hostname and port with the [prepared Forgejo endpoint](forgejo.md#provide-actual-ssh-reachability), then accept the first presented host key using the [Operator manual's global TOFU procedure](../operator-workstation.md#native-installation-ssh). A stores trust only in its operator's normal `~/.ssh/known_hosts`; subsequent Git checks use batch mode and refuse unknown or changed keys. Do not copy host-key or known_hosts files into the test directory.
 
 ```bash
 forgejo_api --json '{"name":"reference","private":true,"auto_init":false,"default_branch":"main"}' \
@@ -173,7 +173,7 @@ forgejo_api "$FORGEJO_URL/api/v1/repos/reference-admin/reference/releases/tags/v
   jq -e '.name=="Reference release"'
 ```
 
-Use A's previously verified ordinary known_hosts entry; do not accept a new key after recovery. The SSH clone below must authenticate the preserved Forgejo server identity without a prompt or any exported host-key comparison file.
+Use A's previously accepted ordinary known_hosts entry; do not accept a new key after recovery. The SSH clone below must authenticate the preserved Forgejo server identity without a prompt or any exported host-key comparison file.
 
 ```bash
 GIT_LFS_SKIP_SMUDGE=1 git clone \

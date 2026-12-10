@@ -59,13 +59,9 @@ hcloud firewall describe "$FIREWALL"
 hcloud firewall add-rule "$FIREWALL" --direction in --protocol tcp --port 30222 \
   --source-ips "$ADMIN_IP/32,$A_IP/32"
 kubectl --kubeconfig "$KB" -n forgejo get service forgejo-ssh -o wide
-POD=$(kubectl --kubeconfig "$KB" -n forgejo get pod -l forgejo.bartl.sh/role=app \
-  -o jsonpath='{.items[0].metadata.name}')
-kubectl --kubeconfig "$KB" -n forgejo exec "$POD" -- \
-  cat /data/data/ssh/forgejo.ed25519.pub | ssh-keygen -lf /dev/stdin
 ```
 
-If a matching rule exists, verify it rather than adding another. Compare this fingerprint obtained through authenticated cluster access with the prompt on A's first interactive Forgejo SSH connection below; do not export a public-key copy or trust an unauthenticated scan. Forgejo's server-owned private SSH identity remains application state and must survive backup and recovery.
+If a matching rule exists, verify it rather than adding another. A's first interactive Forgejo SSH connection below follows the [Operator manual's global TOFU procedure](../operator-workstation.md#native-installation-ssh) for the intended endpoint. Forgejo's server-owned private SSH identity remains application state and must survive backup and recovery.
 
 ## Prepare Forgejo test inputs on A
 
