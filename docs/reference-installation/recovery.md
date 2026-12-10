@@ -10,12 +10,12 @@ Use the [test TLS profile and trust prerequisites](README.md#test-tls-profile) b
 
 This chapter executes the complete reference exercise. It combines a planned replacement with additional qualification of ordinary lifecycle behavior and captured content. It is not the minimum recipe for every replacement.
 
-| Purpose | Sections and handoffs |
-| --- | --- |
-| Planned replacement | Retain coordination inputs, prepare the target, withdraw source writes, capture final state, retire B, reconstruct on restricted C, verify useful behavior and activate dependencies before consumers. These steps use the owning package procedures. |
-| Additional source lifecycle qualification | [Exercise source operation before interruption](#exercise-source-operation-before-interruption), including restart without backup access and retained Restic reinstall. The blocks retain their own comparison inputs and restore scheduling before target preparation. |
-| Additional target lifecycle qualification | [Reinstall Forgejo with retained state](#reinstall-forgejo-with-retained-state). This adds another authorized interruption after successful reconstruction; replacement itself does not require reinstalling the new target. |
-| Detailed backup-content qualification | [Forgejo readback](#read-new-work-from-the-subsequent-backup-on-a) and [Paperless readback](#read-paperless-new-work-from-the-subsequent-backup). Synthetic records and native archive inspection check the captured content beyond the application's useful-behavior checks. |
+| Purpose                                   | Sections and handoffs                                                                                                                                                                                                                                                         |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Planned replacement                       | Retain coordination inputs, prepare the target, withdraw source writes, capture final state, retire B, reconstruct on restricted C, verify useful behavior and activate dependencies before consumers. These steps use the owning package procedures.                         |
+| Additional source lifecycle qualification | [Exercise source operation before interruption](#exercise-source-operation-before-interruption), including restart without backup access and retained Restic reinstall. The blocks retain their own comparison inputs and restore scheduling before target preparation.       |
+| Additional target lifecycle qualification | [Reinstall Forgejo with retained state](#reinstall-forgejo-with-retained-state). This adds another authorized interruption after successful reconstruction; replacement itself does not require reinstalling the new target.                                                  |
+| Detailed backup-content qualification     | [Forgejo readback](#read-new-work-from-the-subsequent-backup-on-a) and [Paperless readback](#read-paperless-new-work-from-the-subsequent-backup). Synthetic records and native archive inspection check the captured content beyond the application's useful-behavior checks. |
 
 Run the entire sequence for this reference qualification. In particular, Forgejo readback consumes the post-reinstall receipt and test data; do not skip reinstall and then execute that dependent block. For ordinary operation, use the [Operator manual's replacement sequence](../operator-workstation.md#operate-and-hand-over-an-installation) and package procedures instead of selectively executing this lab script. Final capture, useful-result checks and safe production activation remain required there; the extra outage, uninstall/reinstall and synthetic archive inspections are not ordinary recovery prerequisites.
 
@@ -41,12 +41,12 @@ mkdir -p "$WORK_DIR/evidence"
 
 Keep the same installation root and `VALUES` when a package example selects its root. Substitute the following choices at the named package setup steps, rather than executing an example assignment and correcting it afterwards:
 
-| Package procedure | Source | Replacement choices |
-| --- | --- | --- |
-| Keycloak RECOVERY, step 1 | `SOURCE_DEPLOYMENT=keycloak`, `SOURCE_DIR=$KC_SOURCE_DIR` | `TARGET_DEPLOYMENT=keycloak-replacement`, `TARGET_PACKAGE=keycloak-replacement`, `TARGET_CLUSTER=cluster-3`, `TARGET_NAMESPACE=keycloak-green` |
-| Forgejo, replacement acquisition / Prepare the replacement | `SOURCE_DEPLOYMENT=forgejo`, `SOURCE_DIR=$FJ_SOURCE_DIR` | `TARGET_PACKAGE=forgejo-replacement`, `DEPLOYMENT=forgejo-replacement`, `TARGET_CLUSTER=cluster-3`, `TARGET_NAMESPACE=forgejo-green`; use the acquired package's native default |
+| Package procedure                                                   | Source                                                     | Replacement choices                                                                                                                                                                   |
+| ------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Keycloak RECOVERY, step 1                                           | `SOURCE_DEPLOYMENT=keycloak`, `SOURCE_DIR=$KC_SOURCE_DIR`  | `TARGET_DEPLOYMENT=keycloak-replacement`, `TARGET_PACKAGE=keycloak-replacement`, `TARGET_CLUSTER=cluster-3`, `TARGET_NAMESPACE=keycloak-green`                                        |
+| Forgejo, replacement acquisition / Prepare the replacement          | `SOURCE_DEPLOYMENT=forgejo`, `SOURCE_DIR=$FJ_SOURCE_DIR`   | `TARGET_PACKAGE=forgejo-replacement`, `DEPLOYMENT=forgejo-replacement`, `TARGET_CLUSTER=cluster-3`, `TARGET_NAMESPACE=forgejo-green`; use the acquired package's native default       |
 | Paperless, replacement acquisition / Prepare the independent target | `SOURCE_DEPLOYMENT=paperless`, `SOURCE_DIR=$PL_SOURCE_DIR` | `TARGET_PACKAGE=paperless-replacement`, `DEPLOYMENT=paperless-replacement`, `TARGET_CLUSTER=cluster-3`, `TARGET_NAMESPACE=paperless-green`; use the acquired package's native default |
-| Restic, Resume an existing deployment | Enter `$RESTIC_DIR`, then resume | No replacement; retain the recorded package, claim, repositories and credentials |
+| Restic, Resume an existing deployment                               | Enter `$RESTIC_DIR`, then resume                           | No replacement; retain the recorded package, claim, repositories and credentials                                                                                                      |
 
 Choose/check unused deployment keys **at the package's creation step**. The table's package names are fallback keys for a different artifact; keep the package procedure's resolved existing key when the chart and version already match. Do not precreate deployment/package entries and then rerun that creation block. On resumption after successful preparation, use recorded entries and resume at the next unfinished step; namespace/Secret/claim creation is not a retry interface.
 
@@ -288,7 +288,7 @@ On resumption, inspect/verify already matching rules rather than adding duplicat
 
 In the original Keycloak shell, continue at [RECOVERY step 3](https://github.com/bartlapp/bartl-keycloak/blob/main/RECOVERY.md#3-prepare-independent-target-access-storage-and-credentials), then step 4, pausing before [restricted acceptance step 5](https://github.com/bartlapp/bartl-keycloak/blob/main/RECOVERY.md#5-accept-under-restricted-access) for the firewall checkpoint below. For a fresh shell, restore the retained source/target variables from step 1 and the recorded target package/version; skip creation and all source API calls. `SOURCE_DIR` is `$KC_SOURCE_DIR`, `TARGET_DIR` is `$KC_TARGET_DIR`, and the expected final point comes from `evidence/keycloak-final-backup.json`. Restore that unchanged receipt to the source directory only if the retained copy is missing; never replace it with a newer target receipt.
 
-The package owns Keycloak DNS read/update and authoritative/public checks. Use this installation's `DNS_ZONE`; move only its inspected Keycloak record from B to C through the package's deSEC procedure. Do not update it again with a generic hostname loop. Require automatic reconstruction of the exact final point, current-generation Ready, independent PVC UIDs/backing volumes, retained issuer/realm/client/user identity, trusted TLS and the package's restricted browser/write/read checks. Preserve new target database passwords independently; retain native recovery administrator and repository keys, not new bootstrap identity.
+At Keycloak's DNS boundary, use the [hosting.de hostname checkpoint](#move-a-consumer-hostname) below for its inspected record only, then return to the package's authoritative/public checks. Do not execute an older package's provider-specific DNS write or update it again through a generic hostname loop. Require automatic reconstruction of the exact final point, current-generation Ready, independent PVC UIDs/backing volumes, retained issuer/realm/client/user identity, trusted TLS and the package's restricted browser/write/read checks. Preserve new target database passwords independently; retain native recovery administrator and repository keys, not new bootstrap identity.
 
 Keep ingress disabled through step 4 and its separate Certificate preparation. The firewall is already restricted before step 5 enables Keycloak's maintenance route. Do not copy source TLS Secrets or change the retained staging issuer.
 
@@ -601,7 +601,9 @@ Only after all restricted acceptance and subsequent-backup checks pass:
      hcloud firewall add-rule "$C_FIREWALL" --direction in --protocol tcp --port "$port" --source-ips 0.0.0.0/0,::/0
    done
    ```
+
    These web ports are shared by all three applications. This also exposes accepted Forgejo HTTP, while Paperless's review route still restricts it. Every consumer's restricted acceptance and subsequent-backup readback must pass before this mutation. DNS-01 renewal remains independent of this access change. Use the declared HTTPS endpoints for application access and verify ordinary Keycloak login.
+
 3. In the Forgejo terminal execute **Activate the replacement** with `SOURCE_DIR=$FJ_SOURCE_DIR`; its procedure reloads the saved schedule. This reference retains administrator/A-only direct SSH; do not broaden it without an explicit decision.
 4. In the Paperless terminal execute only its final activation block with `SOURCE_DIR=$PL_SOURCE_DIR`: remove the operator-owned review route, enable ordinary ingress and restore the saved schedule. Verify native/OIDC login and repeat the retained-data checks over ordinary access.
 
@@ -609,32 +611,37 @@ Require current-generation Ready and useful client access for all applications. 
 
 After all application and scheduled-run checks pass, continue with [cleanup](README.md#cleanup).
 
-
 ## Move a consumer hostname
 
-Use this checkpoint at Paperless's or Forgejo's DNS boundary after source retirement and target preparation. In the infrastructure terminal set `HOST` to the package's declared hostname. Keycloak uses its own DNS procedure; Restic stays on A.
+Use this checkpoint at Keycloak's, Paperless's or Forgejo's DNS boundary after source retirement and target preparation. In the infrastructure terminal set `HOST` to the package's declared hostname, then return to that package's acceptance sequence. Restic stays on A.
 
 ```bash
 source "$WORK_DIR/operations/workstation.env"
 : "${HOST:?Select the application hostname}"
-subname=${HOST%."$DNS_ZONE"}
-test "$subname.$DNS_ZONE" = "$HOST"
-desec "$DNS_API/rrsets/$subname/A/" > "$WORK_DIR/operations/moving-rrset.json"
-jq . "$WORK_DIR/operations/moving-rrset.json"
+case "$HOST" in *."$DNS_ZONE") ;; *) exit 1 ;; esac
+hostingde_records | jq --arg host "$HOST" '
+  [.[] | select(.name == $host and (.type == "A" or .type == "AAAA" or .type == "CNAME"))]' \
+  > "$WORK_DIR/operations/moving-records.json"
+jq . "$WORK_DIR/operations/moving-records.json"
 ```
 
 Confirm this is the installation-owned RRset. If it already points to C, skip the update and verify resolution. If it points only to B, preserve its TTL and update only that RRset:
 
 ```bash
-jq -e --arg ip "$B_IP" '.records == [$ip]' "$WORK_DIR/operations/moving-rrset.json"
-desec --request PATCH "$DNS_API/rrsets/$subname/A/" \
-  --json "$(jq -nc --arg ip "$C_IP" '{records:[$ip]}')"
+jq -e --arg ip "$B_IP" 'length == 1 and .[0].type == "A" and .[0].content == $ip' \
+  "$WORK_DIR/operations/moving-records.json" >/dev/null
+jq --arg zone "$DNS_ZONE" --arg ip "$C_IP" '
+  {zoneName:$zone,recordsToAdd:[],recordsToDelete:[],
+    recordsToModify:map({id,name,type,ttl,content:$ip})}' \
+  "$WORK_DIR/operations/moving-records.json" | hostingde recordsUpdate
 ```
 
-Any other address or ownership conflict stops the move. Confirm C at the provider, then retain it and verify DNS:
+Any other address or ownership conflict stops the move. Wait for the zone to be active after a pending update. Confirm C at the provider, then retain it and verify DNS:
 
 ```bash
-desec "$DNS_API/rrsets/$subname/A/" | jq -e --arg ip "$C_IP" '.records == [$ip]'
+hostingde_records | jq -e --arg host "$HOST" --arg ip "$C_IP" '
+  [.[] | select(.name == $host and (.type == "A" or .type == "AAAA" or .type == "CNAME"))] |
+  length == 1 and .[0].type == "A" and .[0].content == $ip'
 HOST="$HOST" IP="$C_IP" yq -i '.operations.dns[strenv(HOST)].address = strenv(IP)' "$VALUES"
 for resolver in $(dig +short "$DNS_ZONE" NS); do
   dig @"$resolver" "$HOST" A +norecurse +noall +comments +answer

@@ -546,9 +546,10 @@ test('TLS selections retain explicit issuer and provider inputs without filling 
   const record = application();
   record.tls = { primary: { cluster: 'base',
     issuer: { name: 'issuer', server: 'https://acme.example/directory', accountSecret: 'account', dnsZones: ['example.com'] },
-    webhook: { provider: 'desec', release: 'dns-webhook', namespace: 'system',
-      chart: 'oci://registry.example/webhook', version: '1.2.3', groupName: 'acme.example.com',
-      solverName: 'desec', credentialSecret: 'dns', credentialKeys: { token: 'token' } } } };
+    webhook: { provider: 'hostingde', release: 'dns-webhook', namespace: 'system',
+      chart: 'cert-manager-lego-webhook', repository: 'https://yxwuxuanl.github.io/cert-manager-lego-webhook/',
+      version: '1.6.2', groupName: 'lego.dns-solver',
+      solverName: 'lego-solver', credentialSecret: 'dns', credentialKeys: { apiKey: 'HOSTINGDE_API_KEY' } } } };
   const before = structuredClone(record);
   valid(record);
   assert.deepEqual(record, before);
@@ -558,15 +559,36 @@ test('TLS selections retain explicit issuer and provider inputs without filling 
     r => { delete r.tls.primary.webhook.version; },
     r => { r.tls.primary.webhook.credentialKeys = {}; },
     r => { r.tls.primary.webhook.credentialKeys = { publicKey: 'public', secretKey: 'private' }; },
+    r => { r.tls.primary.webhook.provider = 'other'; },
+    r => { r.tls.primary.webhook.credentialKeys.apiKey = 'WRONG_KEY'; },
+    r => { r.tls.primary.webhook.credentialSecret = 'account'; },
+    r => { r.tls.primary.webhook.apiUrl = 'https://dns.example/api'; },
+    r => { r.tls.primary.webhook.provider = 'desec'; },
     r => { r.tls.primary.webhook.provider = 'united-domains'; },
+    r => { delete r.tls.primary.webhook.repository; },
+    r => { r.tls.primary.webhook.version = '1.6.3'; },
+    r => { r.tls.primary.webhook.groupName = 'other.example'; },
+    r => { r.tls.primary.webhook.solverName = 'other'; },
+    r => { r.tls.primary.webhook.imageTag = 'unreviewed'; },
   ]) {
     const changed = structuredClone(record); change(changed);
     assert.equal(validateInstallation(changed).valid, false);
   }
-  record.tls.primary.webhook = { ...record.tls.primary.webhook, provider: 'united-domains',
-    apiUrl: 'https://dns.example/api', zoneName: 'example.com',
-    credentialKeys: { publicKey: 'public', secretKey: 'private' } };
+});
+
+test('hosting.de DNS references retain runtime credential custody without a TLS requirement', () => {
+  const record = identity();
+  record.credentials = { passStore: 'installation-secrets' };
+  record.providers = { dns: { type: 'hostingde', scope: { zone: 'example.org' },
+    credentials: { passEntry: 'providers/dns-runtime' } } };
+  record.dns = { root: 'example.org', provider: 'dns' };
+  record.operations = { dns: { 'app.example.org': { type: 'A', address: '192.0.2.10', ttl: 300, provider: 'dns', ownership: 'managed' } } };
   valid(record);
+  for (const type of ['desec', 'united-domains']) {
+    const changed = structuredClone(record);
+    changed.providers.dns.type = type;
+    assert.equal(validateInstallation(changed).valid, false);
+  }
 });
 
 test('Proxmox host facts remain typed optional observations', () => {

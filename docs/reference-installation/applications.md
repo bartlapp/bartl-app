@@ -67,7 +67,6 @@ current_condition "$KA" backup resticapplication/backup-restic Ready
 
 Require certificate-verified HTTPS under the selected test trust and authenticated backup/recovery through the package procedure. Both use the same repository-scoped append-only account and native locks. Destructive maintenance uses separately protected filesystem access. A survives this exercise but is not an independent secondary backup: its loss is outside the claim.
 
-
 ## Verify a repository from A
 
 Start in the workstation's selected Restic deployment after that repository is admitted. For each newly selected repository, supply only its scoped verification inputs to A. Choose `REPOSITORY` once; subsequent checks derive its URL from Restic's declaration:
@@ -195,24 +194,29 @@ Run this workstation checkpoint separately when each package has rendered its ho
 ```bash
 source "$WORK_DIR/operations/workstation.env"
 : "${HOST:?Set the package-declared hostname}" "${IP:?Set its selected ingress address}"
-DNS_SUBNAME=${HOST%."$DNS_ZONE"}
-test "$DNS_SUBNAME.$DNS_ZONE" = "$HOST"
-desec "$DNS_API/"
-desec "$DNS_API/rrsets/" | jq .
-DNS_TTL=$(desec "$DNS_API/" | jq -er '.minimum_ttl')
+case "$HOST" in *."$DNS_ZONE") ;; *) exit 1 ;; esac
+hostingde_zone
+hostingde_records > "$WORK_DIR/operations/dns-records.json"
+jq --arg host "$HOST" '[.[] | select(.name == $host)]' "$WORK_DIR/operations/dns-records.json"
 ```
 
-Reuse a matching A record. For an absent authorized name only:
+Reuse a matching exclusive A record and its existing TTL. For an absent authorized name only, choose its TTL once (300 seconds here); the guard refuses any existing A, AAAA or CNAME at that name:
 
 ```bash
-desec --request POST "$DNS_API/rrsets/" --json \
-  "$(jq -nc --arg name "$DNS_SUBNAME" --arg ip "$IP" --argjson ttl "$DNS_TTL" \
-    '{subname:$name,type:"A",ttl:$ttl,records:[$ip]}')"
+DNS_TTL=300
+jq -e --arg host "$HOST" 'all(.[]; .name != $host or
+  (.type != "A" and .type != "AAAA" and .type != "CNAME"))' "$WORK_DIR/operations/dns-records.json" >/dev/null
+jq -nc --arg zone "$DNS_ZONE" --arg name "$HOST" --arg ip "$IP" --argjson ttl "$DNS_TTL" \
+  '{zoneName:$zone,recordsToAdd:[{name:$name,type:"A",ttl:$ttl,content:$ip}],
+    recordsToModify:[],recordsToDelete:[]}' | hostingde recordsUpdate
 ```
 
-Inspect conflicts, including AAAA, before proceeding. An uncertain response requires a live read, not a blind write retry. For a reused record, read its TTL from the provider instead of replacing it. Retain the run's confirmed address and verify resolution:
+Inspect conflicts, including AAAA, before proceeding. An uncertain response requires a live read, not a blind write retry. Wait for the zone to become active after a pending update. For a reused record, read its TTL from the provider instead of replacing it. Require the exact intended address and retain its observed TTL:
 
 ```bash
+DNS_TTL=$(hostingde_records | jq -er --arg host "$HOST" --arg ip "$IP" '
+  [.[] | select(.name == $host and (.type == "A" or .type == "AAAA" or .type == "CNAME"))] |
+  select(length == 1 and .[0].type == "A" and .[0].content == $ip) | .[0].ttl')
 HOST="$HOST" IP="$IP" DNS_TTL="$DNS_TTL" yq -i '.operations.dns[strenv(HOST)] = {
   "type":"A", "address":strenv(IP), "ttl":env(DNS_TTL)
 }' "$VALUES"

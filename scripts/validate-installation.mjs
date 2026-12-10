@@ -159,8 +159,7 @@ function validateReferences(record, errors) {
   for (const [id, selection] of Object.entries(record.tls ?? {})) {
     const path = pointer('tls', id), webhook = selection.webhook;
     reference('clusters', selection.cluster, `${path}/cluster`);
-    if (webhook.provider === 'united-domains' && (!webhook.apiUrl || !webhook.zoneName || !webhook.credentialKeys.publicKey)) fail(`${path}/webhook`, 'united-domains requires API URL, zone name and public/secret key selectors');
-    if (webhook.provider === 'desec' && !webhook.credentialKeys.token) fail(`${path}/webhook`, 'deSEC requires a token key selector');
+    if (webhook.credentialSecret === selection.issuer.accountSecret) fail(`${path}/webhook/credentialSecret`, 'DNS credential and ACME account must use distinct Secrets');
   }
   const claims = new Set();
   for (const [id, claim] of Object.entries(record.storage ?? {})) {
@@ -209,7 +208,7 @@ function validateReferences(record, errors) {
       } catch { fail(`${path}/access/certificateAuthorityData`, 'Expected base64-encoded public PEM certificates only'); }
     }
   }
-  if (record.dns?.provider) providerType(record.dns.provider, 'desec', '/dns/provider');
+  if (record.dns?.provider) providerType(record.dns.provider, 'hostingde', '/dns/provider');
   for (const [providerId, provider] of Object.entries(record.providers ?? {})) {
     credential(provider.credentials, pointer('providers', providerId, 'credentials'));
   }
@@ -336,7 +335,7 @@ function validateReferences(record, errors) {
     }
   }
   for (const [name, entry] of Object.entries(record.operations?.dns ?? {})) {
-    if (entry.provider) providerType(entry.provider, 'desec', pointer('operations', 'dns', name, 'provider'));
+    if (entry.provider) providerType(entry.provider, 'hostingde', pointer('operations', 'dns', name, 'provider'));
   }
 }
 

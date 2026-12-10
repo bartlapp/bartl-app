@@ -41,7 +41,7 @@
       "properties": {
         "root": {
           "description": "DNS base domain for application endpoint derivation, not the customer or installation ID. The operator selects an authorized domain; packages derive their own hostnames. DNS names must not collide with other installations using that namespace. This need not equal the provider's delegated zone, and the schema neither derives it nor verifies DNS control.",
-          "examples": ["acme.fke.systems"],
+          "examples": ["lab.example.org"],
           "type": "string",
           "minLength": 1
         },
@@ -311,25 +311,20 @@
         },
         "webhook": {
           "type": "object", "additionalProperties": false,
-          "required": ["provider", "release", "namespace", "chart", "version", "groupName", "solverName", "credentialSecret", "credentialKeys"],
+          "required": ["provider", "release", "namespace", "chart", "repository", "version", "groupName", "solverName", "credentialSecret", "credentialKeys"],
           "properties": {
-            "provider": { "enum": ["desec", "united-domains"] },
+            "provider": { "const": "hostingde" },
             "release": { "$ref": "#/definitions/identifier" },
             "namespace": { "$ref": "#/definitions/identifier" },
-            "chart": { "$ref": "#/definitions/text" },
-            "repository": { "type": "string", "format": "uri", "pattern": "^https://" },
-            "version": { "$ref": "#/definitions/text" },
-            "imageTag": { "$ref": "#/definitions/text" },
-            "groupName": { "type": "string", "format": "hostname" },
-            "solverName": { "$ref": "#/definitions/text" },
-            "apiUrl": { "type": "string", "format": "uri", "pattern": "^https://" },
-            "zoneName": { "type": "string", "format": "hostname" },
+            "chart": { "const": "cert-manager-lego-webhook" },
+            "repository": { "const": "https://yxwuxuanl.github.io/cert-manager-lego-webhook/" },
+            "version": { "const": "1.6.2" },
+            "groupName": { "const": "lego.dns-solver" },
+            "solverName": { "const": "lego-solver" },
             "credentialSecret": { "$ref": "#/definitions/identifier" },
             "credentialKeys": {
-              "oneOf": [
-                { "type": "object", "additionalProperties": false, "required": ["token"], "properties": { "token": { "$ref": "#/definitions/text" } } },
-                { "type": "object", "additionalProperties": false, "required": ["publicKey", "secretKey"], "properties": { "publicKey": { "$ref": "#/definitions/text" }, "secretKey": { "$ref": "#/definitions/text" } } }
-              ]
+              "type": "object", "additionalProperties": false, "required": ["apiKey"],
+              "properties": { "apiKey": { "const": "HOSTINGDE_API_KEY" } }
             }
           }
         }
@@ -571,7 +566,7 @@
           ],
           "properties": {
             "type": {
-              "const": "desec"
+              "const": "hostingde"
             },
             "scope": {
               "type": "object",
