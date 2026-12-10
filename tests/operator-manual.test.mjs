@@ -194,7 +194,7 @@ printf '\\n' >> "$KUBECTL_LOG"
   assert.deepEqual(calls(), []);
 });
 
-test('reference workstation helper and literal calls retain A/B/C access independently of interactive context', t => {
+test('reference literal workstation helper binds A/B/C access and resolves exactly one DNS zone', t => {
   if (spawnSync('yq', ['--version']).status !== 0) return t.skip('Mike Farah yq v4 required');
   const path = temporary(t);
   const bin = join(path, 'bin');
@@ -210,6 +210,7 @@ test('reference workstation helper and literal calls retain A/B/C access indepen
     ])),
     vms: Object.fromEntries([1, 2, 3].map(index => [`vm-${index}`, { observed: { primaryIPv4: { address: `192.0.2.${index}` } } }])),
     dns: { root: 'example.invalid' },
+    providers: { hetzner: { type: 'hetzner' }, hostingde: { type: 'hostingde', scope: { zone: 'delegated.example.invalid' } } },
   };
   put(values, JSON.stringify(inventory));
   put(join(bin, 'direnv'), `#!/bin/bash
@@ -279,6 +280,41 @@ printf '%s\\n' '{"metadata":{"generation":7},"status":{"observedGeneration":7,"c
       [selectedFile('cluster-3'), contexts['cluster-3'], 'interactive-other'],
     ]);
     assert.equal(statSync(join(path, 'evidence/forgejo-before-reinstall-pvc.json')).isFile(), true);
+    // Execute the complete literal helper, not a copied zone expression. Other
+    // providers must neither supply a zone nor multiply the fallback root.
+    const zoneCases = [
+      ['no selector, two providers', { root: 'example.invalid' }, inventory.providers, 'example.invalid'],
+      ['selected operator provider', { root: 'example.invalid', provider: 'hostingde' }, inventory.providers, 'delegated.example.invalid'],
+      ['selected existing provider without zone', { root: 'example.invalid', provider: 'hetzner' }, inventory.providers, 'example.invalid'],
+      ['selected existing provider with null zone', { root: 'example.invalid', provider: 'hostingde' }, { ...inventory.providers, hostingde: { scope: { zone: null } } }, 'example.invalid'],
+      ['selected zone without fallback root', { provider: 'hostingde' }, inventory.providers, 'delegated.example.invalid'],
+      ['unresolved selected provider', { root: 'example.invalid', provider: 'missing' }, inventory.providers],
+      ['null selected provider', { root: 'example.invalid', provider: null }, inventory.providers],
+      ['empty selected provider', { root: 'example.invalid', provider: '' }, inventory.providers],
+      ['nonstring selected provider', { root: 'example.invalid', provider: ['hostingde'] }, inventory.providers],
+      ['invalid selected provider entry', { root: 'example.invalid', provider: 'hostingde' }, { hostingde: null }],
+      ['missing root without selector', {}, inventory.providers],
+      ['missing selected zone and root', { provider: 'hetzner' }, inventory.providers],
+      ...[null, '', false, 17, [], {}, 'bad zone', 'bad\nzone', 'bad..zone', '-bad.zone'].map(zone => [
+        `malformed root ${JSON.stringify(zone)}`, { root: zone }, inventory.providers,
+      ]),
+      ...['', false, 17, [], {}, 'bad zone', 'bad\nzone', 'bad..zone'].map(zone => [
+        `malformed selected zone ${JSON.stringify(zone)}`, { root: 'example.invalid', provider: 'hostingde' },
+        { ...inventory.providers, hostingde: { scope: { zone } } },
+      ]),
+    ];
+    for (const [label, dns, providers, expected] of zoneCases) {
+      put(values, JSON.stringify({ ...inventory, dns, providers }));
+      put(log);
+      const result = run(`set -euo pipefail\n${preparation}\nprintf '%s\\n' "$DNS_ZONE"\n`, env);
+      if (expected === undefined) assert.notEqual(result.status, 0, label);
+      else {
+        success(result);
+        assert.equal(result.stdout, `${expected}\n`, label);
+      }
+      assert.deepEqual(calls(), [], label);
+    }
+    put(values, JSON.stringify(inventory));
     for (const cluster of Object.keys(contexts)) {
       assert.throws(() => statSync(join(path, 'clusters', cluster, 'base/kubeconfig')), /ENOENT/);
       for (const missing of [undefined, '']) {

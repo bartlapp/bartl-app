@@ -271,7 +271,19 @@ export A_VM B_VM C_VM
 A_IP=$(yq -er '.vms[strenv(A_VM)].observed.primaryIPv4.address' "$VALUES")
 B_IP=$(yq -er '.vms[strenv(B_VM)].observed.primaryIPv4.address' "$VALUES")
 C_IP=$(yq -er '.vms[strenv(C_VM)].observed.primaryIPv4.address' "$VALUES")
-DNS_ZONE=$(yq -er '.providers[.dns.provider].scope.zone // .dns.root' "$VALUES")
+DNS_ZONE=$(yq -o=json '.' "$VALUES" | jq -er '
+  (if .dns | has("provider") then
+    .dns.provider as $id |
+    if ($id | type != "string" or length == 0) then error("Invalid DNS provider reference")
+    elif (.providers | type != "object" or (has($id) | not)) then error("Unresolved DNS provider reference")
+    elif (.providers[$id] | type != "object") then error("Invalid selected DNS provider")
+    elif .providers[$id].scope.zone == null then .dns.root
+    else .providers[$id].scope.zone end
+  else .dns.root end) |
+  if type == "string" and length > 0 and length <= 254 and
+    (rtrimstr(".") | split(".") | all(.[];
+      length <= 63 and test("^[A-Za-z0-9][A-Za-z0-9-]*$") and test("[A-Za-z0-9]$")))
+  then . else error("A valid DNS zone is required") end') || return 1
 export RESTIC_CONNECTIONS="$WORK_DIR/clusters/cluster-1/applications/restic/restic-connections.yaml"
 export KC_CONNECTIONS="$WORK_DIR/clusters/cluster-2/applications/keycloak/connections.yaml"
 export FORGEJO_CONNECTIONS="$WORK_DIR/clusters/cluster-2/applications/forgejo/forgejo-connections.yaml"
@@ -344,6 +356,8 @@ current_condition() {
 ENV
 source "$WORK_DIR/operations/workstation.env"
 ```
+
+Without `dns.provider`, `DNS_ZONE` is exactly `dns.root`, regardless of other provider entries. With a selected provider ID, it uses only that provider's `scope.zone`, falling back to `dns.root` when the selected provider has no zone. An invalid or unresolved provider reference or malformed effective zone stops helper loading.
 
 The helpers use only `HOSTINGDE_OPERATOR_API_KEY` with the [hosting.de DNS API](https://www.hosting.de/api/#list-records) and stop on incomplete pagination. After a pending update, zone reads wait for `active`, with at most 24 five-second waits (120 seconds plus API request time). Only `pending` and the API's update-time `blocked` state are retried; API errors, missing or different zones and other states fail immediately. A timeout stops the operation without retrying its write. Reread the exact records after activation; after an uncertain response, reconcile by reading, never retry a write blindly. The helpers refuse an empty request or absent operator credential before any HTTP call, even when a certificate runtime key is available.
 
