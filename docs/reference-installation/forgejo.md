@@ -61,11 +61,11 @@ hcloud firewall add-rule "$FIREWALL" --direction in --protocol tcp --port 30222 
 kubectl --kubeconfig "$KB" -n forgejo get service forgejo-ssh -o wide
 POD=$(kubectl --kubeconfig "$KB" -n forgejo get pod -l forgejo.bartl.sh/role=app \
   -o jsonpath='{.items[0].metadata.name}')
-kubectl --kubeconfig "$KB" -n forgejo exec "$POD" -- cat /data/data/ssh/forgejo.ed25519.pub \
-  > "$WORK_DIR/evidence/forgejo-host-key.pub"
+kubectl --kubeconfig "$KB" -n forgejo exec "$POD" -- \
+  cat /data/data/ssh/forgejo.ed25519.pub | ssh-keygen -lf /dev/stdin
 ```
 
-If a matching rule exists, verify it rather than adding another. Trust the SSH key obtained through authenticated cluster access, not an unauthenticated scan.
+If a matching rule exists, verify it rather than adding another. Compare this fingerprint obtained through authenticated cluster access with the prompt on A's first interactive Forgejo SSH connection below; do not export a public-key copy or trust an unauthenticated scan. Forgejo's server-owned private SSH identity remains application state and must survive backup and recovery.
 
 ## Prepare Forgejo test inputs on A
 
@@ -79,8 +79,6 @@ for key in username email password; do
   ssh -F "$WORK_DIR/clusters/cluster-1/base/ssh.config" cluster-1-node1 \
     "cat > /root/bartl-reference/forgejo/bootstrap/$key" < "$SOURCE_DIR/protected/bootstrap/$key"
 done
-ssh -F "$WORK_DIR/clusters/cluster-1/base/ssh.config" cluster-1-node1 \
-  'cat > /root/bartl-reference/forgejo/host-key.pub' < "$WORK_DIR/evidence/forgejo-host-key.pub"
 ```
 
 Once all four source declarations exist, publish nonsecret test-client endpoint exports from the workstation:

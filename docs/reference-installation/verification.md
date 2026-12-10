@@ -59,21 +59,24 @@ export GIT_CONFIG_VALUE_0="Authorization: Basic $(printf 'reference-admin:%s' "$
 export GIT_AUTHOR_NAME='Reference operator' GIT_AUTHOR_EMAIL=reference-admin@example.invalid
 export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
 export GIT_TERMINAL_PROMPT=0
-export GIT_SSH_COMMAND="ssh -i $CLIENT/client-key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$CLIENT/known_hosts"
+export GIT_SSH_COMMAND="ssh -i $CLIENT/client-key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes"
 ENV
 source client.env
 ```
 
 ## Create data before recovery
 
+The first SSH check below deliberately runs interactively. Compare its fingerprint with the [authenticated cluster observation](forgejo.md#provide-actual-ssh-reachability) before accepting. A stores trust only in its operator's normal `~/.ssh/known_hosts`; subsequent Git checks use batch mode and refuse unknown or changed keys. Do not copy host-key or known_hosts files into the test directory.
+
 ```bash
 forgejo_api --json '{"name":"reference","private":true,"auto_init":false,"default_branch":"main"}' \
   "$FORGEJO_URL/api/v1/user/repos" > repository.json
 ssh-keygen -q -t ed25519 -N '' -C reference-client -f client-key
-printf '[%s]:30222 %s\n' "$FORGEJO_HOST" "$(cat host-key.pub)" > known_hosts
 jq -n --rawfile key client-key.pub '{title:"Reference client",key:$key}' > client-key.json
 forgejo_api --data-binary @client-key.json -H 'Content-Type: application/json' \
   "$FORGEJO_URL/api/v1/user/keys" > key-result.json
+env -u GIT_SSH_COMMAND git -c core.sshCommand="ssh -i $CLIENT/client-key -o IdentitiesOnly=yes -o BatchMode=no -o StrictHostKeyChecking=ask" \
+  ls-remote "ssh://git@$FORGEJO_HOST:30222/reference-admin/reference.git"
 forgejo_api --request PUT --json '{"permission":"read"}' \
   "$FORGEJO_URL/api/v1/repos/reference-admin/reference/collaborators/reference-user"
 git clone "$FORGEJO_URL/reference-admin/reference.git" http-client
@@ -170,7 +173,7 @@ forgejo_api "$FORGEJO_URL/api/v1/repos/reference-admin/reference/releases/tags/v
   jq -e '.name=="Reference release"'
 ```
 
-Use the previously verified SSH host key; do not accept a new one. From the workstation, also read C's public host key with `kubectl exec` and compare it with `evidence/forgejo-host-key.pub`, as before recovery.
+Use A's previously verified ordinary known_hosts entry; do not accept a new key after recovery. The SSH clone below must authenticate the preserved Forgejo server identity without a prompt or any exported host-key comparison file.
 
 ```bash
 GIT_LFS_SKIP_SMUDGE=1 git clone \

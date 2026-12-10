@@ -489,8 +489,8 @@ test('typed SSH, storage, issuer and host references reject ambiguity', () => {
   const record = application();
   record.sshAccess = { identities: { admin: { publicKey: 'ssh-ed25519 AAAA', publicKeyFile: 'administrator.pub' } },
     endpoints: { guest: { owner: { kind: 'vm', id: 'node' }, aliases: ['c1n1', 'base-node1'],
-      host: '192.0.2.1', user: 'debian', identity: 'admin', hostKeys: ['ssh-ed25519 AAAA'],
-      configFile: 'clusters/base/base/ssh.config', knownHostsFile: 'clusters/base/base/known_hosts' } } };
+      host: '192.0.2.1', user: 'debian', identity: 'admin',
+      configFile: 'clusters/base/base/ssh.config' } } };
   record.storage = { state: { deployment: 'app', name: 'state', size: '20Gi', accessModes: ['ReadWriteOnce'] } };
   valid(record);
   for (const change of [
@@ -500,9 +500,11 @@ test('typed SSH, storage, issuer and host references reject ambiguity', () => {
     r => { r.storage.state.deployment = 'missing'; },
     r => { r.storage.copy = structuredClone(r.storage.state); },
     r => { r.certificateAuthorities = { bad: { certificates: '-----BEGIN PRIVATE KEY-----', files: ['ca.crt'] } }; },
-    r => { r.serviceAccess = { absent: { ssh: { host: 'git.example', port: 2222, hostKeys: ['ssh-ed25519 AAAA'], knownHostsFile: 'git_known_hosts' } } }; },
+    r => { r.serviceAccess = { app: { ssh: { host: 'git.example', port: 2222 } } }; },
     r => { r.sshAccess.identities.admin.publicKeyFile = 'ssh.config'; },
     r => { r.sshAccess.identities.admin.publicKeyFile = 'ssh.config/child'; },
+    r => { r.sshAccess.endpoints.guest.hostKeys = ['ssh-ed25519 AAAA']; },
+    r => { r.sshAccess.endpoints.guest.knownHostsFile = 'clusters/base/known_hosts'; },
   ]) {
     const changed = structuredClone(record); change(changed);
     assert.equal(validateInstallation(changed).valid, false);
@@ -516,8 +518,8 @@ test('portable generated destinations preserve retained control files and reject
     credential: { passEntry: 'admin/password' }, destination: { file: 'protected/password' } } };
   record.sshAccess = { identities: { admin: { publicKey: 'ssh-ed25519 AAAA', publicKeyFile: 'administrator.pub' } },
     endpoints: { guest: { owner: { kind: 'vm', id: 'node' }, aliases: ['c1n1'],
-      host: '192.0.2.1', user: 'debian', identity: 'admin', hostKeys: ['ssh-ed25519 AAAA'],
-      configFile: 'clusters/base/ssh.config', knownHostsFile: 'clusters/base/known_hosts' } } };
+      host: '192.0.2.1', user: 'debian', identity: 'admin',
+      configFile: 'clusters/base/ssh.config' } } };
   valid(record);
   for (const file of ['.gitignore', 'README.md', 'AGENTS.md', 'INSTALLATION.YAML',
     '.ENVRC', '.GIT/config', '.GITIGNORE', 'nested/Readme.MD', 'nested/Agents.md',
@@ -536,7 +538,7 @@ test('portable generated destinations preserve retained control files and reject
   }
   const shared = structuredClone(record);
   shared.sshAccess.endpoints.second = { ...structuredClone(shared.sshAccess.endpoints.guest),
-    aliases: ['c1n2'], knownHostsFile: 'clusters/base/second_known_hosts' };
+    aliases: ['c1n2'] };
   valid(shared); // Identical spellings intentionally group endpoints in one config.
   shared.sshAccess.endpoints.second.configFile = 'CLUSTERS/BASE/SSH.CONFIG';
   assert.equal(validateInstallation(shared).valid, false, 'case-only config grouping is ambiguous');
@@ -698,8 +700,6 @@ test('inventory metadata avoids package-reserved legacy root keys without renami
     secrets: { url: 'https://git.example/group/secrets.git', branch: 'custody' },
   };
   record.services = { forgejo: {}, restic: { repositories: { archive: {} } } };
-  record.serviceAccess = { forgejo: { ssh: { host: 'git.example', port: 2222,
-    hostKeys: ['ssh-ed25519 AAAA'], knownHostsFile: 'applications/forgejo/known_hosts' } } };
   valid(record);
   assert.equal(packageRoot(record), true);
   assert.equal(packageRoot({ ...record, ssh: record.sshAccess }), false);

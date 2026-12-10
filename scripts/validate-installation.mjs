@@ -154,7 +154,6 @@ function validateReferences(record, errors) {
     if (endpoint.configFile === 'ssh.config') fail(`${path}/configFile`, 'ssh.config is reserved for the generated root includes');
     if (!configs.has(endpoint.configFile)) reserve(`file:${endpoint.configFile}`, `${path}/configFile`);
     configs.add(endpoint.configFile);
-    reserve(`file:${endpoint.knownHostsFile}`, `${path}/knownHostsFile`);
   }
   for (const [id, selection] of Object.entries(record.tls ?? {})) {
     const path = pointer('tls', id), webhook = selection.webhook;
@@ -183,15 +182,6 @@ function validateReferences(record, errors) {
     try { certificatesOnly(authority.certificates); }
     catch { fail(`${path}/certificates`, 'Expected public PEM certificates only'); }
     for (const file of authority.files) reserve(`file:${file}`, `${path}/files`);
-  }
-  for (const [id, access] of Object.entries(record.serviceAccess ?? {})) {
-    const path = pointer('serviceAccess', id);
-    reference('services', id, path);
-    reserve(`file:${access.ssh.knownHostsFile}`, `${path}/ssh/knownHostsFile`);
-    if (access.ssh.publicKeyFile) {
-      if (access.ssh.hostKeys.length !== 1) fail(`${path}/ssh/publicKeyFile`, 'One public-key file requires exactly one host key');
-      reserve(`file:${access.ssh.publicKeyFile}`, `${path}/ssh/publicKeyFile`);
-    }
   }
   const contexts = new Set();
   for (const [id, cluster] of Object.entries(record.clusters ?? {})) {

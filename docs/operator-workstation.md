@@ -288,7 +288,7 @@ Use package commands with their explicit `--context "$KUBE_CONTEXT"` and namespa
 
 ## Native installation SSH
 
-OpenSSH can use the installation's root `ssh.config` directly; no wrapper, Nix configuration or particular operator's workstation is required. In the inventory-backed path Base derives this file, public identity files and pinned host trust from explicit `sshAccess` bindings in `installation.yaml`. Review the inventory and generated native config, its `Match exec` commands and every referenced file before including it. An `Include` grants executable configuration trust even outside the installation's direnv scope. Do not include an unchecked glob of installation repositories or expand an optional environment variable in `Include`: OpenSSH expands it even in an inactive `Match`.
+OpenSSH can use the installation's root `ssh.config` directly; no wrapper, Nix configuration or particular operator's workstation is required. In the inventory-backed path Base derives this file and public identity files from explicit `sshAccess` bindings in `installation.yaml`. Host trust stays in the operator's ordinary `~/.ssh/known_hosts`, not the installation inventory or generated files. Review the inventory and generated native config, its `Match exec` commands and every referenced file before including it. An `Include` grants executable configuration trust even outside the installation's direnv scope. Do not include an unchecked glob of installation repositories or expand an optional environment variable in `Include`: OpenSSH expands it even in an inactive `Match`.
 
 In your native `~/.ssh/config`, add explicit reviewed paths, followed by the alias fallback below. Place them before generic `Host *` defaults so those defaults do not win OpenSSH's first-value selection. Replace the example absolute installation path with the actual retained `WORK_DIR`; add another explicit Include only after reviewing that installation:
 
@@ -301,7 +301,7 @@ Match originalhost c*n* exec "printf '%%s' '%n' | grep -Eq '^c[0-9]+n[0-9]+$'"
 Match all
 ```
 
-The installation file scopes every alias to its own absolute configuration path. This generalized example shows the native semantics; use the actual address, login, authorized public identity and independently verified host-key file retained by the Base access procedure, not these illustrative values:
+The installation file scopes every alias to its own absolute configuration path. This generalized example shows the native semantics; use the actual address, login and authorized public identity retained by the Base access procedure, not these illustrative values:
 
 ```sshconfig
 Match originalhost c1n1 exec "test \"$BARTL_SSH_CONFIG\" = \"/home/operator/bartl/acme/acme-installation/ssh.config\""
@@ -310,9 +310,7 @@ Match originalhost c1n1 exec "test \"$BARTL_SSH_CONFIG\" = \"/home/operator/bart
     IdentityFile /home/operator/bartl/acme/acme-installation/administrator.pub
     IdentitiesOnly yes
     AddKeysToAgent no
-    UserKnownHostsFile /home/operator/bartl/acme/acme-installation/clusters/cluster-1/base/known_hosts
-    HostKeyAlgorithms ssh-ed25519
-    StrictHostKeyChecking yes
+    StrictHostKeyChecking ask
     ProxyCommand none
 Match all
 ```
@@ -327,7 +325,7 @@ env -u BARTL_SSH_CONFIG ssh -G c1n1 | grep -E '^(hostname|proxycommand) '
 ssh c1n1
 ```
 
-The selected alias must show its intended host, user, public identity and pinned host-key file. The unselected check must show `installation-alias-unavailable.invalid` and `/usr/bin/false`; stop if it does not. The final connection must authenticate using your identity and the retained host key. Alias numbering is installation-local, not a global machine identity.
+The selected alias must show its intended host, user, public identity, ordinary per-user known_hosts and `StrictHostKeyChecking ask`. The unselected check must show `installation-alias-unavailable.invalid` and `/usr/bin/false`; stop if it does not. On the first interactive connection, compare the displayed fingerprint with the server's fingerprint obtained through an independently authenticated provider console or administrative channel before accepting it. OpenSSH then retains trust in your `~/.ssh/known_hosts` and refuses changed keys. Establish this trust before running checks with `BatchMode=yes`; never bypass a changed-key warning or blindly accept an unknown key. This applies to Proxmox, every VM and application SSH such as Forgejo. Do not export host keys or maintain installation-specific known_hosts copies. Alias numbering is installation-local, not a global machine identity.
 
 ## Retain a protected input
 
@@ -484,7 +482,7 @@ For standalone operation without an installation repository or pass, supply the 
 
 Continue only after the block succeeds; a failed decryption leaves no partial target. Existing working copies require an explicit replacement/disposal decision, not an overwrite switch. Verify required files through the owning package without displaying their contents. Remove unneeded working copies under the installation's custody decision; leaving direnv does not delete them.
 
-In [public-profile mode](#optional-pass-backed-public-profiles), do **not** retrieve an ExecCredential entry into a kubeconfig file: inline `kubeconfig.access` contains the public inputs, and Kubernetes invokes `pass` directly for authentication. Complete supplied kubeconfigs retain their independent supported path. Public `certificateAuthorities` bundles and `serviceAccess` SSH host keys derive native trust files through Base activation without decrypting secrets.
+In [public-profile mode](#optional-pass-backed-public-profiles), do **not** retrieve an ExecCredential entry into a kubeconfig file: inline `kubeconfig.access` contains the public inputs, and Kubernetes invokes `pass` directly for authentication. Complete supplied kubeconfigs retain their independent supported path. Public `certificateAuthorities` bundles derive native TLS trust files through Base activation without decrypting secrets. SSH uses the operator's ordinary known_hosts as described in [Native installation SSH](#native-installation-ssh).
 
 ## Retrieve installation repositories
 

@@ -259,15 +259,39 @@ test('native OpenSSH aliases select only the active installation and fail closed
   const selected = effective('c1n1', alias);
   assert.match(selected, /^hostname 192\.0\.2\.10$/m);
   assert.match(selected, /^user debian$/m);
-  assert.match(selected, /^stricthostkeychecking true$/m);
+  assert.match(selected, /^stricthostkeychecking ask$/m);
   assert.ok(selected.includes(`identityfile ${installation}/administrator.pub`));
-  assert.ok(selected.includes(`userknownhostsfile ${installation}/clusters/cluster-1/base/known_hosts`));
+  assert.match(selected, /^userknownhostsfile .*\/\.ssh\/known_hosts(?: |$)/m);
+  assert.doesNotMatch(selected, new RegExp(`^userknownhostsfile ${installation}/`, 'm'));
+  assert.doesNotMatch(configs[1], /UserKnownHostsFile|HostKeyAlgorithms|BatchMode/);
+  assert.match(section('Native installation SSH'), /first interactive connection/);
+  assert.match(section('Native installation SSH'), /before running checks with `BatchMode=yes`/);
   assert.doesNotMatch(selected, /^proxycommand \/usr\/bin\/false$/m);
   for (const output of [effective('c1n1'), effective('c1n1', `${path}/other/ssh.config`), effective('c2n3', alias)]) {
     assert.match(output, /^hostname installation-alias-unavailable\.invalid$/m);
     assert.match(output, /^proxycommand \/usr\/bin\/false$/m);
   }
   assert.match(effective('ordinary.example'), /^hostname ordinary\.example$/m);
+});
+
+test('Forgejo reference bootstraps ordinary SSH trust before batch checks without key exports', t => {
+  const forgejo = readFileSync(join(root, 'docs/reference-installation/forgejo.md'), 'utf8');
+  const verification = readFileSync(join(root, 'docs/reference-installation/verification.md'), 'utf8');
+  assert.match(forgejo, /cat \/data\/data\/ssh\/forgejo\.ed25519\.pub \| ssh-keygen -lf \/dev\/stdin/);
+  assert.doesNotMatch(forgejo + verification, /UserKnownHostsFile|forgejo-host-key\.pub|host-key\.pub|> known_hosts/);
+  assert.match(verification, /BatchMode=yes -o StrictHostKeyChecking=yes/);
+  const bootstrap = verification.match(/env -u GIT_SSH_COMMAND git -c core\.sshCommand=.*\\\n  ls-remote .*$/m)?.[0];
+  assert.ok(bootstrap);
+  const path = temporary(t);
+  put(join(path, 'git'), '#!/bin/bash\n[ -z "${GIT_SSH_COMMAND+x}" ] || exit 1\nprintf "%s\\n" "$@"\n');
+  success(spawnSync('chmod', ['+x', join(path, 'git')], { encoding: 'utf8' }));
+  const result = run(bootstrap, {
+    PATH: `${path}:${process.env.PATH}`, CLIENT: '/synthetic/client', FORGEJO_HOST: 'git.example',
+    GIT_SSH_COMMAND: 'ssh -o BatchMode=yes',
+  });
+  success(result);
+  assert.match(result.stdout, /BatchMode=no -o StrictHostKeyChecking=ask/);
+  assert.match(result.stdout, /ls-remote\nssh:\/\/git@git\.example:30222/);
 });
 
 test('independent retrieval uses explicit branches, fresh clones and the cloned store for decryption', t => {
