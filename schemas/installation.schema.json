@@ -191,6 +191,12 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "handoffs": {
+              "description": "Latest operator-observed handoff per instance, not runtime intent or an execution history.",
+              "type": "object",
+              "propertyNames": { "$ref": "#/definitions/identifier" },
+              "additionalProperties": { "$ref": "#/definitions/recoveryHandoff" }
+            },
             "points": {
               "type": "object",
               "propertyNames": {
@@ -1692,6 +1698,9 @@
         },
         "package": {
           "$ref": "#/definitions/identifier"
+        },
+        "observed": {
+          "$ref": "#/definitions/deploymentObserved"
         }
       }
     },
@@ -1720,6 +1729,100 @@
         },
         "backupSuspend": {
           "type": "boolean"
+        }
+      }
+    },
+    "resourceUID": {
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$"
+    },
+    "deploymentObserved": {
+      "description": "Public native identities retained for comparison after loss of working files. Never consumed as runtime intent.",
+      "type": "object", "additionalProperties": false,
+      "required": ["application", "volumes"],
+      "properties": {
+        "application": {
+          "type": "object", "additionalProperties": false,
+          "required": ["apiVersion", "kind", "name", "uid"],
+          "properties": {
+            "apiVersion": { "type": "string", "minLength": 1 },
+            "kind": { "type": "string", "minLength": 1 },
+            "name": { "$ref": "#/definitions/identifier" },
+            "uid": { "$ref": "#/definitions/resourceUID" }
+          }
+        },
+        "volumes": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["claim", "claimUID", "volume"],
+            "properties": {
+              "claim": { "type": "string", "minLength": 1 },
+              "claimUID": { "$ref": "#/definitions/resourceUID" },
+              "volume": { "type": "string", "minLength": 1 },
+              "volumeUID": { "$ref": "#/definitions/resourceUID" }
+            }
+          }
+        }
+      }
+    },
+    "durationTimestamp": {
+      "description": "Actual procedure timestamp at explicit whole-second UTC precision, accepted by native jq fromdateiso8601 without rounding.",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$"
+    },
+    "recoveryHandoff": {
+      "type": "object", "additionalProperties": false,
+      "required": ["source", "point", "intendedTarget", "retirementMethod", "startedAt"],
+      "properties": {
+        "source": { "$ref": "#/definitions/identifier" },
+        "disposedSource": {
+          "description": "Historical source binding retained only after its canonical deployment is removed. Never a live placement or recreation instruction.",
+          "type": "object", "additionalProperties": false,
+          "required": ["disposedAt", "cluster", "namespace", "package"],
+          "properties": {
+            "disposedAt": { "type": "string", "format": "date-time" },
+            "cluster": { "$ref": "#/definitions/identifier" },
+            "context": { "$ref": "#/definitions/kubeconfig/properties/context" },
+            "api": { "$ref": "#/definitions/api/properties/endpoint" },
+            "namespace": { "$ref": "#/definitions/deployment/properties/namespace" },
+            "package": { "$ref": "#/definitions/identifier" },
+            "observed": { "$ref": "#/definitions/deploymentObserved" }
+          }
+        },
+        "point": { "$ref": "#/definitions/identifier" },
+        "intendedTarget": {
+          "description": "Prospective deployment key, not a reference until the target is registered. Does not claim an active deployment.",
+          "$ref": "#/definitions/identifier"
+        },
+        "retiredAt": { "type": "string", "format": "date-time" },
+        "retirementMethod": { "enum": ["ordinary-stop", "independent-isolation"] },
+        "startedAt": { "$ref": "#/definitions/durationTimestamp" },
+        "target": {
+          "type": "object", "additionalProperties": false,
+          "required": ["deployment", "state", "observedAt", "recoverySeconds", "acceptance"],
+          "allOf": [{
+            "if": { "properties": { "state": { "const": "active" } } },
+            "then": { "properties": { "acceptance": { "type": "object", "properties": { "ordinaryAccess": { "const": true } }, "required": ["ordinaryAccess"] } } }
+          }],
+          "properties": {
+            "deployment": { "$ref": "#/definitions/identifier" },
+            "state": { "enum": ["accepted", "active"] },
+            "observedAt": { "$ref": "#/definitions/durationTimestamp" },
+            "recoverySeconds": { "type": "integer", "minimum": 0 },
+            "acceptance": {
+              "type": "object", "additionalProperties": false,
+              "required": ["restrictedAccess", "outboundIsolation", "writeRead", "backupReadback"],
+              "properties": {
+                "restrictedAccess": { "const": true },
+                "outboundIsolation": { "const": true },
+                "writeRead": { "const": true },
+                "ordinaryAccess": { "const": true },
+                "backupReadback": { "const": true }
+              }
+            }
+          }
         }
       }
     },

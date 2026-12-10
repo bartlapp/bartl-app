@@ -4,6 +4,9 @@ import test from 'node:test';
 import { spawnSync } from 'node:child_process';
 import Ajv from 'ajv';
 import { validateInstallation, validateInstallationText } from '../scripts/validate-installation.mjs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const identity = () => ({ schemaVersion: 1, customer: 'acme', installation: 'production' });
 const valid = record => assert.deepEqual(validateInstallation(record), { valid: true, errors: [] });
@@ -120,6 +123,283 @@ test('accepts deployments, replacement targets and operation intent', () => {
     recovery: { points: { app: { latest: { deployment: 'app', snapshot: 'snapshot-123' } } } },
   };
   valid(record);
+});
+
+const uid = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const observation = (n = 1) => ({
+  application: { apiVersion: 'keycloak.bartl.sh/v1alpha2', kind: 'KeycloakApplication', name: 'keycloak', uid: uid(n) },
+  volumes: [{ claim: 'keycloak-db', claimUID: uid(n + 1), volume: `pvc-${uid(n + 1)}` }],
+});
+const handoffRecord = () => {
+  const record = application();
+  record.clusters.base.kubeconfig = { context: 'retained-source' };
+  record.clusters.base.observed = { api: { endpoint: 'https://192.0.2.1:6443' } };
+  record.deployments.app.observed = observation();
+  record.operations = { recovery: {
+    points: { app: { final: { deployment: 'app', snapshot: 'a'.repeat(64) } } },
+    handoffs: { app: { source: 'app', point: 'final', intendedTarget: 'candidate',
+      retirementMethod: 'ordinary-stop', retiredAt: '2026-12-10T12:01:00Z', startedAt: '2026-12-10T12:00:00Z' } },
+  } };
+  return record;
+};
+const acceptedTarget = record => {
+  record.deployments.candidate = { ...record.deployments.app, namespace: 'green', observed: observation(3) };
+  record.operations.recovery.handoffs.app.target = {
+    deployment: 'candidate', state: 'accepted', observedAt: '2026-12-10T12:02:00Z', recoverySeconds: 120,
+    acceptance: { restrictedAccess: true, outboundIsolation: true, writeRead: true, backupReadback: true },
+  };
+  return record;
+};
+
+test('retains a retired source and prospective target without registering or activating it', () => {
+  const record = handoffRecord();
+  valid(record);
+  assert.equal(record.deployments.candidate, undefined);
+  assert.equal(record.operations.recovery.handoffs.app.target, undefined);
+  valid(acceptedTarget(record));
+  record.operations.recovery.handoffs.app.target.state = 'active';
+  invalid(record, 'schema', '/operations/recovery/handoffs/app/target');
+  record.operations.recovery.handoffs.app.target.acceptance.ordinaryAccess = true;
+  valid(record);
+});
+
+test('duration timestamps accept native whole-second UTC only, without rounding', () => {
+  valid(acceptedTarget(handoffRecord()));
+  for (const field of ['startedAt', 'observedAt']) {
+    for (const value of [
+      '2026-12-10T12:00:00.195Z', '2026-12-10T12:00:00.000Z',
+      '2026-12-10T12:00:00+00:00', '2026-12-10T13:00:00+01:00',
+      '2026-12-10T12:00:60Z', '2026-02-30T12:00:00Z',
+    ]) {
+      const record = acceptedTarget(handoffRecord());
+      const handoff = record.operations.recovery.handoffs.app;
+      (field === 'startedAt' ? handoff : handoff.target)[field] = value;
+      invalid(record, 'schema', '/operations/recovery/handoffs/app');
+    }
+  }
+});
+
+test('rejects invalid handoff references, identities and contradictory retirement/activation observations', () => {
+  const mutations = [
+    r => { r.operations.recovery.handoffs.app.source = 'missing'; },
+    r => { r.operations.recovery.handoffs.app.point = 'missing'; },
+    r => { r.operations.recovery.handoffs.app.intendedTarget = 'app'; },
+    r => { r.operations.recovery.handoffs.app.target.deployment = 'missing'; },
+    r => { r.operations.recovery.handoffs.app.target.deployment = 'app'; },
+    r => { r.operations.recovery.handoffs.app.target.observedAt = '2026-12-10T11:00:00Z'; },
+    r => { r.operations.recovery.handoffs.app.target.recoverySeconds = 1; },
+    r => { r.operations.recovery.handoffs.app.retiredAt = '2026-12-10T12:03:00Z'; },
+    r => { delete r.operations.recovery.handoffs.app.retiredAt; },
+    r => { delete r.deployments.app.observed; },
+    r => { delete r.deployments.candidate.observed; },
+    r => { delete r.clusters.base.kubeconfig; },
+    r => { delete r.clusters.base.observed; },
+    r => { r.services.other = {}; r.deployments.candidate.instance = 'other'; },
+    r => { r.services.other = {}; r.deployments.app.instance = 'other'; },
+    r => { r.operations.recovery.points.app.final.deployment = 'candidate'; },
+    r => { r.deployments.candidate.observed.application.uid = uid(1); },
+    r => { r.deployments.candidate.observed.volumes[0].claimUID = uid(2); },
+    r => { r.deployments.candidate.observed.volumes[0].volume = `pvc-${uid(2)}`; },
+  ];
+  for (const mutate of mutations) {
+    const record = acceptedTarget(handoffRecord());
+    mutate(record);
+    invalid(record, 'semantic', '/operations/recovery/handoffs/app');
+  }
+  for (const mutate of [
+    r => { r.operations.recovery.handoffs.app.retiredAt = 'unknown'; },
+    r => { delete r.operations.recovery.handoffs.app.startedAt; },
+    r => { r.operations.recovery.handoffs.app.target.state = 'planned'; },
+    r => { r.operations.recovery.handoffs.app.target.acceptance.outboundIsolation = false; },
+    r => { r.deployments.app.observed.application.uid = 'unknown'; },
+    r => { r.deployments.app.observed.volumes[0].claimUID = false; },
+    r => { r.deployments.app.observed.application.spec = { running: true }; },
+    r => { r.deployments.app.observed.volumes[0].secret = 'plaintext'; },
+  ]) {
+    const record = acceptedTarget(handoffRecord());
+    mutate(record);
+    invalid(record, 'schema', '/');
+  }
+});
+
+test('source-loss isolation does not require the source API or missing source observations', () => {
+  const record = acceptedTarget(handoffRecord());
+  record.operations.recovery.handoffs.app.retirementMethod = 'independent-isolation';
+  delete record.deployments.app.observed;
+  // The target still requires its canonical access and identities.
+  valid(record);
+  const handoff = record.operations.recovery.handoffs.app;
+  delete handoff.retiredAt;
+  valid(record);
+  handoff.target.state = 'active';
+  handoff.target.acceptance.ordinaryAccess = true;
+  invalid(record, 'semantic', '/operations/recovery/handoffs/app/retiredAt');
+  handoff.retiredAt = '2026-12-10T12:01:00Z';
+  valid(record);
+});
+
+test('preserves only the exact disposed source binding without retaining its live deployment', () => {
+  const record = acceptedTarget(handoffRecord());
+  const handoff = record.operations.recovery.handoffs.app;
+  handoff.disposedSource = { disposedAt: '2026-12-10T12:03:00Z', cluster: 'base',
+    context: 'retained-source', api: 'https://192.0.2.1:6443', namespace: 'application',
+    package: 'app', observed: record.deployments.app.observed };
+  invalid(record, 'semantic', '/operations/recovery/handoffs/app/disposedSource');
+  delete record.deployments.app;
+  valid(record);
+  record.operations.recovery.points.app.unselected = { deployment: 'app', snapshot: 'old' };
+  invalid(record, 'semantic', '/operations/recovery/points/app/unselected/deployment');
+  delete record.operations.recovery.points.app.unselected;
+  handoff.disposedSource.package = 'missing';
+  invalid(record, 'semantic', '/operations/recovery/handoffs/app/disposedSource/package');
+  handoff.disposedSource.package = 'app';
+  delete handoff.disposedSource.observed;
+  invalid(record, 'semantic', '/operations/recovery/handoffs/app/disposedSource');
+  handoff.retirementMethod = 'independent-isolation';
+  valid(record);
+  // Target-only removal withdraws the active/accepted observation, not source evidence.
+  delete record.deployments.candidate;
+  invalid(record, 'semantic', '/operations/recovery/handoffs/app/target/deployment');
+  delete handoff.target;
+  valid(record);
+  // All-related teardown can remove the handoff and selected points together.
+  delete record.operations.recovery.handoffs.app;
+  delete record.operations.recovery.points.app;
+  valid(record);
+});
+
+test('native recovery producers survive disposal of receipts and fresh-shell readback', t => {
+  const recoveryPath = new URL('../../bartl-keycloak/RECOVERY.md', import.meta.url);
+  if (!existsSync(recoveryPath)) return t.skip('Sibling bartl-keycloak checkout required for native procedure integration');
+  if (spawnSync('yq', ['--version']).status !== 0) return t.skip('Mike Farah yq v4 required');
+  const work = mkdtempSync(join(tmpdir(), 'recovery-observations-'));
+  t.after(() => rmSync(work, { recursive: true, force: true }));
+  const values = join(work, 'installation.yaml');
+  const record = handoffRecord();
+  delete record.deployments.app.observed;
+  delete record.operations;
+  record.packages.app.chart = 'oci://ghcr.io/bartlapp/bartl-keycloak';
+  writeFileSync(values, JSON.stringify(record));
+  const source = join(work, 'source');
+  const target = join(work, 'clusters/base/applications/app/deployments/candidate');
+  mkdirSync(source);
+  mkdirSync(target, { recursive: true });
+  const native = (directory, prefix, n) => {
+    writeFileSync(join(directory, `${prefix}application.json`), JSON.stringify({
+      apiVersion: 'keycloak.bartl.sh/v1alpha2', kind: 'KeycloakApplication',
+      metadata: { name: 'keycloak', uid: uid(n) }, spec: { secret: 'must-not-copy' },
+    }));
+    writeFileSync(join(directory, `${prefix}pvc.json`), JSON.stringify({ items: [{
+      metadata: { name: 'keycloak-db', uid: uid(n + 1) }, spec: { volumeName: `pvc-${uid(n + 1)}` },
+    }] }));
+  };
+  native(source, 'source-', 1);
+  native(target, 'accepted-', 3);
+  writeFileSync(join(source, 'backup-result.json'), JSON.stringify({ instance: 'app', installation: 'production', applicationUID: uid(1), snapshotID: 'a'.repeat(64) }));
+  const recovery = readFileSync(recoveryPath, 'utf8');
+  const snippets = [...recovery.matchAll(/```bash\n([\s\S]*?)```/g)].map(match => match[1]);
+  for (const script of snippets) assert.equal(spawnSync('bash', ['-n'], { input: script, encoding: 'utf8' }).status, 0);
+  const snippet = marker => {
+    const found = snippets.find(block => block.includes(marker));
+    assert.ok(found, marker);
+    return found;
+  };
+  const run = (script, env = {}) => {
+    const result = spawnSync('bash', ['-euo', 'pipefail', '-c', script], {
+      encoding: 'utf8', env: { ...process.env, VALUES: values, ...env },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout;
+  };
+  const readback = snippet('# Read retained handoff')
+    .replace('export WORK_DIR="${WORK_DIR_ROOT:-$HOME/bartl}/acme/acme-installation"', 'export WORK_DIR="$RETAINED_WORK"')
+    .replace('export TARGET_INSTANCE=keycloak', 'export TARGET_INSTANCE=app');
+  // The original native sequence registers configuration before source retirement.
+  const selection = snippet('.deployments[strenv(TARGET_DEPLOYMENT)] = {');
+  const registration = selection.slice(selection.indexOf("yq -e '.packages"), selection.indexOf('TARGET_DIR='));
+  run(registration, {
+    SOURCE_INSTANCE: 'app', TARGET_DEPLOYMENT: 'candidate', TARGET_CLUSTER: 'base',
+    TARGET_NAMESPACE: 'green', TARGET_PACKAGE: 'app', TARGET_PACKAGE_VERSION: '1.0.0',
+  });
+  const configured = JSON.parse(run('yq -o=json "$VALUES"'));
+  assert.equal(configured.deployments.candidate.namespace, 'green');
+  assert.equal(configured.deployments.candidate.observed, undefined);
+  assert.equal(configured.operations.recovery, undefined);
+  run(snippet('# Retain source handoff'), {
+    SOURCE_DIR: source, SOURCE_DEPLOYMENT: 'app', SOURCE_INSTANCE: 'app',
+    SOURCE_CONTEXT: 'retained-source', SOURCE_API: 'https://192.0.2.1:6443', TARGET_DEPLOYMENT: 'candidate',
+    RETIRED_AT: '2000-01-01T00:01:00Z', RECOVERY_STARTED_AT: '2000-01-01T00:00:00Z',
+  });
+  let retained = validateInstallationText(readFileSync(values, 'utf8'));
+  assert.equal(retained.valid, true, JSON.stringify(retained.errors));
+  assert.doesNotMatch(readFileSync(values, 'utf8'), /must-not-copy/);
+  rmSync(source, { recursive: true });
+  run(readback + '\ntest "$TARGET_REGISTERED" = true; test "$TARGET_CR_UID" = ""; ' +
+    'test "$TARGET_PACKAGE_VERSION" = 1.0.0; test "$(jq -r \'.target // ""\' <<<"$HANDOFF")" = ""; ' +
+    'test "$SOURCE_CR_UID" = "' + uid(1) + '"; test "$EXPECTED_SNAPSHOT" = "' + 'a'.repeat(64) + '"\n',
+  { RETAINED_WORK: work });
+  // Separately exercise the schema's prospective, unregistered-key case.
+  const registeredInventory = readFileSync(values, 'utf8');
+  const prospective = JSON.parse(run('yq -o=json "$VALUES"'));
+  delete prospective.deployments.candidate;
+  delete prospective.operations.deployments.candidate;
+  writeFileSync(values, JSON.stringify(prospective));
+  assert.equal(validateInstallationText(readFileSync(values, 'utf8')).valid, true);
+  run(readback + '\ntest "$TARGET_REGISTERED" = false; test "$SOURCE_CR_UID" = "' + uid(1) +
+    '"; test "$EXPECTED_SNAPSHOT" = "' + 'a'.repeat(64) + '"\n', { RETAINED_WORK: work });
+  writeFileSync(values, registeredInventory);
+  run(snippet('# Record accepted target'), { INSTALL_DIR: target, INSTANCE: 'app', DEPLOYMENT: 'candidate' });
+  retained = validateInstallationText(readFileSync(values, 'utf8'));
+  assert.equal(retained.valid, true, JSON.stringify(retained.errors));
+  rmSync(join(target, 'accepted-application.json'));
+  rmSync(join(target, 'accepted-pvc.json'));
+  const check = '\ntest "$SOURCE_CONTEXT" = retained-source; test "$SOURCE_CR_UID" = "' + uid(1) +
+    '"; test "$TARGET_CR_UID" = "' + uid(3) + '"; test "$EXPECTED_SNAPSHOT" = "' + 'a'.repeat(64) +
+    '"; test "$TARGET_PACKAGE_VERSION" = 1.0.0; test "$SOURCE_NAMESPACE" = application\n';
+  run(readback + check, { RETAINED_WORK: work });
+  const sourceAccess = snippet('# Resolve approved source access');
+  for (const mode of ['public-exec', 'supplied']) {
+    const profile = join(work, `${mode}.kubeconfig`);
+    run(readback + check + `
+direnv() {
+  test "$1" = exec
+  test "$2" = "$WORK_DIR/clusters/base"
+  shift 2
+  KUBECONFIG="$FIXTURE_SOURCE_PROFILE" "$@"
+}
+` + sourceAccess + '\ntest "$SOURCE_KUBECONFIG" = "$FIXTURE_SOURCE_PROFILE"; test "$SOURCE_CONTEXT" = retained-source\n',
+    { RETAINED_WORK: work, FIXTURE_SOURCE_PROFILE: profile, KUBECONFIG: '/wrong-target/config', KUBE_CONTEXT: 'wrong-target' });
+  }
+  // Source-loss acceptance/readback does not assert unresolved isolation.
+  const sourceLoss = JSON.parse(run('yq -o=json "$VALUES"'));
+  sourceLoss.operations.recovery.handoffs.app.retirementMethod = 'independent-isolation';
+  delete sourceLoss.operations.recovery.handoffs.app.retiredAt;
+  writeFileSync(values, JSON.stringify(sourceLoss));
+  assert.equal(validateInstallationText(readFileSync(values, 'utf8')).valid, true);
+  run(readback + check + '\ntest "$(jq -r \'has("retiredAt")\' <<<"$HANDOFF")" = false\n', { RETAINED_WORK: work });
+  sourceLoss.operations.recovery.handoffs.app.retiredAt = '2000-01-01T00:01:00Z';
+  writeFileSync(values, JSON.stringify(sourceLoss));
+  run(snippet('# Record confirmed activation'), { INSTANCE: 'app', DEPLOYMENT: 'candidate' });
+  retained = validateInstallationText(readFileSync(values, 'utf8'));
+  assert.equal(retained.valid, true, JSON.stringify(retained.errors));
+  run(readback + check, { RETAINED_WORK: work });
+  const disposedRecord = JSON.parse(run('yq -o=json "$VALUES"'));
+  disposedRecord.operations.recovery.handoffs.app.disposedSource = {
+    disposedAt: new Date().toISOString(), cluster: 'base', context: 'retained-source',
+    api: 'https://192.0.2.1:6443', namespace: 'application', package: 'app',
+    observed: disposedRecord.deployments.app.observed,
+  };
+  delete disposedRecord.deployments.app;
+  writeFileSync(values, JSON.stringify(disposedRecord));
+  retained = validateInstallationText(readFileSync(values, 'utf8'));
+  assert.equal(retained.valid, true, JSON.stringify(retained.errors));
+  run(readback + check, { RETAINED_WORK: work });
+  const blocked = spawnSync('bash', ['-euo', 'pipefail', '-c',
+    readback + '\ndirenv() { printf "UNEXPECTED_ACCESS\\n"; }\n' + sourceAccess], {
+    encoding: 'utf8', env: { ...process.env, RETAINED_WORK: work },
+  });
+  assert.notEqual(blocked.status, 0, 'Disposed historical source must not resolve live access');
+  assert.doesNotMatch(blocked.stdout, /UNEXPECTED_ACCESS/);
 });
 
 test('rejects CR-owned runtime values without breaking other packages replica overrides', () => {
