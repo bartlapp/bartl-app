@@ -252,14 +252,18 @@ The synthetic five-minute capture schedules make actual scheduled runs observabl
 
 ## Prepare workstation commands
 
-Retain the walkthrough's workstation helper under `operations/` as a derived local working file. On resume source it after selecting `WORK_DIR` and `VALUES`. It reads cross-service endpoints and test inputs only; it neither selects a package nor renders Helm inputs. Resume the intended deployment before each package operation. Test fixtures and receipts under `evidence/` are temporary comparison inputs for this exercise, not a customer qualification diary; reusable results belong in the release/integration record.
+Retain the walkthrough's workstation helper under `operations/` as a derived local working file. On resume source it after selecting `WORK_DIR` and `VALUES`. It reads cluster access from each activated direnv scope and retains the recorded A/B/C contexts separately from the terminal's interactive selection. It also reads cross-service endpoints and test inputs; it neither selects a package nor renders Helm inputs. The same access lookup accepts independently supplied kubeconfigs through the [supplied-access procedure](../operator-workstation.md#use-supplied-cluster-access), without `pass`. Do not recreate removed bootstrap kubeconfigs. Resume the intended deployment before each package operation. Test fixtures and receipts under `evidence/` are temporary comparison inputs for this exercise, not a customer qualification diary; reusable results belong in the release/integration record.
 
 ```bash
 cat > "$WORK_DIR/operations/workstation.env" <<'ENV'
 : "${WORK_DIR:?}" "${VALUES:?}"
-export KA="$WORK_DIR/clusters/cluster-1/base/kubeconfig"
-export KB="$WORK_DIR/clusters/cluster-2/base/kubeconfig"
-export KC="$WORK_DIR/clusters/cluster-3/base/kubeconfig"
+A_CONTEXT=$(yq -er '.clusters."cluster-1".kubeconfig.context | select(tag == "!!str" and . != "")' "$VALUES") || return 1
+B_CONTEXT=$(yq -er '.clusters."cluster-2".kubeconfig.context | select(tag == "!!str" and . != "")' "$VALUES") || return 1
+C_CONTEXT=$(yq -er '.clusters."cluster-3".kubeconfig.context | select(tag == "!!str" and . != "")' "$VALUES") || return 1
+KA=$(direnv exec "$WORK_DIR/clusters/cluster-1" bash -c 'printf "%s\n" "${KUBECONFIG:?Cluster access must be activated}"') || return 1
+KB=$(direnv exec "$WORK_DIR/clusters/cluster-2" bash -c 'printf "%s\n" "${KUBECONFIG:?Cluster access must be activated}"') || return 1
+KC=$(direnv exec "$WORK_DIR/clusters/cluster-3" bash -c 'printf "%s\n" "${KUBECONFIG:?Cluster access must be activated}"') || return 1
+export KA KB KC A_CONTEXT B_CONTEXT C_CONTEXT
 A_VM=$(yq -o=json '.clusters."cluster-1".nodes' "$VALUES" | jq -er 'if length == 1 and (to_entries[0].value.role == "server") then keys[0] else error("Expected one server VM") end')
 B_VM=$(yq -o=json '.clusters."cluster-2".nodes' "$VALUES" | jq -er 'if length == 1 and (to_entries[0].value.role == "server") then keys[0] else error("Expected one server VM") end')
 C_VM=$(yq -o=json '.clusters."cluster-3".nodes' "$VALUES" | jq -er 'if length == 1 and (to_entries[0].value.role == "server") then keys[0] else error("Expected one server VM") end')
@@ -331,8 +335,9 @@ hostingde_records() {
     jq -e 'if .totalPages <= 1 then .data else error("Page through all records before proceeding") end'
 }
 current_condition() {
-  kubectl --kubeconfig "$1" -n "$2" get "$3" -o json |
-    jq -e --arg condition "$4" '.metadata.generation as $g |
+  : "${1:?Kubeconfig required}" "${2:?Recorded context required}" "${3:?Namespace required}" "${4:?Resource required}" "${5:?Condition required}"
+  kubectl --kubeconfig "$1" --context "$2" -n "$3" get "$4" -o json |
+    jq -e --arg condition "$5" '.metadata.generation as $g |
       .status.observedGeneration==$g and any(.status.conditions[];
       .type==$condition and .status=="True" and .observedGeneration==$g)'
 }

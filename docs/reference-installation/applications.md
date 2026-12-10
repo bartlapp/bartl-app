@@ -62,7 +62,7 @@ for repository in keycloak forgejo paperless; do
   code=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' "https://$BACKUP_HOST/$repository/config")
   test "$code" = 401
 done
-current_condition "$KA" backup resticapplication/backup-restic Ready
+current_condition "$KA" "$A_CONTEXT" backup resticapplication/backup-restic Ready
 ```
 
 Require certificate-verified HTTPS under the selected test trust and authenticated backup/recovery through the package procedure. Both use the same repository-scoped append-only account and native locks. Destructive maintenance uses separately protected filesystem access. A survives this exercise but is not an independent secondary backup: its loss is outside the claim.

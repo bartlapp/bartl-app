@@ -58,7 +58,7 @@ FIREWALL=$(yq -er '.clusters."cluster-2".observed.firewalls.admin.id' "$VALUES")
 hcloud firewall describe "$FIREWALL"
 hcloud firewall add-rule "$FIREWALL" --direction in --protocol tcp --port 30222 \
   --source-ips "$ADMIN_IP/32,$A_IP/32"
-kubectl --kubeconfig "$KB" -n forgejo get service forgejo-ssh -o wide
+kubectl --kubeconfig "$KB" --context "$B_CONTEXT" -n forgejo get service forgejo-ssh -o wide
 ```
 
 If a matching rule exists, verify it rather than adding another. A's first interactive Forgejo SSH connection below follows the [Operator manual's global TOFU procedure](../operator-workstation.md#native-installation-ssh) for the intended endpoint. Forgejo's server-owned private SSH identity remains application state and must survive backup and recovery.

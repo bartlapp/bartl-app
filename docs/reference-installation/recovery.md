@@ -52,7 +52,7 @@ Choose/check unused deployment keys **at the package's creation step**. The tabl
 
 Use separate direnv-hooked Bash terminals for Keycloak, Forgejo, Paperless, Restic and infrastructure. Enter each recorded deployment directory and wait for the next prompt before running its resumption procedure. Do not use no-hook child shells or manually export a deployment key. Preserve source/target pointers through package pauses; Forgejo/Paperless retain their original schedules in source-directory operation files, which must remain available until activation.
 
-A package changes generic names such as `SOURCE_DIR`, `CHART`, `NS` and `KUBECONFIG`; never carry these from one package to another. Use a separate infrastructure shell with `workstation.env` and explicit `KA`, `KB`, `KC` paths. The fixed per-service directories above and separately named receipts remain the handoff across sessions. Preserve independent credentials and the installation record before powering B off; no later target operation may depend on B's API.
+A package changes generic names such as `SOURCE_DIR`, `CHART`, `NS` and `KUBECONFIG`; never carry these from one package to another. Use a separate infrastructure shell with `workstation.env` and the explicit `KA`/`A_CONTEXT`, `KB`/`B_CONTEXT`, `KC`/`C_CONTEXT` access pairs. The fixed per-service directories above and separately named receipts remain the handoff across sessions. Preserve independent credentials and the installation record before powering B off; no later target operation may depend on B's API.
 
 Every package condition must belong to the current resource generation. Use its generation-aware native condition wait and result checks; do not freeze an earlier generation into a separate equality wait. Timeout is not server-side cancellation. Stop on failed/ambiguous native work and retain diagnostics; do not clear failure markers, finalizers or native locks.
 
@@ -174,7 +174,7 @@ The runbook's single administrator CIDR is insufficient for this composition. In
 
 ```bash
 source "$WORK_DIR/operations/workstation.env"
-C_POD_CIDR=$(kubectl --kubeconfig "$KC" get nodes -o json |
+C_POD_CIDR=$(kubectl --kubeconfig "$KC" --context "$C_CONTEXT" get nodes -o json |
   jq -er '.items | if length == 1 then .[0].spec.podCIDR else error("Expected one target node") end')
 export ADMIN_IP A_IP C_IP C_POD_CIDR
 yq -i '.services.keycloak.ingress.administratorSourceRanges =
@@ -355,7 +355,7 @@ CHECK
 Only after those denials pass, add A as the acceptance client:
 
 ```bash
-kubectl --kubeconfig "$KC" -n paperless-green patch middleware paperless-review --type=merge \
+kubectl --kubeconfig "$KC" --context "$C_CONTEXT" -n paperless-green patch middleware paperless-review --type=merge \
   -p "$(jq -nc --arg admin "$ADMIN_IP/32" --arg client "$A_IP/32" \
     '{spec:{ipAllowList:{sourceRange:[$admin,$client]}}}')"
 ssh -F "$WORK_DIR/clusters/cluster-1/base/ssh.config" cluster-1-node1 \
@@ -496,7 +496,7 @@ This is additional target lifecycle qualification, not a step required to make t
 Exercise retained-state reinstall on C while ordinary access remains restricted and the source remains off. In the Forgejo terminal resume its target directory, save the current PVC inventory and execute [Removal and retained-state reinstall](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#removal-and-retained-state-reinstall) in full. This is a separate authorized application interruption after completed publication:
 
 ```bash
-kubectl --kubeconfig "$KC" -n forgejo-green get pvc -o json > "$WORK_DIR/evidence/forgejo-before-reinstall-pvc.json"
+kubectl --kubeconfig "$KC" --context "$C_CONTEXT" -n forgejo-green get pvc -o json > "$WORK_DIR/evidence/forgejo-before-reinstall-pvc.json"
 ```
 
 Require no pending publication, confirmed current-generation stop/drain, CR deletion/finalization with controller alive, then Helm uninstall. Retain both claims, TLS, identity/configuration and repository Secrets. Follow the package's reinstall sequence, including creation of the new CR with explicit start intent, and install with the same recorded native version and inputs; do not recreate claims or credentials.
@@ -524,7 +524,7 @@ git show origin/main:reinstalled.txt
 Exit to the workstation and use [Capture and retry publication](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#capture-and-retry-publication) to publish another complete point. Then retain its receipt:
 
 ```bash
-kubectl --kubeconfig "$KC" -n forgejo-green get pvc -o json |
+kubectl --kubeconfig "$KC" --context "$C_CONTEXT" -n forgejo-green get pvc -o json |
   jq -e --slurpfile before "$WORK_DIR/evidence/forgejo-before-reinstall-pvc.json" \
     '([.items[].metadata.uid]|sort) == ([$before[0].items[].metadata.uid]|sort)'
 cp "$FJ_TARGET_DIR/backup-result.json" "$WORK_DIR/evidence/forgejo-reinstalled-backup.json"

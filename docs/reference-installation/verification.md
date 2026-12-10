@@ -227,7 +227,7 @@ for actor in admin reader denied; do
     reader) username=$PAPERLESS_READER ;;
     denied) username=$PAPERLESS_DENIED ;;
   esac
-  kubectl --kubeconfig "$KB" -n paperless exec deployment/paperless -c paperless -- \
+  kubectl --kubeconfig "$KB" --context "$B_CONTEXT" -n paperless exec deployment/paperless -c paperless -- \
     uv run --no-project python manage.py drf_create_token "$username" |
     jq -Rer 'select(startswith("Generated token ")) |
       capture("^Generated token (?<token>[0-9a-f]+) for user ").token' |

@@ -194,6 +194,109 @@ printf '\\n' >> "$KUBECTL_LOG"
   assert.deepEqual(calls(), []);
 });
 
+test('reference workstation helper and literal calls retain A/B/C access independently of interactive context', t => {
+  if (spawnSync('yq', ['--version']).status !== 0) return t.skip('Mike Farah yq v4 required');
+  const path = temporary(t);
+  const bin = join(path, 'bin');
+  const values = join(path, 'installation.yaml');
+  const log = join(path, 'kubectl.log');
+  mkdirSync(bin);
+  mkdirSync(join(path, 'operations'));
+  mkdirSync(join(path, 'evidence'));
+  const contexts = { 'cluster-1': 'recorded-a', 'cluster-2': 'recorded-b', 'cluster-3': 'recorded-c' };
+  const inventory = {
+    clusters: Object.fromEntries(Object.entries(contexts).map(([id, context], index) => [
+      id, { kubeconfig: { context }, nodes: { [`vm-${index + 1}`]: { role: 'server' } } },
+    ])),
+    vms: Object.fromEntries([1, 2, 3].map(index => [`vm-${index}`, { observed: { primaryIPv4: { address: `192.0.2.${index}` } } }])),
+    dns: { root: 'example.invalid' },
+  };
+  put(values, JSON.stringify(inventory));
+  put(join(bin, 'direnv'), `#!/bin/bash
+[ "$1" = exec ] || exit 2
+export KUBECONFIG="\${FIXTURE_ACCESS_FILE:-$FIXTURE_ACCESS/\${2##*/}.yaml}"
+shift 2
+exec "$@"
+`);
+  put(join(bin, 'curl'), '#!/bin/bash\nprintf 192.0.2.10\n');
+  put(join(bin, 'pass'), '#!/bin/bash\nexit 99\n');
+  put(join(bin, 'kubectl'), `#!/bin/bash
+[ "$1" = --kubeconfig ] && [ -f "$2" ] || exit 2
+config="$2"
+shift 2
+[ "$1" = --context ] && [ -n "$2" ] || exit 3
+context="$2"
+shift 2
+CONTEXT="$context" yq -e '.contexts[] | select(.name == strenv(CONTEXT))' "$config" >/dev/null || exit 4
+printf '%s\\t' "$config" "$context" "$CURRENT_CONTEXT" "$@" >> "$KUBECTL_LOG"
+printf '\\n' >> "$KUBECTL_LOG"
+printf '%s\\n' '{"metadata":{"generation":7},"status":{"observedGeneration":7,"conditions":[{"type":"Ready","status":"True","observedGeneration":7}]},"items":[{"spec":{"podCIDR":"10.42.0.0/24"}}]}'
+`);
+  for (const command of ['direnv', 'curl', 'pass', 'kubectl']) {
+    success(spawnSync('chmod', ['700', join(bin, command)], { encoding: 'utf8' }));
+  }
+  const chapter = name => readFileSync(join(root, `docs/reference-installation/${name}.md`), 'utf8');
+  const reference = chapter('README');
+  const preparation = reference.split('## Prepare workstation commands\n')[1].match(/```bash\n([\s\S]*?)```/)[1];
+  const conditionCall = chapter('applications').match(/^current_condition .*$/m)[0];
+  const serviceCall = chapter('forgejo').match(/^kubectl --kubeconfig .*$/m)[0];
+  const recovery = chapter('recovery');
+  const nodeCall = recovery.match(/^C_POD_CIDR=\$\(kubectl[\s\S]*?\n[^\n]*\n/m)[0];
+  const pvcCall = recovery.match(/^kubectl --kubeconfig .* > .*$/m)[0];
+  // Every direct consumer must bind the matching recorded context, including
+  // calls inside loops and package-source/target acceptance blocks.
+  for (const name of ['README', 'applications', 'forgejo', 'recovery', 'verification']) {
+    for (const match of chapter(name).matchAll(/kubectl --kubeconfig "\$(K[ABC])"([^\n]*)/g)) {
+      assert.match(match[2], new RegExp(` --context "\\$${{ KA: 'A', KB: 'B', KC: 'C' }[match[1]]}_CONTEXT"`));
+    }
+  }
+  const calls = () => readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map(line => line.split('\t'));
+  for (const mode of ['public-exec', 'supplied']) {
+    const access = join(path, mode);
+    const config = selected => JSON.stringify({
+      apiVersion: 'v1', kind: 'Config', 'current-context': 'interactive-other',
+      contexts: selected.map(context => ({ name: context, context: { cluster: context, user: context } })),
+      clusters: selected.map(context => ({ name: context, cluster: { server: `https://${context}.invalid` } })),
+      users: selected.map(context => ({ name: context, user: mode === 'public-exec'
+        ? { exec: { apiVersion: 'client.authentication.k8s.io/v1', command: 'pass', args: ['show', `access/${context}`], interactiveMode: 'Never' } }
+        : { token: 'synthetic-supplied-token' } })),
+    });
+    const shared = mode === 'public-exec' ? join(access, 'shell-public.yaml') : '';
+    if (shared) put(shared, config(Object.values(contexts)));
+    else for (const [cluster, context] of Object.entries(contexts)) put(join(access, `${cluster}.yaml`), config([context]));
+    const selectedFile = cluster => shared || join(access, `${cluster}.yaml`);
+    const env = {
+      PATH: `${bin}:${process.env.PATH}`, WORK_DIR: path, VALUES: values,
+      CURRENT_CONTEXT: 'interactive-other', KUBECONFIG: '/absent/interactive-kubeconfig',
+      FIXTURE_ACCESS: access, FIXTURE_ACCESS_FILE: shared, KUBECTL_LOG: log,
+    };
+    put(log);
+    success(run(`set -euo pipefail\n${preparation}\n${conditionCall}\n${serviceCall}\n${nodeCall}\n${pvcCall}`, env));
+    assert.deepEqual(calls().map(parts => parts.slice(0, 3)), [
+      [selectedFile('cluster-1'), contexts['cluster-1'], 'interactive-other'],
+      [selectedFile('cluster-2'), contexts['cluster-2'], 'interactive-other'],
+      [selectedFile('cluster-3'), contexts['cluster-3'], 'interactive-other'],
+      [selectedFile('cluster-3'), contexts['cluster-3'], 'interactive-other'],
+    ]);
+    assert.equal(statSync(join(path, 'evidence/forgejo-before-reinstall-pvc.json')).isFile(), true);
+    for (const cluster of Object.keys(contexts)) {
+      assert.throws(() => statSync(join(path, 'clusters', cluster, 'base/kubeconfig')), /ENOENT/);
+      for (const missing of [undefined, '']) {
+        const incomplete = structuredClone(inventory);
+        incomplete.clusters[cluster].kubeconfig.context = missing;
+        put(values, JSON.stringify(incomplete));
+        put(log);
+        assert.notEqual(run(`set -euo pipefail\n${preparation}\n${conditionCall}`, env).status, 0);
+        assert.deepEqual(calls(), []);
+      }
+    }
+    put(values, JSON.stringify(inventory));
+    put(log);
+    assert.notEqual(run(`set -euo pipefail\n${preparation}\ncurrent_condition "$KA" "" backup resticapplication/backup-restic Ready`, env).status, 0);
+    assert.deepEqual(calls(), []);
+  }
+});
+
 test('binding producer preserves matching inventory and refuses conflicts or unknown owners', t => {
   const path = temporary(t);
   const values = join(path, 'installation.yaml');
