@@ -133,9 +133,13 @@ curl --fail --silent --show-error https://letsencrypt.org/certs/staging/gen-y/ro
 for root in x1 x2 ye yr; do
   openssl x509 -in "$TRUST_DIR/$root.pem" -noout -subject -dates
 done
-cat "$TRUST_DIR/public.pem" "$TRUST_DIR/x1.pem" "$TRUST_DIR/x2.pem" \
+awk '/-----BEGIN CERTIFICATE-----/,/-----END CERTIFICATE-----/' \
+  "$TRUST_DIR/public.pem" "$TRUST_DIR/x1.pem" "$TRUST_DIR/x2.pem" \
   "$TRUST_DIR/ye.pem" "$TRUST_DIR/yr.pem" > "$TRUST_DIR/ca-bundle.pem"
+openssl crl2pkcs7 -nocrl -certfile "$TRUST_DIR/ca-bundle.pem" -outform DER >/dev/null
 ```
+
+The bundle retains every public and staging certificate but omits source comments and headings, so it can also enter the inventory's certificate-only `certificateAuthorities` handoff. Keep the downloaded source files unchanged.
 
 On resumption reuse this run's bundle. Select it in each dedicated workstation test terminal; public roots remain included for provider APIs and artifact downloads:
 

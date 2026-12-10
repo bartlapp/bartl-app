@@ -6,6 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { validateInstallation } from '../scripts/validate-installation.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const manualPath = join(root, 'docs/operator-workstation.md');
@@ -331,6 +332,40 @@ printf '%s\\n' '{"metadata":{"generation":7},"status":{"observedGeneration":7,"c
     assert.notEqual(run(`set -euo pipefail\n${preparation}\ncurrent_condition "$KA" "" backup resticapplication/backup-restic Ready`, env).status, 0);
     assert.deepEqual(calls(), []);
   }
+});
+
+test('literal reference trust bundling preserves every certificate and supplies certificate-only inventory trust', t => {
+  const path = temporary(t);
+  const trust = join(path, 'test-trust');
+  const certificates = Array.from({ length: 6 }, (_, index) => {
+    const result = spawnSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt',
+      'ec_paramgen_curve:prime256v1', '-nodes', '-subj', `/CN=trust-${index}.example.invalid`,
+      '-days', '1', '-keyout', '/dev/null'], { encoding: 'utf8' });
+    success(result);
+    return result.stdout;
+  });
+  const sources = {
+    'public.pem': `##\n## Bundle of CA Root Certificates\n## Generated from Mozilla trust data\n##\n\nPublic Root One\n===============\n${certificates[0]}\nPublic Root Two\n===============\n${certificates[1]}`,
+    ...Object.fromEntries(['x1', 'x2', 'ye', 'yr'].map((name, index) => [`${name}.pem`, certificates[index + 2]])),
+  };
+  for (const [name, content] of Object.entries(sources)) put(join(trust, name), content);
+  const reference = readFileSync(join(root, 'docs/reference-installation/README.md'), 'utf8');
+  const preparation = reference.split('### Prepare test client trust\n')[1].match(/```bash\n([\s\S]*?)```/)[1];
+  const bundling = preparation.slice(preparation.indexOf("awk '/-----BEGIN CERTIFICATE-----/"));
+  assert.ok(bundling.startsWith('awk '));
+  success(run(`set -euo pipefail\n${bundling}`, { TRUST_DIR: trust }));
+  const bundle = readFileSync(join(trust, 'ca-bundle.pem'), 'utf8');
+  const blocks = text => text.match(/-----BEGIN CERTIFICATE-----\r?\n[A-Za-z0-9+/=\r\n]+-----END CERTIFICATE-----/g) ?? [];
+  assert.deepEqual(blocks(bundle), Object.values(sources).flatMap(blocks));
+  assert.equal(blocks(bundle).length, 6);
+  assert.equal(blocks(bundle).reduce((rest, certificate) => rest.replace(certificate, ''), bundle).trim(), '');
+  for (const [name, content] of Object.entries(sources)) assert.equal(readFileSync(join(trust, name), 'utf8'), content);
+  const inventory = certificates => ({
+    schemaVersion: 1, customer: 'acme', installation: 'production',
+    certificateAuthorities: { staging: { certificates, files: ['trust/ca-bundle.pem'] } },
+  });
+  assert.equal(validateInstallation(inventory(Object.values(sources).join('\n'))).valid, false);
+  assert.deepEqual(validateInstallation(inventory(bundle)), { valid: true, errors: [] });
 });
 
 test('binding producer preserves matching inventory and refuses conflicts or unknown owners', t => {
