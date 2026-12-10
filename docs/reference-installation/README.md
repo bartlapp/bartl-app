@@ -85,10 +85,12 @@ The root `.envrc` defines access paths; cluster selectors choose the target. Aft
 
 ```bash
 for cluster in cluster-1 cluster-2 cluster-3; do
-  direnv exec "$WORK_DIR/clusters/$cluster" kubectl get nodes,storageclass
-  direnv exec "$WORK_DIR/clusters/$cluster" kubectl get namespace kube-system -o jsonpath='{.metadata.uid}{"\n"}'
+  context=$(CLUSTER="$cluster" yq -er '.clusters[strenv(CLUSTER)].kubeconfig.context | select(tag == "!!str" and . != "")' "$VALUES") || exit 1
+  direnv exec "$WORK_DIR/clusters/$cluster" kubectl --context "$context" get nodes,storageclass
+  direnv exec "$WORK_DIR/clusters/$cluster" kubectl --context "$context" get namespace kube-system -o jsonpath='{.metadata.uid}{"\n"}'
 done
-direnv exec "$WORK_DIR/clusters/cluster-3" kubectl get namespaces,pvc --all-namespaces
+context=$(yq -er '.clusters."cluster-3".kubeconfig.context | select(tag == "!!str" and . != "")' "$VALUES") || exit 1
+direnv exec "$WORK_DIR/clusters/cluster-3" kubectl --context "$context" get namespaces,pvc --all-namespaces
 ```
 
 Require three distinct `kube-system` UIDs, one Ready node per cluster, usable CoreDNS/local-path/Traefik/cert-manager, enforced NetworkPolicy and empty application state on C. Restrict SSH/API to the administrator; allow required HTTPS and Git SSH paths deliberately.

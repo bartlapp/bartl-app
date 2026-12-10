@@ -141,6 +141,59 @@ test('deployment selection uses inventory for ordinary and nested replacement se
   assert.match(procedure.stdout, /https:\/\/github.com\/bartlapp\/bartl-example\/blob\/v2\.7\.4\/README\.md/);
 });
 
+test('reference base verification targets recorded contexts despite a conflicting current context', t => {
+  if (spawnSync('yq', ['--version']).status !== 0) return t.skip('Mike Farah yq v4 required');
+  const path = temporary(t);
+  const bin = join(path, 'bin');
+  const values = join(path, 'installation.yaml');
+  const log = join(path, 'kubectl.log');
+  mkdirSync(bin);
+  const contexts = { 'cluster-1': 'recorded-a', 'cluster-2': 'recorded-b', 'cluster-3': 'recorded-c' };
+  const inventory = { clusters: Object.fromEntries(Object.entries(contexts).map(([id, context]) => [id, { kubeconfig: { context } }])) };
+  put(values, JSON.stringify(inventory));
+  writeFileSync(join(bin, 'direnv'), `#!/bin/bash
+[ "$1" = exec ] || exit 2
+export FIXTURE_CLUSTER="\${2##*/}"
+shift 2
+exec "$@"
+`, { mode: 0o700 });
+  writeFileSync(join(bin, 'kubectl'), `#!/bin/bash
+target="$CURRENT_CONTEXT"
+if [ "$1" = --context ]; then target="$2"; fi
+printf '%s\\t' "$FIXTURE_CLUSTER" "$CURRENT_CONTEXT" "$target" "$@" >> "$KUBECTL_LOG"
+printf '\\n' >> "$KUBECTL_LOG"
+`, { mode: 0o700 });
+  const reference = readFileSync(join(root, 'docs/reference-installation/README.md'), 'utf8');
+  const base = reference.split('## Build three independent K3s bases\n')[1].split('\n## ')[0];
+  const script = [...base.matchAll(/```bash\n([\s\S]*?)```/g)][1][1];
+  const env = {
+    PATH: `${bin}:${process.env.PATH}`, WORK_DIR: path, VALUES: values,
+    CURRENT_CONTEXT: contexts['cluster-3'], KUBECTL_LOG: log,
+  };
+  const calls = () => readFileSync(log, 'utf8').split('\n').filter(Boolean).map(line => line.split('\t').slice(0, -1));
+  const expected = Object.entries(contexts).flatMap(([cluster, context]) => [
+    [cluster, contexts['cluster-3'], context, '--context', context, 'get', 'nodes,storageclass'],
+    [cluster, contexts['cluster-3'], context, '--context', context, 'get', 'namespace', 'kube-system', '-o', 'jsonpath={.metadata.uid}{"\\n"}'],
+  ]);
+  expected.push(['cluster-3', contexts['cluster-3'], contexts['cluster-3'], '--context', contexts['cluster-3'], 'get', 'namespaces,pvc', '--all-namespaces']);
+  success(run(script, env));
+  assert.deepEqual(calls(), expected);
+  for (const [index, cluster] of Object.keys(contexts).entries()) {
+    for (const missing of [undefined, '']) {
+      const incomplete = structuredClone(inventory);
+      incomplete.clusters[cluster].kubeconfig.context = missing;
+      put(values, JSON.stringify(incomplete));
+      put(log);
+      assert.notEqual(run(script, env).status, 0, `${cluster}: missing context must stop verification`);
+      assert.deepEqual(calls(), expected.slice(0, index * 2));
+    }
+  }
+  // Exercise the final C lookup independently: it must not reuse the loop's context.
+  put(log);
+  assert.notEqual(run(script.split('\ndone\n')[1], { ...env, context: contexts['cluster-3'] }).status, 0);
+  assert.deepEqual(calls(), []);
+});
+
 test('binding producer preserves matching inventory and refuses conflicts or unknown owners', t => {
   const path = temporary(t);
   const values = join(path, 'installation.yaml');
