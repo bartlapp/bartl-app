@@ -1774,7 +1774,7 @@
     },
     "recoveryHandoff": {
       "type": "object", "additionalProperties": false,
-      "required": ["source", "point", "intendedTarget", "retirementMethod", "startedAt"],
+      "required": ["source", "point", "intendedTarget", "retirementMethod"],
       "properties": {
         "source": { "$ref": "#/definitions/identifier" },
         "disposedSource": {
@@ -1801,7 +1801,7 @@
         "startedAt": { "$ref": "#/definitions/durationTimestamp" },
         "target": {
           "type": "object", "additionalProperties": false,
-          "required": ["deployment", "state", "observedAt", "recoverySeconds", "acceptance"],
+          "required": ["deployment", "state", "observedAt", "acceptance"],
           "allOf": [{
             "if": { "properties": { "state": { "const": "active" } } },
             "then": { "properties": { "acceptance": { "type": "object", "properties": { "ordinaryAccess": { "const": true } }, "required": ["ordinaryAccess"] } } }
@@ -1813,10 +1813,15 @@
             "recoverySeconds": { "type": "integer", "minimum": 0 },
             "acceptance": {
               "type": "object", "additionalProperties": false,
-              "required": ["restrictedAccess", "outboundIsolation", "writeRead", "backupReadback"],
+              "required": ["restrictedAccess", "writeRead", "backupReadback"],
+              "anyOf": [
+                { "properties": { "outboundIsolation": { "const": true } }, "required": ["outboundIsolation"] },
+                { "properties": { "configuredEffectsExcluded": { "const": true } }, "required": ["configuredEffectsExcluded"] }
+              ],
               "properties": {
                 "restrictedAccess": { "const": true },
                 "outboundIsolation": { "const": true },
+                "configuredEffectsExcluded": { "const": true },
                 "writeRead": { "const": true },
                 "ordinaryAccess": { "const": true },
                 "backupReadback": { "const": true }

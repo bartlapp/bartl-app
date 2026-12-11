@@ -357,6 +357,8 @@ function validateReferences(record, errors) {
     if (liveSource) identity(liveSource, 'source', handoff.retirementMethod === 'ordinary-stop');
     if (handoff.retirementMethod === 'ordinary-stop' && !handoff.retiredAt) fail(`${path}/retiredAt`, 'Ordinary-stop handoff requires confirmed source retirement');
     if (handoff.intendedTarget === handoff.source) fail(`${path}/intendedTarget`, 'Retired source cannot also be the intended target');
+    const sourceChart = record.packages?.[source?.package]?.chart;
+    if (sourceChart === 'oci://ghcr.io/bartlapp/bartl-keycloak' && !handoff.startedAt) fail(`${path}/startedAt`, 'Keycloak handoff requires the actual recovery start');
     const intended = record.deployments?.[handoff.intendedTarget];
     if (intended && intended.instance !== instance) fail(`${path}/intendedTarget`, 'Intended target belongs to another application instance');
     if (handoff.target) {
@@ -366,8 +368,13 @@ function validateReferences(record, errors) {
       if (handoff.target.state === 'active' && !handoff.retiredAt) fail(`${path}/retiredAt`, 'Active target requires actual source isolation confirmation');
       if ((handoff.retirementMethod === 'ordinary-stop' || handoff.target.state === 'active') &&
         Date.parse(handoff.target.observedAt) < Date.parse(handoff.retiredAt)) fail(`${path}/target/observedAt`, 'Activation, or planned target acceptance, cannot precede confirmed source retirement');
-      const elapsed = (Date.parse(handoff.target.observedAt) - Date.parse(handoff.startedAt)) / 1000;
-      if (handoff.target.recoverySeconds !== Math.floor(elapsed)) fail(`${path}/target/recoverySeconds`, 'Recovery time must match the recorded start and observation timestamps');
+      if (handoff.startedAt) {
+        const elapsed = (Date.parse(handoff.target.observedAt) - Date.parse(handoff.startedAt)) / 1000;
+        if (elapsed < 0 || handoff.target.recoverySeconds !== elapsed) fail(`${path}/target/recoverySeconds`, 'Recovery time must match the recorded start and observation timestamps');
+      } else if (handoff.target.recoverySeconds !== undefined) {
+        fail(`${path}/target/recoverySeconds`, 'Recovery time requires an actual recorded start');
+      }
+      if (sourceChart === 'oci://ghcr.io/bartlapp/bartl-keycloak' && !handoff.target.acceptance.outboundIsolation) fail(`${path}/target/acceptance/outboundIsolation`, 'Keycloak acceptance requires its performed network isolation checks');
       if (source?.observed && target?.observed) {
         if (source.observed.application.uid === target.observed.application.uid) fail(`${path}/target/deployment`, 'Target must have an independent application UID');
         for (const volume of target.observed.volumes) {

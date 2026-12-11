@@ -179,6 +179,41 @@ test('duration timestamps accept native whole-second UTC only, without rounding'
   }
 });
 
+test('optional duration and precise effect evidence preserve package-specific contracts', () => {
+  for (const pkg of ['forgejo', 'paperless']) {
+    const record = acceptedTarget(handoffRecord());
+    record.packages.app.chart = `oci://ghcr.io/bartlapp/bartl-${pkg}`;
+    const handoff = record.operations.recovery.handoffs.app;
+    delete handoff.startedAt;
+    delete handoff.target.recoverySeconds;
+    delete handoff.target.acceptance.outboundIsolation;
+    handoff.target.acceptance.configuredEffectsExcluded = true;
+    valid(record);
+    handoff.target.state = 'active';
+    handoff.target.acceptance.ordinaryAccess = true;
+    valid(record);
+    delete handoff.target.acceptance.configuredEffectsExcluded;
+    invalid(record, 'schema', '/operations/recovery/handoffs/app/target/acceptance');
+    handoff.target.acceptance.configuredEffectsExcluded = true;
+    handoff.target.recoverySeconds = 0;
+    invalid(record, 'semantic', '/operations/recovery/handoffs/app/target/recoverySeconds');
+    handoff.startedAt = '2026-12-10T12:00:00Z';
+    delete handoff.target.recoverySeconds;
+    invalid(record, 'semantic', '/operations/recovery/handoffs/app/target/recoverySeconds');
+  }
+  const keycloak = acceptedTarget(handoffRecord());
+  keycloak.packages.app.chart = 'oci://ghcr.io/bartlapp/bartl-keycloak';
+  valid(keycloak);
+  delete keycloak.operations.recovery.handoffs.app.startedAt;
+  delete keycloak.operations.recovery.handoffs.app.target.recoverySeconds;
+  invalid(keycloak, 'semantic', '/operations/recovery/handoffs/app/startedAt');
+  keycloak.operations.recovery.handoffs.app.startedAt = '2026-12-10T12:00:00Z';
+  keycloak.operations.recovery.handoffs.app.target.recoverySeconds = 120;
+  delete keycloak.operations.recovery.handoffs.app.target.acceptance.outboundIsolation;
+  keycloak.operations.recovery.handoffs.app.target.acceptance.configuredEffectsExcluded = true;
+  invalid(keycloak, 'semantic', '/operations/recovery/handoffs/app/target/acceptance/outboundIsolation');
+});
+
 test('rejects invalid handoff references, identities and contradictory retirement/activation observations', () => {
   const mutations = [
     r => { r.operations.recovery.handoffs.app.source = 'missing'; },
@@ -188,6 +223,7 @@ test('rejects invalid handoff references, identities and contradictory retiremen
     r => { r.operations.recovery.handoffs.app.target.deployment = 'app'; },
     r => { r.operations.recovery.handoffs.app.target.observedAt = '2026-12-10T11:00:00Z'; },
     r => { r.operations.recovery.handoffs.app.target.recoverySeconds = 1; },
+    r => { delete r.operations.recovery.handoffs.app.startedAt; },
     r => { r.operations.recovery.handoffs.app.retiredAt = '2026-12-10T12:03:00Z'; },
     r => { delete r.operations.recovery.handoffs.app.retiredAt; },
     r => { delete r.deployments.app.observed; },
@@ -208,7 +244,6 @@ test('rejects invalid handoff references, identities and contradictory retiremen
   }
   for (const mutate of [
     r => { r.operations.recovery.handoffs.app.retiredAt = 'unknown'; },
-    r => { delete r.operations.recovery.handoffs.app.startedAt; },
     r => { r.operations.recovery.handoffs.app.target.state = 'planned'; },
     r => { r.operations.recovery.handoffs.app.target.acceptance.outboundIsolation = false; },
     r => { r.deployments.app.observed.application.uid = 'unknown'; },
@@ -267,6 +302,151 @@ test('preserves only the exact disposed source binding without retaining its liv
   delete record.operations.recovery.points.app;
   valid(record);
 });
+
+
+for (const pkg of ['forgejo', 'paperless']) {
+  test(pkg + ' literal native producers retain source, acceptance and active state without receipts', t => {
+    const readmePath = new URL('../../bartl-' + pkg + '/README.md', import.meta.url);
+    if (!existsSync(readmePath)) return t.skip('Sibling package checkout required');
+    if (spawnSync('yq', ['--version']).status !== 0) return t.skip('Mike Farah yq v4 required');
+    const snippets = [...readFileSync(readmePath, 'utf8').matchAll(/\x60\x60\x60bash\n([\s\S]*?)\x60\x60\x60/g)].map(match => match[1]);
+    const snippet = marker => {
+      const found = snippets.find(block => block.includes(marker));
+      assert.ok(found, marker);
+      return found;
+    };
+    const work = mkdtempSync(join(tmpdir(), pkg + '-handoff-'));
+    t.after(() => rmSync(work, { recursive: true, force: true }));
+    const values = join(work, 'installation.yaml');
+    const source = join(work, 'source');
+    const target = join(work, 'target');
+    const kind = pkg === 'forgejo' ? 'ForgejoApplication' : 'PaperlessApplication';
+    const snapshot = 'a'.repeat(64);
+    const native = n => ({
+      apiVersion: pkg + '.bartl.sh/v1alpha2', kind,
+      metadata: { name: pkg, uid: uid(n) },
+      spec: { identity: { instance: 'app', installation: 'production' },
+        ...(pkg === 'forgejo' ? { claim: 'state', stagingClaim: 'staging' } :
+          { claims: { storage: 'state', database: 'database', broker: 'broker', staging: 'staging' } }),
+        secret: 'must-not-copy' },
+      status: { operation: { id: 'prepare-1', jobUID: uid(99), phase: 'Succeeded', result: {
+        state: 'Recovery', applicationUID: uid(n), operation: 'prepare-1', snapshotID: snapshot,
+      } }, backup: pkg === 'forgejo' ? { success: true, snapshot } : { phase: 'Published', snapshotID: snapshot } },
+    });
+    const pvcs = n => ({ items: (pkg === 'forgejo' ? ['state', 'staging'] : ['state', 'database', 'broker', 'staging'])
+      .map((name, i) => ({ metadata: { name, uid: uid(n + i) }, spec: { volumeName: 'pvc-' + uid(n + i) } })) });
+    const put = (path, data) => writeFileSync(path, JSON.stringify(data));
+    const run = (script, env = {}, succeeds = true) => {
+      const result = spawnSync('bash', ['-euo', 'pipefail', '-c', script], {
+        encoding: 'utf8', env: { ...process.env, VALUES: values, INSTANCE: 'app', DEPLOYMENT: 'candidate',
+          SOURCE_DIR: source, INSTALL_DIR: target, SOURCE_DEPLOYMENT: 'app', TARGET_DEPLOYMENT: 'candidate',
+          RETIRED_AT: '2026-12-10T12:01:00Z', ...env },
+      });
+      if (succeeds) assert.equal(result.status, 0, result.stderr);
+      else assert.notEqual(result.status, 0, 'Invalid native binding must fail');
+      return result.stdout;
+    };
+    for (const initialState of ['accepted', 'active']) {
+      mkdirSync(source, { recursive: true });
+      mkdirSync(target, { recursive: true });
+      const record = handoffRecord();
+      delete record.operations;
+      delete record.deployments.app.observed;
+      record.packages.app.chart = 'oci://ghcr.io/bartlapp/bartl-' + pkg;
+      record.deployments.candidate = { ...record.deployments.app, namespace: 'green' };
+      put(values, record);
+      put(join(source, 'backup-result.json'), native(1));
+      put(join(source, 'source-pvc.json'), pvcs(2));
+      const badSource = native(1);
+      badSource.spec.identity.installation = 'wrong';
+      put(join(source, 'wrong.json'), badSource);
+      run(snippet('# Retain native source handoff'), { SOURCE_RECEIPT: join(source, 'wrong.json') }, false);
+      run(snippet('# Retain native source handoff'));
+      assert.equal(validateInstallationText(readFileSync(values, 'utf8')).valid, true);
+      rmSync(source, { recursive: true });
+      run(snippet('# Read native recovery handoff') + '\ntest "$EXPECTED_SNAPSHOT" = "' + snapshot + '"\n');
+      put(join(target, 'recovery-result.json'), native(10));
+      put(join(target, 'backup-result.json'), native(10));
+      put(join(target, 'target-pvc.json'), pvcs(11));
+      if (pkg === 'forgejo') {
+        put(join(target, 'accepted-application.json'), native(10));
+        put(join(target, 'accepted-pvc.json'), pvcs(11));
+      }
+      if (pkg === 'forgejo') {
+        // Execute the literal observed-boundary extraction with only kubectl stubbed.
+        const receipt = { installation: 'production', instance: 'app', command: 'prepare',
+          operation: 'prepare-1', success: true, snapshot };
+        const pods = { items: [{ metadata: { ownerReferences: [{ uid: uid(99) }] }, status: {
+          containerStatuses: [{ name: 'forgejo', state: { terminated: { exitCode: 0, message: JSON.stringify(receipt) } } }],
+        } }] };
+        put(join(target, 'pods.json'), pods);
+        const extraction = snippet('# Retain the native preparation receipt');
+        run('kubectl() { cat "$INSTALL_DIR/pods.json"; }\n' +
+          extraction.slice(extraction.indexOf('# Retain the native preparation receipt')), { KUBE_CONTEXT: 'fixture', NS: 'green' });
+      }
+      const produce = snippet('# Record native accepted or already-active target');
+      const badTarget = native(10);
+      if (pkg === 'paperless') badTarget.status.operation.result.snapshotID = 'b'.repeat(64);
+      else {
+        const receiptPath = join(target, 'recovery-receipt.json');
+        const receipt = JSON.parse(readFileSync(receiptPath, 'utf8'));
+        receipt.snapshot = 'b'.repeat(64);
+        put(receiptPath, receipt);
+      }
+      if (pkg === 'paperless') put(join(target, 'recovery-result.json'), badTarget);
+      run(produce, { TARGET_STATE: initialState }, false);
+      if (pkg === 'paperless') put(join(target, 'recovery-result.json'), native(10));
+      else {
+        const receiptPath = join(target, 'recovery-receipt.json');
+        const receipt = JSON.parse(readFileSync(receiptPath, 'utf8'));
+        receipt.snapshot = snapshot;
+        put(receiptPath, receipt);
+      }
+      if (pkg === 'forgejo') {
+        // Same reconstruction, new CR after supported retained-state reinstall.
+        // Storage identity must bridge to the original reconstruction, never adoption.
+        const currentUID = initialState === 'active' ? 20 : 10;
+        put(join(target, 'accepted-application.json'), native(currentUID));
+        put(join(target, 'backup-result.json'), native(currentUID));
+        const currentClaims = pvcs(11);
+        currentClaims.items[0].metadata.uid = uid(80);
+        put(join(target, 'accepted-pvc.json'), currentClaims);
+        run(produce, { TARGET_STATE: initialState }, false);
+        currentClaims.items[0].metadata.uid = uid(11);
+        currentClaims.items[0].spec.volumeName = 'rebound-pv';
+        put(join(target, 'accepted-pvc.json'), currentClaims);
+        run(produce, { TARGET_STATE: initialState }, false);
+        put(join(target, 'accepted-pvc.json'), pvcs(11));
+        put(join(target, 'backup-result.json'), native(30));
+        run(produce, { TARGET_STATE: initialState }, false);
+        put(join(target, 'backup-result.json'), native(currentUID));
+      }
+      run(produce, { TARGET_STATE: initialState });
+      let retained = validateInstallationText(readFileSync(values, 'utf8'));
+      assert.equal(retained.valid, true, JSON.stringify(retained.errors));
+      assert.doesNotMatch(readFileSync(values, 'utf8'), /must-not-copy|outboundIsolation|recoverySeconds|startedAt/);
+      const observed = JSON.parse(run('yq -o=json "$VALUES"'));
+      assert.equal(observed.operations.recovery.handoffs.app.target.state, initialState);
+      assert.equal(observed.operations.recovery.points.app.final.snapshot, snapshot);
+      assert.equal(observed.deployments.candidate.observed.application.uid,
+        uid(pkg === 'forgejo' && initialState === 'active' ? 20 : 10));
+      rmSync(target, { recursive: true });
+      run(snippet('# Read native recovery handoff') + '\ntest "$EXPECTED_SNAPSHOT" = "' + snapshot + '"\n');
+      run(snippet('# Record native confirmed activation'));
+      retained = validateInstallationText(readFileSync(values, 'utf8'));
+      assert.equal(retained.valid, true, JSON.stringify(retained.errors));
+      const active = JSON.parse(run('yq -o=json "$VALUES"'));
+      assert.equal(active.operations.recovery.handoffs.app.target.state, 'active');
+      assert.equal(active.operations.recovery.handoffs.app.target.acceptance.ordinaryAccess, true);
+      assert.deepEqual(active.deployments.candidate.observed, observed.deployments.candidate.observed);
+      const missingRef = structuredClone(active);
+      delete missingRef.deployments.candidate;
+      invalid(missingRef, 'semantic', '/operations/recovery/handoffs/app/target/deployment');
+      delete active.operations.recovery.handoffs.app.target.acceptance.configuredEffectsExcluded;
+      invalid(active, 'schema', '/operations/recovery/handoffs/app/target/acceptance');
+    }
+  });
+}
 
 test('native recovery producers survive disposal of receipts and fresh-shell readback', t => {
   const recoveryPath = new URL('../../bartl-keycloak/RECOVERY.md', import.meta.url);
