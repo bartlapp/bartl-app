@@ -4,6 +4,19 @@
 
 This contract defines application behavior, independently usable procedures and their qualification. [Service recovery and activation](#service-recovery-and-activation) defines the technical handoff between the package and the operator when replacing an installation. The [philosophy](https://github.com/bartlapp/bartl-app/blob/main/docs/philosophy.md) explains the purpose; [How to bartlize](https://github.com/bartlapp/bartl-app/blob/main/docs/how-to-bartlize.md) explains implementation. Packages own their supported configurations, procedures and release evidence.
 
+## Operating standard
+
+**Minimum necessary Bartl involvement across the complete operating path.** Apply this standard to existing requirements and mechanisms as well as proposed ones, in this order:
+
+1. Does the supported operating scope require this outcome or obligation at all?
+2. What do upstream and the existing platform already provide?
+3. What concrete gap remains?
+4. Can native configuration, native commands, a finite worker or a deliberate operator action close that gap more simply? Retain or add custom machinery only where necessary.
+
+Apply this scrutiny recursively through implementation, charts, scripts and linked operator procedures. Existing code, passing tests, hypothetical future use, additional restriction and generic "safety" do not establish necessity or authorize new dependencies, privileges, operator obligations or failure policy. Challenge unnecessary requirements before implementing them. Failures within the declared supported failure model remain valid design inputs even if they have not occurred; speculation outside it does not.
+
+Judge the complete path, not one component or its line count. Moving complexity between components, configuration, documentation and operator obligations is not simplification; neither is shifting necessary application-internal coordination onto the administrator. Preserve required protection and useful behavior, resolve uncertain native behavior before removing safeguards, and justify the remaining mechanism in the package design.
+
 ## Application contract and qualification
 
 The contract applies to a logical application instance, not independently to each process or replica. It prescribes no Kubernetes dependency, shared runtime, controller or sidecar. Preserve native scaling, independent component restarts and supported native data upgrades. Packages MUST support reconstruction and replacement on an independent target. That requirement does not prohibit native migration of existing application data or require compatibility updates for old deployment resources, CRs or controller state. Declare product limitations and justify package restrictions.
@@ -58,11 +71,9 @@ The operator, the Bartl package and upstream have distinct responsibilities. Thi
 
 **Operator and package.** People choose the destination, release, configuration, timing, runtime intent and accepted risk. The human operator supplies the declared environment and external dependencies and owns cross-application coordination, source isolation or STONITH, production activation and handling a returning source, for both planned replacement and disaster recovery. The package supplies reliable ordinary stop, consistent capture, automatic reconstruction and supported native migration, and truthful status of its own work. It does not discover, contact or retire a predecessor, or prove that predecessor's exclusion. Its logical application includes dedicated databases and workers; consuming a shared or external service does not give it authority over that service. The [service procedure](#service-authority-and-promotion) applies this boundary without turning operator responsibility into a package prerequisite.
 
-**Package and upstream.** The application and platform retain the work their native initialization, migration, capture, restore, exclusion and process-control mechanisms already provide. The package connects those procedures into the required operating behavior, adding only missing automation or necessary coordination. Every custom mechanism must identify the necessary administrator action it automates or the demonstrated native gap it closes.
+**Package and upstream.** The application and platform retain the work their native initialization, migration, capture, restore, exclusion and process-control mechanisms already provide. The package connects them only where justified by the [operating standard](#operating-standard).
 
-**Package and controller.** A Bartl package is the complete delivered operating capability: native integrations, configuration, executable components and operator procedures. A controller is optional and is only one possible component. Assign it application-specific coordination across resources and events that requires a durable coordinator and is not already provided by the application or platform. Finite work may run in a worker using native tools; supported operator procedures may invoke native tools directly. Neither automation nor membership in the package alone justifies routing work through a controller. Moving missing internal coordination into operator instructions is not a simplification.
-
-Before assigning a responsibility to a controller, identify the required operating outcome, the native guarantees, the remaining gap and why a native call, finite worker or deliberate operator action cannot cover it more simply. Record that application-specific rationale in the package design; assess the complete path rather than controller size alone.
+**Package and controller.** A Bartl package is the complete delivered operating capability: native integrations, configuration, executable components and operator procedures. A controller is optional and is only one possible component. Assign it application-specific coordination across resources and events that requires a durable coordinator and is not already provided by the application or platform. Finite work may run in a worker using native tools; supported operator procedures may invoke native tools directly. Neither automation nor membership in the package alone justifies routing work through a controller.
 
 #### State and execution
 

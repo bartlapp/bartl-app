@@ -2,11 +2,11 @@
 
 # How to bartlize an application
 
-Turn the application-specific work a competent administrator would perform using upstream procedures into a maintained operating package. Preserve the application's native work; automate only the missing steps and necessary coordination, not a parallel lifecycle.
+Turn the application-specific work a competent administrator would perform using upstream procedures into a maintained operating package.
 
 The [application contract](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md) defines the behavior. This guide explains how to implement it, without prescribing Kubernetes or a shared runtime.
 
-Developers start with the procedure below, then the selected implementation's interface. Administrators start with the [Operator manual](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-workstation.md) and their selected package README. Shared procedures live in the `bartlapp` repositories and their referenced upstream documentation; actual installation values and protected inputs stay separate from shared source.
+Start with the contract's [operating standard](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#operating-standard): minimum necessary Bartl involvement across the complete operating path. Developers then follow the procedure below and the selected implementation's interface. Administrators start with the [Operator manual](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-workstation.md) and their selected package README. Shared procedures live in the `bartlapp` repositories and their referenced upstream documentation; actual installation values and protected inputs stay separate from shared source.
 
 ## Start with one supported configuration
 
@@ -24,17 +24,13 @@ The operator selects the destination release, not a sequence of intermediate rel
 
 ## Add only the missing coordination
 
-Apply the contract's [responsibility boundaries](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#responsibility-boundaries) to each proposed mechanism. Identify the operator action or native gap before choosing its implementation owner.
-
-Put that rationale beside the mechanism in the application's design. If neither a necessary action nor a native gap can be identified, omit the mechanism. A failure within the declared supported failure model is a valid design input even if it has not occurred yet. Speculation outside that model is not. Challenge an expansive acceptance criterion rather than build a subsystem to satisfy it.
+After establishing a necessary native gap or operator action under the [operating standard](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#operating-standard), assign its implementation through the contract's [responsibility boundaries](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#responsibility-boundaries).
 
 Assign each state-changing step one owner. Use native transactions, exclusion, supervision and readiness; add only what connects them into the procedure. Identify observations required to begin work and guarantees needed to continue it. Explain the chosen failure and stop behavior rather than copying another package's guard.
 
 Apply the contract's [failure, retry and publication boundaries](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#application-responsibilities) to the actual procedure. Keep authoritative state recoverable and diagnostics available. Neither an automatic repair engine nor a supervisor with authority to stop a healthy application follows from the need to coordinate native work.
 
-Review the first complete path before extending it. Existing code and passing tests establish neither a mechanism's necessity nor permission to add dependencies, privileges, operator steps or failure policy.
-
-Assess the whole operating path: controller, workers, entrypoints, chart logic and administrator commands. A controller's existence or a passing test does not justify its mechanisms. Moving complexity between these owners is not simplification. Prefer the simplest complete use of native capabilities that preserves the required behavior and operator experience; record unresolved native-behavior questions before removing safeguards.
+Review the first complete path before extending it.
 
 ## Deliver a usable package
 
@@ -44,7 +40,7 @@ Select genuine operator choices once, derive the remaining values and read retai
 
 Each operation has one owning procedure. Link shared prerequisites rather than duplicate them. A handoff names its entry point, required inputs, expected outputs and continuation; the operator must not assemble fragments from unrelated sections. Package recipes remain usable without the company Customer Journey. Release, installation identity, effective configuration and protected-input references must suffice to invoke the ordinary interface.
 
-Review the necessity of those prerequisites and steps recursively through linked procedures, for the selected operation and intended administrator. Delegation does not justify an otherwise unnecessary requirement. Successful execution establishes that the path works, not that every imposed step belongs in it; a deliberately broad qualification exercise is not excessive merely because it covers many cases.
+A deliberately broad qualification exercise is not excessive merely because it covers many cases; its checks do not become obligations of ordinary operation.
 
 Define stop and removal alongside installation. If removal retains state for reuse, exercise authorized reinstall without admitting a competing predecessor. Retained data alone does not establish that procedure. Keep the coordination needed to finish removal available until its work is done.
 
