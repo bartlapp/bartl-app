@@ -593,16 +593,16 @@ test('validates optional retained Proxmox guest admission networks', () => {
   }
 });
 
-test('rejects removed retained kubeconfig formats and keeps native supplied access', () => {
+test('requires a closed kubeconfig shape and paired inline access and credential', () => {
   const record = base();
   record.credentials = { passStore: 'production-secrets' };
   record.clusters.base.kubeconfig = { context: 'acme-production-base' };
   valid(record); // Bootstrap and independently supplied native kubeconfig.
   for (const fields of [
-    { profile: 'clusters/base/access.yaml', credential: { passEntry: 'clusters/base/exec' } },
-    { credential: { passEntry: 'clusters/base/kubeconfig' } },
-    { credential: { file: '/private/kubeconfig' } },
-    { credential: { environment: 'KUBECONFIG' } },
+    { unexpected: true },
+    { credential: { passEntry: 'clusters/base/exec' } },
+    { credential: { file: '/private/credential' } },
+    { credential: { environment: 'ACCESS_CREDENTIAL' } },
   ]) {
     const changed = structuredClone(record);
     Object.assign(changed.clusters.base.kubeconfig, fields);
@@ -790,7 +790,7 @@ test('inline access and public CA bundles are closed and certificate-only', () =
   delete noStore.credentials;
   invalid(noStore, 'semantic', '/clusters/base/kubeconfig/credential');
   for (const change of [
-    r => { r.clusters.base.kubeconfig.profile = 'access.yaml'; },
+    r => { r.clusters.base.kubeconfig.unexpected = true; },
     r => { r.clusters.base.kubeconfig.access.interactiveMode = 'Always'; },
     r => { r.clusters.base.kubeconfig.access.token = 'plaintext'; },
     r => { r.clusters.base.kubeconfig.access.certificateAuthorityData = Buffer.from('not a certificate').toString('base64'); },

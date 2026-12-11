@@ -1168,6 +1168,7 @@
       ]
     },
     "kubeconfig": {
+      "description": "Cluster context with paired inline public access and pass-backed ExecCredential authentication. A context-only record supports pre-bootstrap configuration or an independently supplied native kubeconfig.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -1195,7 +1196,7 @@
           "properties": {
             "passEntry": { "type": "string", "minLength": 1 }
           },
-          "description": "Encrypted client.authentication.k8s.io/v1 ExecCredential JSON in the installation's selected pass store; requires inline public access."
+          "description": "passEntry identifies encrypted client.authentication.k8s.io/v1 ExecCredential JSON in the installation's selected pass store; credential and inline public access are a required pair."
         }
       },
       "dependencies": {
