@@ -398,7 +398,7 @@ cat .envrc
 direnv allow
 ```
 
-At the next prompt, follow [daily operation](operator-workstation.md#daily-operation) for actual node/workload checks, [find the selected package procedure](operator-workstation.md#find-a-package-procedure) for agreed service acceptance and use [protected-input retrieval](#retrieve-protected-inputs) where native files are required. If selectors were not retained, use Base's [local reconstruction](https://github.com/bartlapp/base-k3s/blob/main/README.md#reconstruct-working-selectors), not provisioning.
+At the next prompt, follow [daily operation](operator-workstation.md#daily-operation) for actual node/workload checks, [work with the service](operator-workstation.md#work-with-a-service) for agreed service acceptance and use [protected-input retrieval](#retrieve-protected-inputs) where native files are required. If selectors were not retained, use Base's [local reconstruction](https://github.com/bartlapp/base-k3s/blob/main/README.md#reconstruct-working-selectors), not provisioning.
 
 ## Change an operator's access
 

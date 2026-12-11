@@ -73,43 +73,19 @@ Stay in the selected cluster directory for the package handoff: keep its `CLUSTE
 
 Keep the existing `WORK_DIR` and `VALUES`. After resolving the release once, continue with its matching release procedure and retained artifact selection, not a newer `main`. Prepare providers before consumers. Supply the package's declared cluster profile, service choices and dependencies; use [protected-input retention](installation-access.md#retain-a-protected-input) before first use where the installation uses `pass`. For Git-backed operation, [retain the changed inputs](installation-access.md#retain-local-repositories) without uploading them implicitly.
 
-Finish the package's acceptance over the real access path, then use its ordinary native commands. To resume, [find the selected package procedure](#find-a-package-procedure). Missing cluster access starts at [supplied access preparation](installation-access.md#use-supplied-cluster-access), not service installation.
+Finish the package's acceptance over the real access path, then use its ordinary native commands. To resume, [work with the service](#work-with-a-service). Missing cluster access starts at [supplied access preparation](installation-access.md#use-supplied-cluster-access), not service installation.
 
-## Find a package procedure
+## Work with a service
 
-Enter the installation as in [daily operation](#daily-operation). List deployment keys and select the intended service:
-
-```bash
-yq -r '.deployments | keys | .[]' "$VALUES"
-read -r -p 'Deployment key: ' TARGET_DEPLOYMENT
-export TARGET_DEPLOYMENT
-```
-
-Resolve its retained selector, including independent replacement targets:
+Enter the service's retained deployment directory in direnv-hooked Bash:
 
 ```bash
-TARGET_DIR=$(
-  TARGET_CLUSTER=$(yq -er '.deployments[strenv(TARGET_DEPLOYMENT)].cluster | select(. != "")' "$VALUES") || exit 1
-  TARGET_INSTANCE=$(yq -er '.deployments[strenv(TARGET_DEPLOYMENT)].instance | select(. != "")' "$VALUES") || exit 1
-  TARGET_DIR="$WORK_DIR/clusters/$TARGET_CLUSTER/applications/$TARGET_INSTANCE"
-  if [ "$TARGET_DEPLOYMENT" != "$TARGET_INSTANCE" ]; then
-    TARGET_DIR="$TARGET_DIR/deployments/$TARGET_DEPLOYMENT"
-  fi
-  test -f "$TARGET_DIR/.envrc" || exit 1
-  printf '%s\n' "$TARGET_DIR"
-) && cd "$TARGET_DIR"
+cd /actual/path/to/customer-installation/clusters/cluster-1/applications/service
 ```
 
-Review the selector before first `direnv allow`. Wait for the next prompt, then check the selected target and print its exact-version instructions:
+Use the actual retained directory, not the example path. A replacement has its own `applications/<instance>/deployments/<deployment>` directory, not the original deployment's directory. Review the selector before first `direnv allow`. Wait for the next prompt: activation selects the recorded package target and shows its exact-version README URL. Follow those instructions for status, stop/start, capture, configuration, recovery or removal.
 
-```bash
-printf 'deployment=%s context=%s namespace=%s release=%s\n' \
-  "$DEPLOYMENT" "$KUBE_CONTEXT" "$NS" "$RELEASE"
-printf 'https://github.com/%s/blob/v%s/README.md\n' \
-  "${CHART_REF#oci://ghcr.io/}" "$PACKAGE_VERSION"
-```
-
-Open that README for status, stop/start, capture, configuration, recovery or removal. Other artifact sources use their retained instructions. No interactive `kubectx`/`kubens` selection is required for explicit package targets. Missing selectors use Base's [reconstruction procedure](https://github.com/bartlapp/base-k3s/blob/main/README.md#reconstruct-working-selectors), not provisioning.
+Bartl charts under `oci://ghcr.io/bartlapp/<repository>` use `https://github.com/bartlapp/<repository>/blob/v<recorded-version>/README.md`. Other sources hand off to their owning artifact documentation without an inferred GitHub URL. Package commands use the retained explicit context, namespace and release; no interactive `kubectx`/`kubens` selection is required. Daily interactive selection remains independent. Missing selectors use Base's [reconstruction procedure](https://github.com/bartlapp/base-k3s/blob/main/README.md#reconstruct-working-selectors), not provisioning.
 
 ## One-time workstation preparation
 

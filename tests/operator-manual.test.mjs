@@ -93,7 +93,7 @@ test('ordinary entry points are separate from one-time preparation and use nativ
     'Native installation SSH', 'Check the workstation']) {
     assert.ok(setup.includes(`### ${heading}\n`), heading);
   }
-  for (const heading of ['Daily operation', 'Add a service', 'Find a package procedure']) {
+  for (const heading of ['Daily operation', 'Add a service', 'Work with a service']) {
     assert.ok(manual.indexOf(`## ${heading}\n`) < manual.indexOf('## One-time workstation preparation\n'));
     for (const script of blocks(heading)) {
       assert.doesNotMatch(script, /brew install|pass init|git clone|gpg --import/);
@@ -126,7 +126,7 @@ test('daily interactive work is distinct from explicit package selection', () =>
   assert.ok(daily.indexOf('\nexit') < daily.indexOf('cd "$HOME"'));
   assert.match(daily, /restores the previous environment/);
   assert.doesNotMatch(daily, /Deployment key:|TARGET_DEPLOYMENT|load_deployment/);
-  assert.match(section('Find a package procedure'), /No interactive `kubectx`\/`kubens` selection is required/);
+  assert.match(section('Work with a service'), /no interactive `kubectx`\/`kubens` selection is required/);
 });
 
 test('local documentation links and public repository links resolve to their actual owners', () => {
@@ -161,7 +161,7 @@ test('adding a service hands package-owned creation back to retained operation',
   for (const target of ['retain-local-repositories', 'retain-a-protected-input', 'use-supplied-cluster-access']) {
     assert.ok(add.includes(`](installation-access.md#${target})`), target);
   }
-  assert.ok(add.includes('](#find-a-package-procedure)'));
+  assert.ok(add.includes('](#work-with-a-service)'));
   assert.match(add, /matching release procedure/);
   assert.match(add, /before first use/);
   assert.match(add, /Prepare providers before consumers/);
@@ -277,34 +277,20 @@ for (const [repo, heading, key] of [
   });
 }
 
-test('deployment selection uses inventory for ordinary and nested replacement selectors', t => {
-  if (spawnSync('yq', ['--version']).status !== 0) return t.skip('Mike Farah yq v4 required');
-  const work = temporary(t);
-  const values = join(work, 'installation.yaml');
-  put(values, JSON.stringify({ deployments: {
-    app: { cluster: 'cluster-2', instance: 'app' },
-    replacement: { cluster: 'cluster-7', instance: 'app' },
-  } }));
-  for (const [deployment, relative] of [
-    ['app', 'clusters/cluster-2/applications/app'],
-    ['replacement', 'clusters/cluster-7/applications/app/deployments/replacement'],
-  ]) {
-    const target = join(work, relative);
-    put(join(target, '.envrc'));
-    const result = run(blocks('Find a package procedure')[1] + '\npwd\n', {
-      WORK_DIR: work, VALUES: values, TARGET_DEPLOYMENT: deployment,
-    });
-    success(result);
-    assert.equal(result.stdout.trim(), target);
-  }
-  const missing = run(blocks('Find a package procedure')[1], { WORK_DIR: work, VALUES: values, TARGET_DEPLOYMENT: 'absent' });
-  assert.notEqual(missing.status, 0);
-  const procedure = run(blocks('Find a package procedure')[2], {
-    DEPLOYMENT: 'replacement', KUBE_CONTEXT: 'retained-context', NS: 'retained-namespace', RELEASE: 'retained-release',
-    CHART_REF: 'oci://ghcr.io/bartlapp/bartl-example', PACKAGE_VERSION: '2.7.4',
-  });
-  success(procedure);
-  assert.match(procedure.stdout, /https:\/\/github.com\/bartlapp\/bartl-example\/blob\/v2\.7\.4\/README\.md/);
+test('service operation enters the retained directory and follows activation instructions directly', () => {
+  const service = section('Work with a service');
+  assert.deepEqual(blocks('Work with a service'), [
+    'cd /actual/path/to/customer-installation/clusters/cluster-1/applications/service\n',
+  ]);
+  assert.match(service, /actual retained directory, not the example path/);
+  assert.match(service, /applications\/<instance>\/deployments\/<deployment>/);
+  assert.match(service, /Review the selector before first `direnv allow`/);
+  assert.match(service, /Wait for the next prompt/);
+  assert.match(service, /activation.*shows its exact-version README URL/);
+  assert.match(service, /Follow those instructions/);
+  assert.match(service, /owning artifact documentation without an inferred GitHub URL/);
+  assert.match(service, /retained explicit context, namespace and release/);
+  assert.doesNotMatch(service, /TARGET_DEPLOYMENT|TARGET_DIR|yq |printf |read -r|load_deployment/);
 });
 
 test('reference base verification targets recorded contexts despite a conflicting current context', t => {
