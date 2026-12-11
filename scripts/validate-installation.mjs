@@ -182,7 +182,7 @@ function validateReferences(record, errors) {
   for (const [id, cluster] of Object.entries(record.clusters ?? {})) {
     const path = pointer('clusters', id, 'kubeconfig');
     if (cluster.kubeconfig?.credential) credential(cluster.kubeconfig.credential, `${path}/credential`);
-    if (!cluster.kubeconfig?.access && !cluster.kubeconfig?.profile) continue;
+    if (!cluster.kubeconfig?.access) continue;
     if (!cluster.observed?.api?.endpoint) fail(path, 'Exec access requires an observed API endpoint');
     if (cluster.kubeconfig.context === '__base_access_disabled__' || contexts.has(cluster.kubeconfig.context)) fail(`${path}/context`, 'Exec contexts must be unique and not reserved');
     contexts.add(cluster.kubeconfig.context);

@@ -469,13 +469,6 @@ test('checks network, firewall and DNS operation provider and VM references', ()
   invalid(record, 'semantic', '/operations/dns/app/provider');
 });
 
-test('requires retained kubeconfig pass references to select their store explicitly', () => {
-  const record = base();
-  record.clusters.base.kubeconfig = { context: 'production', credential: { passEntry: 'clusters/base/kubeconfig' } };
-  invalid(record, 'semantic', '/clusters/base/kubeconfig/credential');
-  record.credentials = { passStore: 'acme-secrets' };
-  valid(record);
-});
 
 test('rejects overlapping subnets and managed clusters confined to one availability zone', () => {
   const record = base();
@@ -600,33 +593,21 @@ test('validates optional retained Proxmox guest admission networks', () => {
   }
 });
 
-test('accepts explicit pass-backed public kubeconfig profiles without changing legacy access', () => {
+test('rejects removed retained kubeconfig formats and keeps native supplied access', () => {
   const record = base();
   record.credentials = { passStore: 'production-secrets' };
-  record.clusters.base.kubeconfig = {
-    context: 'acme-production-base',
-    profile: 'clusters/base/access profile.yaml',
-    credential: { passEntry: 'clusters/base/exec-credential' },
-  };
-  record.clusters.base.observed = { api: { endpoint: 'https://base.example:6443' } };
-  valid(record);
-  for (const profile of ['', '/absolute/config', '../other/config', 'clusters/../../other', 'clusters/base/..', 'clusters/base\nconfig']) {
+  record.clusters.base.kubeconfig = { context: 'acme-production-base' };
+  valid(record); // Bootstrap and independently supplied native kubeconfig.
+  for (const fields of [
+    { profile: 'clusters/base/access.yaml', credential: { passEntry: 'clusters/base/exec' } },
+    { credential: { passEntry: 'clusters/base/kubeconfig' } },
+    { credential: { file: '/private/kubeconfig' } },
+    { credential: { environment: 'KUBECONFIG' } },
+  ]) {
     const changed = structuredClone(record);
-    changed.clusters.base.kubeconfig.profile = profile;
-    invalid(changed, 'schema', '/clusters/base/kubeconfig/profile');
-  }
-  for (const credential of [undefined, { file: '/private/kubeconfig' }, { environment: 'KUBECONFIG' }]) {
-    const changed = structuredClone(record);
-    changed.clusters.base.kubeconfig.credential = credential;
+    Object.assign(changed.clusters.base.kubeconfig, fields);
     invalid(changed, 'schema', '/clusters/base/kubeconfig');
   }
-  const noStore = structuredClone(record);
-  delete noStore.credentials;
-  invalid(noStore, 'semantic', '/clusters/base/kubeconfig/credential');
-  delete record.clusters.base.kubeconfig.profile;
-  valid(record);
-  record.clusters.base.kubeconfig.credential = { file: '/private/kubeconfig' };
-  valid(record);
 });
 
 test('named protected inputs validate owners, consumers, store and destinations', () => {
@@ -805,6 +786,9 @@ test('inline access and public CA bundles are closed and certificate-only', () =
   record.clusters.base.observed = { api: { endpoint: 'https://base.example:6443' } };
   record.certificateAuthorities = { repository: { certificates: pem + pem, files: ['repo/ca.crt', 'other/ca.crt'] } };
   valid(record);
+  const noStore = structuredClone(record);
+  delete noStore.credentials;
+  invalid(noStore, 'semantic', '/clusters/base/kubeconfig/credential');
   for (const change of [
     r => { r.clusters.base.kubeconfig.profile = 'access.yaml'; },
     r => { r.clusters.base.kubeconfig.access.interactiveMode = 'Always'; },

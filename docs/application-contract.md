@@ -17,6 +17,8 @@ Apply this scrutiny recursively through implementation, charts, scripts and link
 
 Judge the complete path, not one component or its line count. Moving complexity between components, configuration, documentation and operator obligations is not simplification; neither is shifting necessary application-internal coordination onto the administrator. Preserve required protection and useful behavior, resolve uncertain native behavior before removing safeguards, and justify the remaining mechanism in the package design.
 
+**Greenfield scope.** Bartl has no existing customer installations requiring backward compatibility. Every new installation and replacement uses one current installation model. Do not introduce legacy layouts, compatibility branches, migration or adoption of earlier installation/controller state for hypothetical users. Supporting a different scope requires an explicit decision; existing code or documentation does not establish that requirement. Resuming the current model and reconstructing supported application data from backup do not require a second installation model.
+
 ## Application contract and qualification
 
 The contract applies to a logical application instance, not independently to each process or replica. It prescribes no Kubernetes dependency, shared runtime, controller or sidecar. Preserve native scaling, independent component restarts and supported native data upgrades. Packages MUST support reconstruction and replacement on an independent target. That requirement does not prohibit native migration of existing application data or require compatibility updates for old deployment resources, CRs or controller state. Declare product limitations and justify package restrictions.

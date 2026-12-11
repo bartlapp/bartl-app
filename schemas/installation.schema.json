@@ -1180,11 +1180,6 @@
           "type": "string",
           "minLength": 1
         },
-        "profile": {
-          "type": "string",
-          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\r\\n]+$",
-          "description": "Installation-relative native kubeconfig profile containing public connection data and pass exec authentication only. With a profile, credential.passEntry names an encrypted client.authentication.k8s.io/v1 ExecCredential, not a complete kubeconfig. The operating context binds the selected sibling store and creates a separate nonsecret working configuration."
-        },
         "access": {
           "type": "object", "additionalProperties": false, "required": ["certificateAuthorityData"],
           "properties": {
@@ -1194,28 +1189,19 @@
           }
         },
         "credential": {
-          "$ref": "#/definitions/credentialRef",
-          "description": "Protected complete kubeconfig when access and profile are absent; encrypted ExecCredential JSON with inline access or a legacy public profile."
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["passEntry"],
+          "properties": {
+            "passEntry": { "type": "string", "minLength": 1 }
+          },
+          "description": "Encrypted client.authentication.k8s.io/v1 ExecCredential JSON in the installation's selected pass store; requires inline public access."
         }
       },
-      "allOf": [
-        {
-          "if": { "anyOf": [{ "properties": { "profile": {} }, "required": ["profile"] }, { "properties": { "access": {} }, "required": ["access"] }] },
-          "then": {
-            "required": ["credential"],
-            "properties": {
-              "credential": {
-                "type": "object",
-                "properties": { "passEntry": { "type": "string" } },
-                "required": ["passEntry"]
-              }
-            }
-          }
-        },
-        {
-          "not": { "properties": { "profile": {}, "access": {} }, "required": ["profile", "access"] }
-        }
-      ]
+      "dependencies": {
+        "access": ["credential"],
+        "credential": ["access"]
+      }
     },
     "api": {
       "type": "object",
