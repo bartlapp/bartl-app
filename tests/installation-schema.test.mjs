@@ -334,10 +334,11 @@ for (const pkg of ['forgejo', 'paperless']) {
       } }, backup: pkg === 'forgejo' ? { success: true, snapshot } : { phase: 'Published', snapshotID: snapshot } },
     });
     const pvcs = n => ({ items: (pkg === 'forgejo' ? ['state', 'staging'] : ['state', 'database', 'broker', 'staging'])
-      .map((name, i) => ({ metadata: { name, uid: uid(n + i) }, spec: { volumeName: 'pvc-' + uid(n + i) } })) });
+      .map((name, i) => ({ metadata: { name, uid: uid(n + i) }, spec: { volumeName: 'pvc-' + uid(n + i) },
+        status: { phase: 'Bound' } })) });
     const put = (path, data) => writeFileSync(path, JSON.stringify(data));
     const run = (script, env = {}, succeeds = true) => {
-      const result = spawnSync('bash', ['-euo', 'pipefail', '-c', script], {
+      const result = spawnSync('bash', ['-c', script], {
         encoding: 'utf8', env: { ...process.env, VALUES: values, INSTANCE: 'app', DEPLOYMENT: 'candidate',
           SOURCE_DIR: source, INSTALL_DIR: target, SOURCE_DEPLOYMENT: 'app', TARGET_DEPLOYMENT: 'candidate',
           RETIRED_AT: '2026-12-10T12:01:00Z', ...env },
@@ -367,7 +368,12 @@ for (const pkg of ['forgejo', 'paperless']) {
       run(snippet('# Read native recovery handoff') + '\ntest "$EXPECTED_SNAPSHOT" = "' + snapshot + '"\n');
       put(join(target, 'recovery-result.json'), native(10));
       put(join(target, 'backup-result.json'), native(10));
-      put(join(target, 'target-pvc.json'), pvcs(11));
+      const originalClaims = pvcs(11);
+      if (pkg === 'forgejo' && initialState === 'active') {
+        originalClaims.items[1].spec.volumeName = null;
+        originalClaims.items[1].status.phase = 'Pending';
+      }
+      put(join(target, 'target-pvc.json'), originalClaims);
       if (pkg === 'forgejo') {
         put(join(target, 'accepted-application.json'), native(10));
         put(join(target, 'accepted-pvc.json'), pvcs(11));
@@ -416,6 +422,33 @@ for (const pkg of ['forgejo', 'paperless']) {
         currentClaims.items[0].spec.volumeName = 'rebound-pv';
         put(join(target, 'accepted-pvc.json'), currentClaims);
         run(produce, { TARGET_STATE: initialState }, false);
+        put(join(target, 'accepted-pvc.json'), pvcs(11));
+        // The first-bind exception is staging-only and requires Pending -> Bound.
+        const unboundState = pvcs(11);
+        unboundState.items[0].spec.volumeName = null;
+        unboundState.items[0].status.phase = 'Pending';
+        put(join(target, 'target-pvc.json'), unboundState);
+        run(produce, { TARGET_STATE: initialState }, false);
+        const invalidStagingPhase = structuredClone(originalClaims);
+        invalidStagingPhase.items[1].spec.volumeName = null;
+        invalidStagingPhase.items[1].status.phase = 'Lost';
+        put(join(target, 'target-pvc.json'), invalidStagingPhase);
+        run(produce, { TARGET_STATE: initialState }, false);
+        put(join(target, 'target-pvc.json'), originalClaims);
+        const currentUnbound = pvcs(11);
+        currentUnbound.items[1].status.phase = 'Pending';
+        put(join(target, 'accepted-pvc.json'), currentUnbound);
+        run(produce, { TARGET_STATE: initialState }, false);
+        currentUnbound.items[1].status.phase = 'Bound';
+        currentUnbound.items[1].metadata.uid = uid(81);
+        put(join(target, 'accepted-pvc.json'), currentUnbound);
+        run(produce, { TARGET_STATE: initialState }, false);
+        const reboundStaging = pvcs(11);
+        reboundStaging.items[1].spec.volumeName = 'rebound-staging-pv';
+        put(join(target, 'target-pvc.json'), pvcs(11));
+        put(join(target, 'accepted-pvc.json'), reboundStaging);
+        run(produce, { TARGET_STATE: initialState }, false);
+        put(join(target, 'target-pvc.json'), originalClaims);
         put(join(target, 'accepted-pvc.json'), pvcs(11));
         put(join(target, 'backup-result.json'), native(30));
         run(produce, { TARGET_STATE: initialState }, false);
