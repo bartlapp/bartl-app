@@ -8,7 +8,8 @@ Source of [bartl.app](https://bartl.app), with English documentation and English
 - [Application contract](docs/application-contract.md): required application behavior, qualification and the technical handoff for service recovery and activation.
 - [How to bartlize](docs/how-to-bartlize.md): native procedures, the selected Kubernetes package architecture, installation inputs and qualification.
 - [Installation schema](schemas/installation.schema.json): versioned shared resource structure; [resource and ownership rules](docs/how-to-bartlize.md#versioned-resource-contract) define its operating boundary.
-- [Operator manual](docs/operator-workstation.md): workstation setup, daily operation, native SSH, protected inputs, independent retrieval and handover.
+- [Operator manual](docs/operator-workstation.md): workstation setup, daily native commands, adding a service and finding its selected package procedure.
+- [Installation access](docs/installation-access.md): supplied-cluster registration, protected inputs, retained repositories and operator access changes.
 - [Reference installation walkthrough](docs/reference-installation/README.md): build three independent bases, install Restic, Keycloak, Paperless and Forgejo, exercise replacement/recovery and remove the lab using your own inputs.
 
 Application repositories own their supported configurations, operator instructions, design and release evidence. Historical experiments do not govern current implementation.
@@ -27,7 +28,6 @@ npm run test:installation
 
 The validator is read-only and offline. It rejects duplicate YAML keys, invalid shared fields, dangling references, conflicting placements and incompatible provider/network relationships. It does not validate package-owned configuration, credentials, live infrastructure or deletion authorization. The schema describes Hetzner, Proxmox and AWS infrastructure, K3s and EKS; accepting a record does not provide provisioning support for those profiles.
 
-
 ## Website maintenance
 
 Keep the philosophy and homepage focused on three subjects: the application-specific work Bartl executes using upstream procedures, the independently usable operator experience, and the shared startup/migration machinery for existing and restored data. Replacement is a short application example, not another upgrade mechanism. Do not expand this explanation into provider-exit planning, complete-service organization, procurement, fleet economics or a consulting offering. Their technical obligations remain in the contract and operating guide; narrowing the explanation does not weaken them. Preserve the causal argument and distinguish illustrative services from exact-version package evidence. The standalone operating story remains an application example, not the definition of Bartl.
@@ -38,16 +38,16 @@ The German landing page remains an entry point with explicitly English documenta
 
 Apply the [documentation ownership rule](AGENTS.md#documentation-ownership) to every maintained source, including website copy and standing package instructions.
 
-| Page or responsibility | Source |
-| --- | --- |
-| Homepage | `src/components/ServiceHomepage.astro`, `src/content/landing.ts` |
-| Approach `/en/derivation/` | `docs/philosophy.md` |
-| Implement `/en/implement/` | `docs/how-to-bartlize.md` |
-| Contract `/en/spec/` | `docs/application-contract.md` |
-| Shared document layout | `src/components/DocumentArticle.astro` |
-| Interactive decision | `src/components/InteractivePseudoCode.astro`, `src/content/startup-code.ts` |
-| Legal content | `src/legal/` |
-| Former German documentation URLs | `src/pages/de/`, `src/components/DocumentationRedirect.astro` |
+| Page or responsibility           | Source                                                                      |
+| -------------------------------- | --------------------------------------------------------------------------- |
+| Homepage                         | `src/components/ServiceHomepage.astro`, `src/content/landing.ts`            |
+| Approach `/en/derivation/`       | `docs/philosophy.md`                                                        |
+| Implement `/en/implement/`       | `docs/how-to-bartlize.md`                                                   |
+| Contract `/en/spec/`             | `docs/application-contract.md`                                              |
+| Shared document layout           | `src/components/DocumentArticle.astro`                                      |
+| Interactive decision             | `src/components/InteractivePseudoCode.astro`, `src/content/startup-code.ts` |
+| Legal content                    | `src/legal/`                                                                |
+| Former German documentation URLs | `src/pages/de/`, `src/components/DocumentationRedirect.astro`               |
 
 Astro provides static routing, shared components and Markdown rendering. The startup decision example adds client-side interaction.
 

@@ -138,7 +138,7 @@ For the inventory-backed path, `installation.yaml` is the single leading entry p
 
 Each customer installation has exactly one authoritative `installation.yaml` for installation and application identities, static configuration, selected releases, resource relationships, protected-input references and the resource identities needed for operation. It MUST NOT compete with the live runtime intent held in each application CR. An installation may contain standalone VMs, self-managed or provider-managed Kubernetes clusters and networks; it is not a mandatory installation-to-cluster-to-VM hierarchy. Operators must not reconcile directory names, shell variables and separate inventories to determine what belongs to an installation. A Git repository and a particular secret-store implementation are not prerequisites for standalone package operation.
 
-Optional `repositoryLocations` retains exact installation and secrets remote URLs and branches only when remote retrieval or synchronization is selected; local Git repositories and the sibling store selected by `credentials.passStore` work without it or an `origin`. The [Operator manual](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-workstation.md#retain-local-repositories) owns local commit-before-use, separate optional upload, custody and retrieval.
+Optional `repositoryLocations` retains exact installation and secrets remote URLs and branches only when remote retrieval or synchronization is selected; local Git repositories and the sibling store selected by `credentials.passStore` work without it or an `origin`. [Installation access](https://github.com/bartlapp/bartl-app/blob/main/docs/installation-access.md#retain-local-repositories) owns local commit-before-use, separate optional upload, custody and retrieval.
 
 Normally, one installation covers one customer's environment and operational credentials; its ID defaults to the customer ID. Separate installations where administrative access must be kept separate, not merely because another cluster, application or upgrade slot is needed. Each installation's protected store and access grants follow that boundary. Separate stores do not isolate installations if their provider credentials grant access across the intended boundary.
 
@@ -180,7 +180,7 @@ The authoritative shared structure is [installation.schema.json](https://github.
 
 An installation groups resources operated and handed over together; it does not prescribe a containment hierarchy. Standalone VMs need no Kubernetes cluster, provider-managed Kubernetes need not expose independently managed VMs, and networks can serve multiple resources. Therefore, the record expresses these relationships through references rather than nesting resources under an assumed owner.
 
-Version 1 separates VMs from clusters. Each VM selects a named provider configuration and records its machine settings under `configuration`. A self-managed cluster references VM IDs under `nodes`; a provider-managed cluster selects its provider directly. An access-only externally administered cluster uses `management: external`, `ownership: external`, `kubeconfig` and `observed.api`, without nodes, provider or infrastructure configuration. Register it through the [supplied-cluster handoff](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-workstation.md#register-a-supplied-cluster). This grants no infrastructure administration, provisioning or removal authority. Provider configurations identify both the API type and administrative scope with a protected access reference. A token or profile must actually grant access to that scope; declaring a project or account in YAML is not verification.
+Version 1 separates VMs from clusters. Each VM selects a named provider configuration and records its machine settings under `configuration`. A self-managed cluster references VM IDs under `nodes`; a provider-managed cluster selects its provider directly. An access-only externally administered cluster uses `management: external`, `ownership: external`, `kubeconfig` and `observed.api`, without nodes, provider or infrastructure configuration. Register it through the [supplied-cluster handoff](https://github.com/bartlapp/bartl-app/blob/main/docs/installation-access.md#register-a-supplied-cluster). This grants no infrastructure administration, provisioning or removal authority. Provider configurations identify both the API type and administrative scope with a protected access reference. A token or profile must actually grant access to that scope; declaring a project or account in YAML is not verification.
 
 A desired-only Base record, before any provider resources have been created:
 
@@ -247,9 +247,9 @@ Operational checks still establish accessible credentials, usable capacity, curr
 
 ### Working files and protected storage
 
-The Operator manual owns [daily interactive operation](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-workstation.md#daily-operation), separate [package selection](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-workstation.md#package-operation) and [retained working inputs](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-workstation.md#working-files-and-context). Base owns [loader behavior](https://github.com/bartlapp/base-k3s/blob/main/README.md#selection-reload-and-failures) and [first workstation access](https://github.com/bartlapp/base-k3s/blob/main/docs/k3s.md#enable-workstation-access), not package-specific credential wrappers.
+The Operator manual owns [daily interactive operation](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-workstation.md#daily-operation) and [locating a selected package procedure](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-workstation.md#find-a-package-procedure). [Installation access](https://github.com/bartlapp/bartl-app/blob/main/docs/installation-access.md#working-files-and-context) owns retained working inputs. Base owns [loader behavior](https://github.com/bartlapp/base-k3s/blob/main/README.md#selection-reload-and-failures) and [first workstation access](https://github.com/bartlapp/base-k3s/blob/main/docs/k3s.md#enable-workstation-access), not package-specific credential wrappers.
 
-Package READMEs create their selectors and accept supplied protected inputs; they must not require a particular Git or secret-store arrangement. The manual's [supplied-kubeconfig procedure](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-workstation.md#use-supplied-cluster-access) remains a standalone path without `pass`.
+Package READMEs create their selectors and accept supplied protected inputs; they must not require a particular Git or secret-store arrangement. The [supplied-kubeconfig procedure](https://github.com/bartlapp/bartl-app/blob/main/docs/installation-access.md#use-supplied-cluster-access) remains a standalone path without `pass`.
 
 ### Helm configuration and connections
 
@@ -296,7 +296,7 @@ Package documentation includes the declaration command, field meanings, required
 
 ## Operate and hand over an installation
 
-Use the [Operator manual's operation and handover procedure](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-workstation.md#operate-and-hand-over-an-installation) with the selected packages and the actual installation's inputs.
+Use the selected package's procedures with the actual installation's inputs. The contract owns [service recovery and activation](application-contract.md#service-recovery-and-activation); [Installation access](installation-access.md#change-an-operators-access) owns access changes and independent retrieval for an operator transfer.
 
 ## Worked example: Keycloak
 

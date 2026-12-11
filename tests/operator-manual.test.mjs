@@ -11,16 +11,19 @@ import { validateInstallation } from '../scripts/validate-installation.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const manualPath = join(root, 'docs/operator-workstation.md');
 const manual = readFileSync(manualPath, 'utf8');
+const accessPath = join(root, 'docs/installation-access.md');
+const access = readFileSync(accessPath, 'utf8');
+const procedures = `${manual}\n${access}`;
 const section = heading => {
   // Preserve offsets but do not mistake shell comments for Markdown headings.
-  const prose = manual.replace(/^```[^\n]*\n[\s\S]*?^```/gm,
+  const prose = procedures.replace(/^```[^\n]*\n[\s\S]*?^```/gm,
     fence => fence.replace(/[^\n]/g, ' '));
   const headings = [...prose.matchAll(/^(#{1,6}) (.+)$/gm)];
   const index = headings.findIndex(match => match[2] === heading);
   assert.ok(index >= 0, `missing procedure: ${heading}`);
   const start = headings[index];
   const end = headings.slice(index + 1).find(match => match[1].length <= start[1].length);
-  return manual.slice(start.index + start[0].length + 1, end?.index ?? manual.length);
+  return procedures.slice(start.index + start[0].length + 1, end?.index ?? procedures.length);
 };
 const blocks = (heading, language = 'bash') => [...section(heading).matchAll(new RegExp('```' + language + '\\n([\\s\\S]*?)```', 'g'))].map(match => match[1]);
 const snippet = (heading, marker) => {
@@ -90,7 +93,7 @@ test('ordinary entry points are separate from one-time preparation and use nativ
     'Native installation SSH', 'Check the workstation']) {
     assert.ok(setup.includes(`### ${heading}\n`), heading);
   }
-  for (const heading of ['Daily operation', 'Add a service', 'Package operation']) {
+  for (const heading of ['Daily operation', 'Add a service', 'Find a package procedure']) {
     assert.ok(manual.indexOf(`## ${heading}\n`) < manual.indexOf('## One-time workstation preparation\n'));
     for (const script of blocks(heading)) {
       assert.doesNotMatch(script, /brew install|pass init|git clone|gpg --import/);
@@ -98,11 +101,10 @@ test('ordinary entry points are separate from one-time preparation and use nativ
   }
   assert.match(section('Use supplied cluster access'), /without provisioning or adopting its infrastructure/);
   assert.match(section('Optional pass-backed public profiles'), /remains independent of `pass`/);
-  const guide = readFileSync(join(root, 'docs/how-to-bartlize.md'), 'utf8');
-  const compatibility = guide.split('## Operate and hand over an installation\n')[1].split('\n## ')[0];
-  assert.match(compatibility, /operator-workstation\.md#operate-and-hand-over-an-installation/);
-  assert.doesNotMatch(compatibility, /For a planned replacement upgrade/);
-  assert.match(section('Operate and hand over an installation'), /exact-version recovery\/replacement procedure/);
+  assert.doesNotMatch(manual, /## (Working files and context|Use supplied cluster access|Retain a protected input|Retrieve protected inputs|Retrieve installation repositories|Change an operator's access|Operate and hand over an installation)\n/);
+  assert.doesNotMatch(procedures, /Assign alert delivery|replacement monitoring|During operation, check application health|Coordinate them in this order/);
+  assert.match(access, /^# Installation access$/m);
+  assert.doesNotMatch(access, /<a\b[^>]*\bid=/);
 });
 
 test('daily interactive work is distinct from explicit package selection', () => {
@@ -113,26 +115,29 @@ test('daily interactive work is distinct from explicit package selection', () =>
   assert.doesNotMatch(section('Select the operating identity'), /dedicated shell|KUBECONFIG=\/dev\/null|select `PASSWORD_STORE_DIR` explicitly/);
   assert.match(daily, /Wait for the next prompt/);
   assert.match(daily, /kubectx\nkubens\nkubectl config get-contexts/);
+  const supplied = daily.indexOf('installation-access.md#prepare-supplied-native-access');
+  assert.ok(supplied >= 0 && supplied < daily.indexOf('\nkubectx'));
+  assert.match(daily, /enter its already prepared cluster directory and wait for the next prompt/);
   for (const command of ['kubectl get nodes', 'kubectl get pods', 'kubectl get pods -A',
-    'kubectl --context "$TARGET_CONTEXT" get nodes', 'ssh c1n1', 'cd "$HOME"']) {
+    'ssh c1n1', 'cd "$HOME"']) {
     assert.ok(daily.includes(command), command);
   }
-  assert.match(daily, /no cluster is selected in a new public-profile session/);
-  assert.match(daily, /selections survive subdirectory changes/);
-  assert.match(daily, /Each interactive terminal has its own/);
-  assert.match(daily, /without falling back to personal configuration/);
+  assert.ok(daily.indexOf('ssh c1n1') < daily.indexOf('\nexit'));
+  assert.ok(daily.indexOf('\nexit') < daily.indexOf('cd "$HOME"'));
   assert.match(daily, /restores the previous environment/);
   assert.doesNotMatch(daily, /Deployment key:|TARGET_DEPLOYMENT|load_deployment/);
-  assert.match(section('Package operation'), /no interactive `kubectx`\/`kubens` selection is required/);
+  assert.match(section('Find a package procedure'), /No interactive `kubectx`\/`kubens` selection is required/);
 });
 
-test('local documentation links and public manual links resolve to retained anchors', () => {
-  for (const relative of ['README.md', 'docs/operator-workstation.md', 'docs/how-to-bartlize.md', 'docs/reference-installation/README.md', 'docs/reference-installation/recovery.md']) {
+test('local documentation links and public repository links resolve to their actual owners', () => {
+  const documents = ['README.md', ...readdirSync(join(root, 'docs'), { recursive: true })
+    .filter(path => path.endsWith('.md')).map(path => join('docs', path))];
+  for (const relative of documents) {
     const path = join(root, relative);
     for (const match of readFileSync(path, 'utf8').matchAll(/\]\(([^)]+)\)/g)) {
       let href = match[1];
-      const publicManual = 'https://github.com/bartlapp/bartl-app/blob/main/docs/operator-workstation.md';
-      if (href.startsWith(publicManual)) href = manualPath + href.slice(publicManual.length);
+      const publicRoot = 'https://github.com/bartlapp/bartl-app/blob/main/';
+      if (href.startsWith(publicRoot)) href = join(root, href.slice(publicRoot.length));
       else if (/^[a-z]+:/i.test(href)) continue;
       const [file, fragment] = href.split('#');
       const target = file ? resolve(dirname(path), file) : path;
@@ -144,8 +149,8 @@ test('local documentation links and public manual links resolve to retained anch
   }
 });
 
-test('all workstation Bash snippets parse without executing external operations', () => {
-  for (const match of manual.matchAll(/```bash\n([\s\S]*?)```/g)) {
+test('all workstation and access Bash snippets parse without executing external operations', () => {
+  for (const match of procedures.matchAll(/```bash\n([\s\S]*?)```/g)) {
     success(spawnSync('bash', ['-n'], { input: match[1], encoding: 'utf8' }));
   }
 });
@@ -153,16 +158,19 @@ test('all workstation Bash snippets parse without executing external operations'
 test('adding a service hands package-owned creation back to retained operation', () => {
   const add = section('Add a service');
   assert.match(add, /existing `WORK_DIR`/);
-  for (const target of ['retain-local-repositories', 'retain-a-protected-input',
-    'package-operation', 'use-supplied-cluster-access', 'operate-and-hand-over-an-installation']) {
-    assert.ok(add.includes(`](#${target})`), target);
+  for (const target of ['retain-local-repositories', 'retain-a-protected-input', 'use-supplied-cluster-access']) {
+    assert.ok(add.includes(`](installation-access.md#${target})`), target);
   }
+  assert.ok(add.includes('](#find-a-package-procedure)'));
   assert.match(add, /matching release procedure/);
   assert.match(add, /before first use/);
   assert.match(add, /Prepare providers before consumers/);
   assert.match(add, /real access path/);
-  assert.match(add, /Do not repeat fresh-clone acceptance/);
-  assert.doesNotMatch(add, /customer-journey\.md|bartl (add|install)|git init|pass init|git clone/);
+  assert.doesNotMatch(add, /FIXME|helm \.\.\.|customer-journey\.md|bartl (add|install)|git init|pass init|git clone/);
+  assert.match(add, /first and fifth service use the same procedure/);
+  assert.match(add, /keep its `CLUSTER_ID` and `KUBE_CONTEXT`/);
+  assert.match(add, /replace any README example `cd` with this actual cluster path/);
+  assert.match(section('Tools'), /Only for optional GitHub repository administration/);
   for (const [repo, fragment] of [
     ['bartl-keycloak', 'install-a-new-deployment'],
     ['bartl-restic', 'prerequisites-and-release'],
@@ -283,15 +291,15 @@ test('deployment selection uses inventory for ordinary and nested replacement se
   ]) {
     const target = join(work, relative);
     put(join(target, '.envrc'));
-    const result = run(blocks('Package operation')[1] + '\npwd\n', {
+    const result = run(blocks('Find a package procedure')[1] + '\npwd\n', {
       WORK_DIR: work, VALUES: values, TARGET_DEPLOYMENT: deployment,
     });
     success(result);
     assert.equal(result.stdout.trim(), target);
   }
-  const missing = run(blocks('Package operation')[1], { WORK_DIR: work, VALUES: values, TARGET_DEPLOYMENT: 'absent' });
+  const missing = run(blocks('Find a package procedure')[1], { WORK_DIR: work, VALUES: values, TARGET_DEPLOYMENT: 'absent' });
   assert.notEqual(missing.status, 0);
-  const procedure = run(blocks('Package operation')[2], {
+  const procedure = run(blocks('Find a package procedure')[2], {
     DEPLOYMENT: 'replacement', KUBE_CONTEXT: 'retained-context', NS: 'retained-namespace', RELEASE: 'retained-release',
     CHART_REF: 'oci://ghcr.io/bartlapp/bartl-example', PACKAGE_VERSION: '2.7.4',
   });
