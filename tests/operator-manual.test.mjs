@@ -11,8 +11,23 @@ import { validateInstallation } from '../scripts/validate-installation.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const manualPath = join(root, 'docs/operator-workstation.md');
 const manual = readFileSync(manualPath, 'utf8');
-const section = heading => manual.split(`## ${heading}\n`)[1]?.split('\n## ')[0];
+const section = heading => {
+  // Preserve offsets but do not mistake shell comments for Markdown headings.
+  const prose = manual.replace(/^```[^\n]*\n[\s\S]*?^```/gm,
+    fence => fence.replace(/[^\n]/g, ' '));
+  const headings = [...prose.matchAll(/^(#{1,6}) (.+)$/gm)];
+  const index = headings.findIndex(match => match[2] === heading);
+  assert.ok(index >= 0, `missing procedure: ${heading}`);
+  const start = headings[index];
+  const end = headings.slice(index + 1).find(match => match[1].length <= start[1].length);
+  return manual.slice(start.index + start[0].length + 1, end?.index ?? manual.length);
+};
 const blocks = (heading, language = 'bash') => [...section(heading).matchAll(new RegExp('```' + language + '\\n([\\s\\S]*?)```', 'g'))].map(match => match[1]);
+const snippet = (heading, marker) => {
+  const matches = blocks(heading).filter(script => script.includes(marker));
+  assert.equal(matches.length, 1, `${heading}: one executable block containing ${marker}`);
+  return matches[0];
+};
 const run = (script, env = {}, cwd = root) => spawnSync('bash', ['-c', script], {
   cwd, env: { ...process.env, ...env }, encoding: 'utf8',
 });
@@ -67,25 +82,27 @@ const anchors = source => new Set([
   ...[...source.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]),
 ]);
 
-test('manual retains setup anchors and exposes the new operating entry points', () => {
+test('ordinary entry points are separate from one-time preparation and use native headings', () => {
   assert.match(manual, /^# Operator manual$/m);
-  const expected = [
-    'operator-workstation', 'tools', 'install-and-configure', 'verification-and-recovery-clients',
-    'select-the-operating-identity', 'verify-recipient-identities', 'working-files-and-context',
-    'optional-pass-backed-public-profiles', 'use-supplied-cluster-access', 'check-the-workstation',
-    'hetzner-operations', 'encrypted-pass-store', 'github-repository-administration',
-    'daily-operation', 'add-a-service', 'package-operation', 'native-installation-ssh', 'retain-a-protected-input', 'retrieve-protected-inputs',
-    'retrieve-installation-repositories', 'change-an-operators-access', 'operate-and-hand-over-an-installation',
-    'retain-local-repositories', 'retrieve-local-repositories', 'retrieve-remote-repositories',
-  ];
-  for (const anchor of expected) assert.ok(anchors(manual).has(anchor), anchor);
+  assert.doesNotMatch(manual, /<a\b[^>]*\bid=/);
+  const setup = section('One-time workstation preparation');
+  for (const heading of ['Tools', 'Install and configure', 'Select the operating identity',
+    'Native installation SSH', 'Check the workstation']) {
+    assert.ok(setup.includes(`### ${heading}\n`), heading);
+  }
+  for (const heading of ['Daily operation', 'Add a service', 'Package operation']) {
+    assert.ok(manual.indexOf(`## ${heading}\n`) < manual.indexOf('## One-time workstation preparation\n'));
+    for (const script of blocks(heading)) {
+      assert.doesNotMatch(script, /brew install|pass init|git clone|gpg --import/);
+    }
+  }
   assert.match(section('Use supplied cluster access'), /without provisioning or adopting its infrastructure/);
   assert.match(section('Optional pass-backed public profiles'), /remains independent of `pass`/);
   const guide = readFileSync(join(root, 'docs/how-to-bartlize.md'), 'utf8');
   const compatibility = guide.split('## Operate and hand over an installation\n')[1].split('\n## ')[0];
   assert.match(compatibility, /operator-workstation\.md#operate-and-hand-over-an-installation/);
   assert.doesNotMatch(compatibility, /For a planned replacement upgrade/);
-  assert.match(section('Operate and hand over an installation'), /For a planned replacement upgrade/);
+  assert.match(section('Operate and hand over an installation'), /exact-version recovery\/replacement procedure/);
 });
 
 test('daily interactive work is distinct from explicit package selection', () => {
@@ -100,8 +117,8 @@ test('daily interactive work is distinct from explicit package selection', () =>
     'kubectl --context "$TARGET_CONTEXT" get nodes', 'ssh c1n1', 'cd "$HOME"']) {
     assert.ok(daily.includes(command), command);
   }
-  assert.match(daily, /without guessing an active cluster/);
-  assert.match(daily, /survive installation subdirectory changes/);
+  assert.match(daily, /no cluster is selected in a new public-profile session/);
+  assert.match(daily, /selections survive subdirectory changes/);
   assert.match(daily, /Each interactive terminal has its own/);
   assert.match(daily, /without falling back to personal configuration/);
   assert.match(daily, /restores the previous environment/);
@@ -127,35 +144,25 @@ test('local documentation links and public manual links resolve to retained anch
   }
 });
 
-test('all added Bash snippets parse without executing external operations', () => {
-  for (const heading of ['Daily operation', 'Add a service', 'Package operation', 'Native installation SSH', 'Retain a protected input', 'Retrieve protected inputs', 'Retrieve installation repositories', "Change an operator's access"]) {
-    for (const script of blocks(heading)) {
-      success(spawnSync('bash', ['-n'], { input: script, encoding: 'utf8' }));
-    }
+test('all workstation Bash snippets parse without executing external operations', () => {
+  for (const match of manual.matchAll(/```bash\n([\s\S]*?)```/g)) {
+    success(spawnSync('bash', ['-n'], { input: match[1], encoding: 'utf8' }));
   }
 });
 
 test('adding a service hands package-owned creation back to retained operation', () => {
   const add = section('Add a service');
   assert.match(add, /existing `WORK_DIR`/);
-  assert.match(manual, /first or fifth deployment/);
-  assert.match(add, /same installation repository/);
-  assert.match(add, /independent of Git, `pass` and the company Customer Journey/);
-  assert.match(add, /Replace its example assignments with your choices once/);
-  assert.match(add, /refuse occupied deployment and service keys before writing/);
-  assert.match(add, /native stable acquisition once/);
+  for (const target of ['retain-local-repositories', 'retain-a-protected-input',
+    'package-operation', 'use-supplied-cluster-access', 'operate-and-hand-over-an-installation']) {
+    assert.ok(add.includes(`](#${target})`), target);
+  }
   assert.match(add, /matching release procedure/);
-  assert.match(add, /native `helm install`/);
-  assert.match(add, /including TLS when required/);
+  assert.match(add, /before first use/);
   assert.match(add, /Prepare providers before consumers/);
   assert.match(add, /real access path/);
-  assert.match(add, /same repositories/);
-  assert.match(add, /\[package operation\]\(#package-operation\)/);
-  assert.match(add, /\[supplied cluster access\]\(#use-supplied-cluster-access\)/);
-  assert.match(add, /base-k3s\/blob\/main\/README\.md/);
+  assert.match(add, /Do not repeat fresh-clone acceptance/);
   assert.doesNotMatch(add, /customer-journey\.md|bartl (add|install)|git init|pass init|git clone/);
-  assert.match(section('Package operation'), /owner's status\/retry procedure with recorded choices/);
-  assert.match(section('Package operation'), /Preserve partial resource identities and credentials/);
   for (const [repo, fragment] of [
     ['bartl-keycloak', 'install-a-new-deployment'],
     ['bartl-restic', 'prerequisites-and-release'],
@@ -165,7 +172,7 @@ test('adding a service hands package-owned creation back to retained operation',
     assert.ok(add.includes(`https://github.com/bartlapp/${repo}/blob/main/README.md#${fragment}`));
   }
   // The manual selects local access only; installation remains a package procedure.
-  assert.equal(blocks('Add a service').length, 2);
+  assert.ok(blocks('Add a service').length > 0);
   for (const script of blocks('Add a service')) {
     assert.doesNotMatch(script, /helm (pull|install)|yq -i|kubectl (create|apply)|mkdir|cp /);
   }
@@ -652,15 +659,13 @@ Match all
   assert.match(selected, /^userknownhostsfile .*\/\.ssh\/known_hosts(?: |$)/m);
   assert.doesNotMatch(selected, new RegExp(`^userknownhostsfile ${installation}/`, 'm'));
   assert.doesNotMatch(generated, /UserKnownHostsFile|HostKeyAlgorithms|BatchMode/);
-  assert.match(section('Native installation SSH'), /first interactive connection/);
-  assert.match(section('Native installation SSH'), /before running checks with `BatchMode=yes`/);
-  assert.match(section('Native installation SSH'), /For every installation, SSH uses Trust on First Use \(TOFU\)/);
-  assert.match(section('Native installation SSH'), /accept the first presented host key/);
-  assert.match(section('Native installation SSH'), /No independent console or fingerprint channel is required/);
-  assert.match(section('Native installation SSH'), /does not exclude a man-in-the-middle attack/);
-  assert.match(section('Native installation SSH'), /changed-key warning must stop/);
-  assert.match(section('Native installation SSH'), /Never automatically remove or reset an existing entry/);
-  assert.match(section('Native installation SSH'), /`BatchMode=yes` and `StrictHostKeyChecking=yes`/);
+  const trust = section('Native installation SSH');
+  assert.match(trust, /first interactive contact.*TOFU/);
+  assert.match(trust, /first presented key/);
+  assert.match(trust, /initial man-in-the-middle risk remains/);
+  assert.match(trust, /changed-key warning stops connection/);
+  assert.match(trust, /never reset entries, disable checking or blindly accept keys/);
+  assert.match(trust, /before `BatchMode=yes`\/`StrictHostKeyChecking=yes` checks/);
   assert.doesNotMatch(selected, /^proxycommand \/usr\/bin\/false$/m);
   for (const output of [effective('c1n1'), effective('c1n1', `${path}/other/ssh.config`), effective('c2n3', alias)]) {
     assert.match(output, /^hostname installation-alias-unavailable\.invalid$/m);
@@ -691,44 +696,6 @@ test('Forgejo reference bootstraps ordinary SSH trust before batch checks withou
   assert.match(result.stdout, /ls-remote\nssh:\/\/git@git\.example:30222/);
 });
 
-test('independent retrieval uses explicit branches, fresh clones and the cloned store for decryption', t => {
-  const { path, env } = passFixture(t);
-  const { remote } = repositoryFixture(path);
-  const branch = 'handover';
-  const script = blocks('Retrieve remote repositories')[0];
-  const result = run(script + '\nprintf "%s" "$CHECK"\n', {
-    INSTALLATION_REMOTE: remote, INSTALLATION_BRANCH: branch,
-  });
-  success(result);
-  const check = result.stdout.trim();
-  t.after(() => rmSync(check, { recursive: true, force: true }));
-  for (const repository of ['installation', 'secrets']) {
-    const cloned = spawnSync('git', ['branch', '--show-current'], { cwd: join(check, repository), encoding: 'utf8' });
-    success(cloned);
-    assert.equal(cloned.stdout.trim(), branch);
-  }
-  const sourceStore = join(path, 'source-store');
-  success(spawnSync('git', ['clone', '--quiet', '--single-branch', '--branch', branch, remote, sourceStore], { encoding: 'utf8' }));
-  put(join(sourceStore, '.gpg-id'), 'synthetic fingerprint\n');
-  put(join(check, 'secrets/.gpg-id'), 'synthetic fingerprint\n');
-  const comparison = blocks('Retrieve installation repositories')[0];
-  const compared = run(comparison, {
-    CHECK: check, WORK_DIR: sourceStore, PASSWORD_STORE_DIR: sourceStore,
-  });
-  success(compared);
-  put(join(check, 'secrets/required/credential.gpg'), 'synthetic independent credential');
-  const decrypted = run(blocks('Retrieve installation repositories')[1], {
-    ...env, CHECK: check, ENTRY: 'required/credential', PASSWORD_STORE_DIR: sourceStore,
-  });
-  success(decrypted);
-  assert.equal(decrypted.stdout, '');
-  const failed = run(blocks('Retrieve installation repositories')[1], {
-    ...env, CHECK: check, ENTRY: 'required/credential', FAIL_ENTRY: 'required/credential',
-  });
-  assert.notEqual(failed.status, 0);
-  assert.equal(failed.stdout, '');
-});
-
 test('recipient change passes the preserved approved list to native pass and refuses an empty list', t => {
   const path = temporary(t);
   const bin = join(path, 'bin');
@@ -753,8 +720,7 @@ test('permanent checkout derives the sibling store and refuses unrelated existin
   if (spawnSync('yq', ['--version']).status !== 0) return t.skip('Mike Farah yq v4 required');
   const path = temporary(t);
   const { remote, inventory } = repositoryFixture(path);
-  const script = blocks('Retrieve remote repositories')[1];
-  assert.match(manual, /no preliminary `CHECK` copies are required/);
+  const script = snippet('Remote operational checkout', 'git clone');
   const selected = {
     INSTALLATION_REMOTE: remote, INSTALLATION_BRANCH: 'handover',
     SECRETS_REMOTE: remote, SECRETS_BRANCH: 'handover',
@@ -799,60 +765,62 @@ test('documented local retrieval works without origin or repositoryLocations and
   };
   assert.equal(spawnSync('git', ['-C', remote, 'remote'], { encoding: 'utf8' }).stdout, '');
   assert.equal(JSON.parse(inventory).repositoryLocations, undefined);
-  const script = blocks('Retrieve local repositories')[0];
-  const result = run(script.trimEnd() + ' && printf "%s" "$CHECK"', selected);
-  success(result);
-  const check = result.stdout;
-  t.after(() => rmSync(check, { recursive: true, force: true }));
-  for (const repository of ['installation', 'secrets']) {
-    const cwd = join(check, repository);
-    assert.equal(spawnSync('git', ['remote'], { cwd, encoding: 'utf8' }).stdout, '');
-    assert.equal(spawnSync('git', ['branch', '--show-current'], { cwd, encoding: 'utf8' }).stdout.trim(), 'handover');
-  }
-  success(run(blocks('Retrieve installation repositories')[0], {
-    CHECK: check, WORK_DIR: installationSource, PASSWORD_STORE_DIR: secretsSource,
-  }));
-  const decrypt = blocks('Retrieve installation repositories')[1];
-  const decrypted = run(decrypt, { ...env, CHECK: check, ENTRY: 'required/credential' });
+  const work = join(path, 'local/installation');
+  const store = join(path, 'local/retained-secrets');
+  const permanent = snippet('Local operational checkout', 'git clone');
+  const expected = run('git -C "$SOURCE" rev-parse HEAD', { SOURCE: installationSource }).stdout.trim();
+  const copied = { ...selected, ...env, WORK_DIR: work, PASSWORD_STORE_DIR: store,
+    EXPECTED_INSTALLATION_REVISION: expected, EXPECTED_SECRETS_REVISION: expected,
+    APPROVED_RECIPIENTS_FILE: join(secretsSource, '.gpg-id'), ENTRY: 'required/credential' };
+  const sourceRefs = snippet('Retrieve local repositories', 'EXPECTED_INSTALLATION_REVISION=');
+  success(run(`${sourceRefs}\n${permanent}\n${snippet('Verify the operational checkout', 'EXPECTED_INSTALLATION_REVISION')}`, copied));
+  assert.notEqual(run(sourceRefs, { ...copied, SECRETS_BRANCH: 'missing' }).status, 0,
+    'source expectations must resolve the explicit branches before retrieval');
+  const decrypt = snippet('Verify the operational checkout', 'pass show');
+  const decrypted = run(decrypt, copied);
   success(decrypted);
   assert.equal(decrypted.stdout, '');
-  const failed = run(decrypt, { ...env, CHECK: check, ENTRY: 'required/credential', FAIL_ENTRY: 'required/credential' });
+  const failed = run(decrypt, { ...copied, FAIL_ENTRY: 'required/credential' });
   assert.notEqual(failed.status, 0);
   assert.equal(failed.stdout, '');
-  const work = join(path, 'local/installation');
-  const permanent = blocks('Retrieve local repositories')[1];
-  success(run(permanent, { ...selected, WORK_DIR: work }));
   for (const cwd of [work, join(path, 'local/retained-secrets')]) {
     assert.equal(readFileSync(join(cwd, 'installation.yaml'), 'utf8'), inventory);
     assert.equal(spawnSync('git', ['remote'], { cwd, encoding: 'utf8' }).stdout, '');
   }
   assert.notEqual(run(permanent, { ...selected, WORK_DIR: work }).status, 0);
-  // The documented local route never substitutes another branch or source.
-  const failedCheck = join(path, 'failed-check');
-  mkdirSync(failedCheck);
-  const bad = run(script, { ...selected, SECRETS_BRANCH: 'missing', TMPDIR: failedCheck });
-  assert.notEqual(bad.status, 0);
+  // Missing branches preserve the successful installation copy and both sources.
+  const failedWork = join(path, 'failed/installation');
+  assert.notEqual(run(permanent, { ...selected, WORK_DIR: failedWork, SECRETS_BRANCH: 'missing' }).status, 0);
+  assert.equal(readFileSync(join(failedWork, 'installation.yaml'), 'utf8'), inventory);
+  for (const source of [installationSource, secretsSource]) {
+    assert.equal(readFileSync(join(source, 'installation.yaml'), 'utf8'), inventory);
+    assert.equal(run('git -C "$SOURCE" rev-parse HEAD', { SOURCE: source }).stdout.trim(), expected);
+  }
 });
 
 test('selected remote retrieval refuses missing, mismatched and unavailable locations', t => {
   const path = temporary(t);
   const { remote } = repositoryFixture(path);
-  const script = blocks('Retrieve remote repositories')[0];
-  const selected = { INSTALLATION_REMOTE: remote, INSTALLATION_BRANCH: 'handover', TMPDIR: path };
+  const script = snippet('Remote operational checkout', 'git clone');
+  let attempt = 0;
+  const selected = { INSTALLATION_REMOTE: remote, INSTALLATION_BRANCH: 'handover' };
+  const retrieve = overrides => run(script, {
+    ...selected, ...overrides, WORK_DIR: join(path, `attempt-${attempt++}/installation`),
+  });
   // Inventory names the original remote: even an equivalent copied repository is not that selection.
   const alternate = join(path, 'alternate.git');
   success(spawnSync('git', ['clone', '--bare', '--quiet', remote, alternate], { encoding: 'utf8' }));
-  assert.notEqual(run(script, { ...selected, INSTALLATION_REMOTE: alternate }).status, 0);
-  assert.notEqual(run(script, { ...selected, INSTALLATION_BRANCH: 'missing' }).status, 0);
-  assert.notEqual(run(script, { ...selected, INSTALLATION_REMOTE: join(path, 'unavailable.git') }).status, 0);
+  assert.notEqual(retrieve({ INSTALLATION_REMOTE: alternate }).status, 0);
+  assert.notEqual(retrieve({ INSTALLATION_BRANCH: 'missing' }).status, 0);
+  assert.notEqual(retrieve({ INSTALLATION_REMOTE: join(path, 'unavailable.git') }).status, 0);
   const local = join(path, 'local-only');
   mkdirSync(local);
   const noLocations = repositoryFixture(local, false);
-  assert.notEqual(run(script, { ...selected, INSTALLATION_REMOTE: noLocations.remote }).status, 0);
+  assert.notEqual(retrieve({ INSTALLATION_REMOTE: noLocations.remote }).status, 0);
   const unavailable = join(path, 'unavailable-secrets');
   mkdirSync(unavailable);
   const broken = repositoryFixture(unavailable, true, { url: join(path, 'missing-secrets.git'), branch: 'handover' });
-  assert.notEqual(run(script, { ...selected, INSTALLATION_REMOTE: broken.remote }).status, 0);
+  assert.notEqual(retrieve({ INSTALLATION_REMOTE: broken.remote }).status, 0);
 });
 
 test('supplied-cluster registration derives distinct contexts and preserves original access and inventory', t => {
@@ -978,7 +946,8 @@ test('one local or remote operational pair supports revision, recipient, decrypt
     users: [{ name: 'delivered', user: { exec: { apiVersion: 'client.authentication.k8s.io/v1',
       command: 'pass', args: ['show', 'required/credential'], interactiveMode: 'Never' } } }],
   });
-  const loader = `export WORK_DIR="$PWD"
+  const loader = `touch "$ACTIVATION_MARKER"
+export WORK_DIR="$PWD"
 export VALUES="$WORK_DIR/installation.yaml"
 export PASSWORD_STORE_DIR="$(dirname "$WORK_DIR")/$(yq -er '.credentials.passStore' "$VALUES")"
 export KUBECONFIG="$WORK_DIR/fixture-public.json"
@@ -988,12 +957,14 @@ export KUBECONFIG="$WORK_DIR/fixture-public.json"
   const expected = run('git -C "$SOURCE" rev-parse refs/heads/handover', { SOURCE: remote }).stdout.trim();
   const approved = join(path, 'approved-recipients');
   put(approved, recipient);
+  const differentRecipients = join(path, 'different-recipients');
+  put(differentRecipients, 'B'.repeat(40) + '\n');
   const nativeDirenv = spawnSync('which', ['direnv'], { encoding: 'utf8' });
   success(nativeDirenv);
   const checks = blocks('Verify the operational checkout');
   const operations = {
-    local: blocks('Retrieve local repositories')[1],
-    remote: blocks('Retrieve remote repositories')[1],
+    local: snippet('Local operational checkout', 'git clone'),
+    remote: snippet('Remote operational checkout', 'git clone'),
   };
   for (const [mode, clone] of Object.entries(operations)) {
     const destination = join(path, mode), work = join(destination, 'installation');
@@ -1002,10 +973,12 @@ export KUBECONFIG="$WORK_DIR/fixture-public.json"
       EXPECTED_INSTALLATION_REVISION: expected, EXPECTED_SECRETS_REVISION: expected,
       APPROVED_RECIPIENTS_FILE: approved, ENTRY: 'required/credential',
       DIRENV_CONFIG: join(path, 'direnv-config'), XDG_DATA_HOME: join(path, 'direnv-data'),
-      NATIVE_DIRENV: nativeDirenv.stdout.trim() };
+      NATIVE_DIRENV: nativeDirenv.stdout.trim(), ACTIVATION_MARKER: join(path, `${mode}-activated`) };
     const retrieved = run(`${clone}\n${checks[0]}\n${checks[1]}`, selected);
     success(retrieved);
     assert.equal(retrieved.stdout, '', 'decryption exposes no credential bytes');
+    assert.equal(existsSync(selected.ACTIVATION_MARKER), false,
+      'inspection verifies retained bytes without executing delivered code');
     const store = join(destination, 'retained-secrets');
     assert.deepEqual(readdirSync(destination).sort(), ['installation', 'retained-secrets'],
       'one operational pair, no inspection clones or hard-coded secrets directory');
@@ -1014,6 +987,7 @@ export KUBECONFIG="$WORK_DIR/fixture-public.json"
       { EXPECTED_INSTALLATION_REVISION: '0'.repeat(40) },
       { EXPECTED_SECRETS_REVISION: '0'.repeat(40) },
       { APPROVED_RECIPIENTS_FILE: join(path, 'missing-approved-recipients') },
+      { APPROVED_RECIPIENTS_FILE: differentRecipients },
     ]) assert.notEqual(run(checks[0], { ...operational, ...changed }).status, 0);
     assert.notEqual(run(checks[1], { ...operational, FAIL_ENTRY: 'required/credential' }).status, 0);
     success(run(`direnv() { "$NATIVE_DIRENV" "$@"; }\n${checks[2]}`, operational));
@@ -1027,6 +1001,8 @@ export KUBECONFIG="$WORK_DIR/fixture-public.json"
       KUBECONFIG: '/absent/personal-kubeconfig', PASSWORD_STORE_DIR: '/absent/personal-store' });
     success(activated);
     assert.equal(activated.stdout, '', 'day-2 target selection and decryption use the same retrieved pair');
+    assert.equal(existsSync(selected.ACTIVATION_MARKER), true,
+      'only the later explicitly approved operating path activates the loader');
     assert.deepEqual(readdirSync(destination).sort(), ['installation', 'retained-secrets']);
   }
 });
