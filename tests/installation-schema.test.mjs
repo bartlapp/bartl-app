@@ -4,7 +4,7 @@ import test from 'node:test';
 import { spawnSync } from 'node:child_process';
 import Ajv from 'ajv';
 import { validateInstallation, validateInstallationText } from '../scripts/validate-installation.mjs';
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -119,509 +119,193 @@ test('accepts deployments, replacement targets and operation intent', () => {
   const record = application();
   record.deployments.candidate = { ...record.deployments.app, release: 'candidate' };
   record.operations = {
-    deployments: { candidate: { replicas: 0, ingressEnabled: false, maintenance: true } },
+    deployments: { candidate: { ingressEnabled: false, maintenance: true } },
     recovery: { points: { app: { latest: { deployment: 'app', snapshot: 'snapshot-123' } } } },
   };
   valid(record);
 });
 
-const uid = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const observation = (n = 1) => ({
-  application: { apiVersion: 'keycloak.bartl.sh/v1alpha2', kind: 'KeycloakApplication', name: 'keycloak', uid: uid(n) },
-  volumes: [{ claim: 'keycloak-db', claimUID: uid(n + 1), volume: `pvc-${uid(n + 1)}` }],
-});
-const handoffRecord = () => {
+test('retains selected recovery inputs without execution or acceptance state', () => {
   const record = application();
-  record.clusters.base.kubeconfig = { context: 'retained-source' };
-  record.clusters.base.observed = { api: { endpoint: 'https://192.0.2.1:6443' } };
-  record.deployments.app.observed = observation();
-  record.operations = { recovery: {
-    points: { app: { final: { deployment: 'app', snapshot: 'a'.repeat(64) } } },
-    handoffs: { app: { source: 'app', point: 'final', intendedTarget: 'candidate',
-      retirementMethod: 'ordinary-stop', retiredAt: '2026-12-10T12:01:00Z', startedAt: '2026-12-10T12:00:00Z' } },
-  } };
-  return record;
-};
-const acceptedTarget = record => {
-  record.deployments.candidate = { ...record.deployments.app, namespace: 'green', observed: observation(3) };
-  record.operations.recovery.handoffs.app.target = {
-    deployment: 'candidate', state: 'accepted', observedAt: '2026-12-10T12:02:00Z', recoverySeconds: 120,
-    acceptance: { restrictedAccess: true, outboundIsolation: true, writeRead: true, backupReadback: true },
-  };
-  return record;
-};
-
-test('retains a retired source and prospective target without registering or activating it', () => {
-  const record = handoffRecord();
+  record.operations = { recovery: { points: { app: {
+    selected: { deployment: 'app', snapshot: 'a'.repeat(64) },
+  } } } };
   valid(record);
-  assert.equal(record.deployments.candidate, undefined);
-  assert.equal(record.operations.recovery.handoffs.app.target, undefined);
-  valid(acceptedTarget(record));
-  record.operations.recovery.handoffs.app.target.state = 'active';
-  invalid(record, 'schema', '/operations/recovery/handoffs/app/target');
-  record.operations.recovery.handoffs.app.target.acceptance.ordinaryAccess = true;
-  valid(record);
-});
-
-test('duration timestamps accept native whole-second UTC only, without rounding', () => {
-  valid(acceptedTarget(handoffRecord()));
-  for (const field of ['startedAt', 'observedAt']) {
-    for (const value of [
-      '2026-12-10T12:00:00.195Z', '2026-12-10T12:00:00.000Z',
-      '2026-12-10T12:00:00+00:00', '2026-12-10T13:00:00+01:00',
-      '2026-12-10T12:00:60Z', '2026-02-30T12:00:00Z',
-    ]) {
-      const record = acceptedTarget(handoffRecord());
-      const handoff = record.operations.recovery.handoffs.app;
-      (field === 'startedAt' ? handoff : handoff.target)[field] = value;
-      invalid(record, 'schema', '/operations/recovery/handoffs/app');
-    }
+  for (const field of ['startedAt', 'retiredAt', 'target', 'acceptance', 'disposedSource']) {
+    const changed = structuredClone(record);
+    changed.operations.recovery.points.app.selected[field] = {};
+    invalid(changed, 'schema', '/operations/recovery/points/app/selected');
   }
+  record.operations.recovery.handoffs = {};
+  invalid(record, 'schema', '/operations/recovery');
+  delete record.operations.recovery.handoffs;
+  record.deployments.app.observed = {};
+  invalid(record, 'schema', '/deployments/app');
 });
 
-test('optional duration and precise effect evidence preserve package-specific contracts', () => {
-  for (const pkg of ['forgejo', 'paperless']) {
-    const record = acceptedTarget(handoffRecord());
-    record.packages.app.chart = `oci://ghcr.io/bartlapp/bartl-${pkg}`;
-    const handoff = record.operations.recovery.handoffs.app;
-    delete handoff.startedAt;
-    delete handoff.target.recoverySeconds;
-    delete handoff.target.acceptance.outboundIsolation;
-    handoff.target.acceptance.configuredEffectsExcluded = true;
-    valid(record);
-    handoff.target.state = 'active';
-    handoff.target.acceptance.ordinaryAccess = true;
-    valid(record);
-    delete handoff.target.acceptance.configuredEffectsExcluded;
-    invalid(record, 'schema', '/operations/recovery/handoffs/app/target/acceptance');
-    handoff.target.acceptance.configuredEffectsExcluded = true;
-    handoff.target.recoverySeconds = 0;
-    invalid(record, 'semantic', '/operations/recovery/handoffs/app/target/recoverySeconds');
-    handoff.startedAt = '2026-12-10T12:00:00Z';
-    delete handoff.target.recoverySeconds;
-    invalid(record, 'semantic', '/operations/recovery/handoffs/app/target/recoverySeconds');
-  }
-  const keycloak = acceptedTarget(handoffRecord());
-  keycloak.packages.app.chart = 'oci://ghcr.io/bartlapp/bartl-keycloak';
-  valid(keycloak);
-  delete keycloak.operations.recovery.handoffs.app.startedAt;
-  delete keycloak.operations.recovery.handoffs.app.target.recoverySeconds;
-  invalid(keycloak, 'semantic', '/operations/recovery/handoffs/app/startedAt');
-  keycloak.operations.recovery.handoffs.app.startedAt = '2026-12-10T12:00:00Z';
-  keycloak.operations.recovery.handoffs.app.target.recoverySeconds = 120;
-  delete keycloak.operations.recovery.handoffs.app.target.acceptance.outboundIsolation;
-  keycloak.operations.recovery.handoffs.app.target.acceptance.configuredEffectsExcluded = true;
-  invalid(keycloak, 'semantic', '/operations/recovery/handoffs/app/target/acceptance/outboundIsolation');
+test('selected recovery inputs survive a fresh native read without receipt files', t => {
+  if (spawnSync('yq', ['--version']).status !== 0) return t.skip('Mike Farah yq v4 required');
+  const work = mkdtempSync(join(tmpdir(), 'recovery-inputs-'));
+  t.after(() => rmSync(work, { recursive: true, force: true }));
+  const values = join(work, 'installation.yaml');
+  const record = application();
+  record.operations = { recovery: { points: { app: {
+    selected: { deployment: 'app', snapshot: 'a'.repeat(64) },
+  } } } };
+  writeFileSync(values, JSON.stringify(record));
+  const result = spawnSync('bash', ['-euo', 'pipefail', '-c', `
+    RECOVERY_DEPLOYMENT=$(yq -er '.operations.recovery.points[strenv(INSTANCE)].selected.deployment' "$VALUES")
+    EXPECTED_SNAPSHOT=$(yq -er '.operations.recovery.points[strenv(INSTANCE)].selected.snapshot' "$VALUES")
+    test "$(DEPLOYMENT="$RECOVERY_DEPLOYMENT" yq -er '.deployments[strenv(DEPLOYMENT)].instance' "$VALUES")" = "$INSTANCE"
+    printf '%s|%s' "$RECOVERY_DEPLOYMENT" "$EXPECTED_SNAPSHOT"
+  `], { encoding: 'utf8', env: { ...process.env, VALUES: values, INSTANCE: 'app' } });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, 'app|' + 'a'.repeat(64));
+  assert.deepEqual(validateInstallationText(readFileSync(values, 'utf8')), { valid: true, errors: [] });
 });
 
-test('rejects invalid handoff references, identities and contradictory retirement/activation observations', () => {
-  const mutations = [
-    r => { r.operations.recovery.handoffs.app.source = 'missing'; },
-    r => { r.operations.recovery.handoffs.app.point = 'missing'; },
-    r => { r.operations.recovery.handoffs.app.intendedTarget = 'app'; },
-    r => { r.operations.recovery.handoffs.app.target.deployment = 'missing'; },
-    r => { r.operations.recovery.handoffs.app.target.deployment = 'app'; },
-    r => { r.operations.recovery.handoffs.app.target.observedAt = '2026-12-10T11:00:00Z'; },
-    r => { r.operations.recovery.handoffs.app.target.recoverySeconds = 1; },
-    r => { delete r.operations.recovery.handoffs.app.startedAt; },
-    r => { r.operations.recovery.handoffs.app.retiredAt = '2026-12-10T12:03:00Z'; },
-    r => { delete r.operations.recovery.handoffs.app.retiredAt; },
-    r => { delete r.deployments.app.observed; },
-    r => { delete r.deployments.candidate.observed; },
-    r => { delete r.clusters.base.kubeconfig; },
-    r => { delete r.clusters.base.observed; },
-    r => { r.services.other = {}; r.deployments.candidate.instance = 'other'; },
-    r => { r.services.other = {}; r.deployments.app.instance = 'other'; },
-    r => { r.operations.recovery.points.app.final.deployment = 'candidate'; },
-    r => { r.deployments.candidate.observed.application.uid = uid(1); },
-    r => { r.deployments.candidate.observed.volumes[0].claimUID = uid(2); },
-    r => { r.deployments.candidate.observed.volumes[0].volume = `pvc-${uid(2)}`; },
-  ];
-  for (const mutate of mutations) {
-    const record = acceptedTarget(handoffRecord());
-    mutate(record);
-    invalid(record, 'semantic', '/operations/recovery/handoffs/app');
-  }
-  for (const mutate of [
-    r => { r.operations.recovery.handoffs.app.retiredAt = 'unknown'; },
-    r => { r.operations.recovery.handoffs.app.target.state = 'planned'; },
-    r => { r.operations.recovery.handoffs.app.target.acceptance.outboundIsolation = false; },
-    r => { r.deployments.app.observed.application.uid = 'unknown'; },
-    r => { r.deployments.app.observed.volumes[0].claimUID = false; },
-    r => { r.deployments.app.observed.application.spec = { running: true }; },
-    r => { r.deployments.app.observed.volumes[0].secret = 'plaintext'; },
-  ]) {
-    const record = acceptedTarget(handoffRecord());
-    mutate(record);
-    invalid(record, 'schema', '/');
-  }
-});
-
-test('source-loss isolation does not require the source API or missing source observations', () => {
-  const record = acceptedTarget(handoffRecord());
-  record.operations.recovery.handoffs.app.retirementMethod = 'independent-isolation';
-  delete record.deployments.app.observed;
-  // The target still requires its canonical access and identities.
+test('source disposal preserves a selected target reconstruction input without a tombstone', () => {
+  const record = application();
+  record.deployments.candidate = { ...record.deployments.app, namespace: 'green' };
+  record.operations = { recovery: { points: { app: {
+    selected: { deployment: 'app', snapshot: 'a'.repeat(64) },
+    candidate: { deployment: 'candidate', snapshot: 'b'.repeat(64) },
+  } } } };
   valid(record);
-  const handoff = record.operations.recovery.handoffs.app;
-  delete handoff.retiredAt;
-  valid(record);
-  handoff.target.state = 'active';
-  handoff.target.acceptance.ordinaryAccess = true;
-  invalid(record, 'semantic', '/operations/recovery/handoffs/app/retiredAt');
-  handoff.retiredAt = '2026-12-10T12:01:00Z';
-  valid(record);
-});
-
-test('preserves only the exact disposed source binding without retaining its live deployment', () => {
-  const record = acceptedTarget(handoffRecord());
-  const handoff = record.operations.recovery.handoffs.app;
-  handoff.disposedSource = { disposedAt: '2026-12-10T12:03:00Z', cluster: 'base',
-    context: 'retained-source', api: 'https://192.0.2.1:6443', namespace: 'application',
-    package: 'app', observed: record.deployments.app.observed };
-  invalid(record, 'semantic', '/operations/recovery/handoffs/app/disposedSource');
   delete record.deployments.app;
+  invalid(record, 'semantic', '/operations/recovery/points/app/selected/deployment');
+  record.operations.recovery.points.app.selected.deployment = 'candidate';
   valid(record);
-  record.operations.recovery.points.app.unselected = { deployment: 'app', snapshot: 'old' };
-  invalid(record, 'semantic', '/operations/recovery/points/app/unselected/deployment');
-  delete record.operations.recovery.points.app.unselected;
-  handoff.disposedSource.package = 'missing';
-  invalid(record, 'semantic', '/operations/recovery/handoffs/app/disposedSource/package');
-  handoff.disposedSource.package = 'app';
-  delete handoff.disposedSource.observed;
-  invalid(record, 'semantic', '/operations/recovery/handoffs/app/disposedSource');
-  handoff.retirementMethod = 'independent-isolation';
-  valid(record);
-  // Target-only removal withdraws the active/accepted observation, not source evidence.
+  assert.deepEqual(record.operations.recovery.points.app.candidate,
+    { deployment: 'candidate', snapshot: 'b'.repeat(64) });
+  assert.deepEqual(record.operations.recovery.points.app.selected,
+    { deployment: 'candidate', snapshot: 'a'.repeat(64) });
   delete record.deployments.candidate;
-  invalid(record, 'semantic', '/operations/recovery/handoffs/app/target/deployment');
-  delete handoff.target;
-  valid(record);
-  // All-related teardown can remove the handoff and selected points together.
-  delete record.operations.recovery.handoffs.app;
+  invalid(record, 'semantic', '/operations/recovery/points/app');
   delete record.operations.recovery.points.app;
   valid(record);
 });
 
-
 for (const pkg of ['forgejo', 'paperless']) {
-  test(pkg + ' literal native producers retain source, acceptance and active state without receipts', t => {
-    const readmePath = new URL('../../bartl-' + pkg + '/README.md', import.meta.url);
-    if (!existsSync(readmePath)) return t.skip('Sibling package checkout required');
+  test(pkg + ' native reconstruction checks preserve identity and storage without an inventory ledger', t => {
+    const readme = new URL('../../bartl-' + pkg + '/README.md', import.meta.url);
+    if (!existsSync(readme)) return t.skip('Sibling package checkout required');
     if (spawnSync('yq', ['--version']).status !== 0) return t.skip('Mike Farah yq v4 required');
-    const snippets = [...readFileSync(readmePath, 'utf8').matchAll(/\x60\x60\x60bash\n([\s\S]*?)\x60\x60\x60/g)].map(match => match[1]);
-    const snippet = marker => {
-      const found = snippets.find(block => block.includes(marker));
-      assert.ok(found, marker);
-      return found;
-    };
-    const work = mkdtempSync(join(tmpdir(), pkg + '-handoff-'));
+    const snippets = [...readFileSync(readme, 'utf8').matchAll(/```bash\n([\s\S]*?)```/g)].map(match => match[1]);
+    const check = snippets.find(block => block.includes('# Compare native reconstruction'));
+    assert.ok(check, 'Native reconstruction comparison must remain executable');
+    const work = mkdtempSync(join(tmpdir(), pkg + '-native-recovery-'));
     t.after(() => rmSync(work, { recursive: true, force: true }));
     const values = join(work, 'installation.yaml');
-    const source = join(work, 'source');
-    const target = join(work, 'target');
-    const kind = pkg === 'forgejo' ? 'ForgejoApplication' : 'PaperlessApplication';
-    const snapshot = 'a'.repeat(64);
+    const record = application();
+    record.operations = { recovery: { points: { app: {
+      selected: { deployment: 'app', snapshot: 'a'.repeat(64) },
+    } } } };
+    writeFileSync(values, JSON.stringify(record));
+    const uid = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     const native = n => ({
-      apiVersion: pkg + '.bartl.sh/v1alpha2', kind,
-      metadata: { name: pkg, uid: uid(n) },
+      apiVersion: pkg + '.bartl.sh/v1alpha2', kind: pkg === 'forgejo' ? 'ForgejoApplication' : 'PaperlessApplication',
+      metadata: { name: pkg, namespace: 'application', uid: uid(n) },
       spec: { identity: { instance: 'app', installation: 'production' },
         ...(pkg === 'forgejo' ? { claim: 'state', stagingClaim: 'staging' } :
-          { claims: { storage: 'state', database: 'database', broker: 'broker', staging: 'staging' } }),
-        secret: 'must-not-copy' },
+          { claims: { storage: 'state', database: 'database', broker: 'broker', staging: 'staging' } }) },
       status: { operation: { id: 'prepare-1', jobUID: uid(99), phase: 'Succeeded', result: {
-        state: 'Recovery', applicationUID: uid(n), operation: 'prepare-1', snapshotID: snapshot,
-      } }, backup: pkg === 'forgejo' ? { success: true, snapshot } : { phase: 'Published', snapshotID: snapshot } },
+        state: 'Recovery', applicationUID: uid(n), operation: 'prepare-1', snapshotID: 'a'.repeat(64),
+      } }, backup: pkg === 'forgejo' ? { success: true, snapshot: 'a'.repeat(64) } :
+        { phase: 'Published', snapshotID: 'a'.repeat(64) } },
     });
-    const pvcs = n => ({ items: (pkg === 'forgejo' ? ['state', 'staging'] : ['state', 'database', 'broker', 'staging'])
-      .map((name, i) => ({ metadata: { name, uid: uid(n + i) }, spec: { volumeName: 'pvc-' + uid(n + i) },
-        status: { phase: 'Bound' } })) });
-    const put = (path, data) => writeFileSync(path, JSON.stringify(data));
-    const run = (script, env = {}, succeeds = true) => {
-      const result = spawnSync('bash', ['-c', script], {
-        encoding: 'utf8', env: { ...process.env, VALUES: values, INSTANCE: 'app', DEPLOYMENT: 'candidate',
-          SOURCE_DIR: source, INSTALL_DIR: target, SOURCE_DEPLOYMENT: 'app', TARGET_DEPLOYMENT: 'candidate',
-          RETIRED_AT: '2026-12-10T12:01:00Z', ...env },
-      });
-      if (succeeds) assert.equal(result.status, 0, result.stderr);
-      else assert.notEqual(result.status, 0, 'Invalid native binding must fail');
-      return result.stdout;
+    const claims = () => ({ items: (pkg === 'forgejo' ? ['state', 'staging'] : ['state', 'database', 'broker', 'staging'])
+      .map((name, i) => ({ metadata: { name, uid: uid(i + 2) },
+        spec: { volumeName: 'pvc-' + uid(i + 2) }, status: { phase: 'Bound' } })) });
+    const put = (name, data) => writeFileSync(join(work, name), JSON.stringify(data));
+    const receipt = () => ({ installation: 'production', instance: 'app', command: 'prepare',
+      operation: 'prepare-1', success: true, snapshot: 'a'.repeat(64) });
+    const reset = () => {
+      put('recovery-result.json', native(1));
+      put('backup-result.json', native(1));
+      put('accepted-application.json', native(1));
+      put('target-pvc.json', claims());
+      put('accepted-pvc.json', claims());
+      put('live-pvc.json', claims());
+      put('recovery-receipt.json', receipt());
     };
-    for (const initialState of ['accepted', 'active']) {
-      mkdirSync(source, { recursive: true });
-      mkdirSync(target, { recursive: true });
-      const record = handoffRecord();
-      delete record.operations;
-      delete record.deployments.app.observed;
-      record.packages.app.chart = 'oci://ghcr.io/bartlapp/bartl-' + pkg;
-      record.deployments.candidate = { ...record.deployments.app, namespace: 'green' };
-      put(values, record);
-      put(join(source, 'backup-result.json'), native(1));
-      put(join(source, 'source-pvc.json'), pvcs(2));
-      const badSource = native(1);
-      badSource.spec.identity.installation = 'wrong';
-      put(join(source, 'wrong.json'), badSource);
-      run(snippet('# Retain native source handoff'), { SOURCE_RECEIPT: join(source, 'wrong.json') }, false);
-      run(snippet('# Retain native source handoff'));
-      assert.equal(validateInstallationText(readFileSync(values, 'utf8')).valid, true);
-      rmSync(source, { recursive: true });
-      run(snippet('# Read native recovery handoff') + '\ntest "$EXPECTED_SNAPSHOT" = "' + snapshot + '"\n');
-      put(join(target, 'recovery-result.json'), native(10));
-      put(join(target, 'backup-result.json'), native(10));
-      const originalClaims = pvcs(11);
-      if (pkg === 'forgejo' && initialState === 'active') {
-        originalClaims.items[1].spec.volumeName = null;
-        originalClaims.items[1].status.phase = 'Pending';
-      }
-      put(join(target, 'target-pvc.json'), originalClaims);
-      if (pkg === 'forgejo') {
-        put(join(target, 'accepted-application.json'), native(10));
-        put(join(target, 'accepted-pvc.json'), pvcs(11));
-      }
-      if (pkg === 'forgejo') {
-        // Execute the literal observed-boundary extraction with only kubectl stubbed.
-        const receipt = { installation: 'production', instance: 'app', command: 'prepare',
-          operation: 'prepare-1', success: true, snapshot };
-        const pods = { items: [{ metadata: { ownerReferences: [{ uid: uid(99) }] }, status: {
-          containerStatuses: [{ name: 'forgejo', state: { terminated: { exitCode: 0, message: JSON.stringify(receipt) } } }],
-        } }] };
-        put(join(target, 'pods.json'), pods);
-        const extraction = snippet('# Retain the native preparation receipt');
-        run('kubectl() { cat "$INSTALL_DIR/pods.json"; }\n' +
-          extraction.slice(extraction.indexOf('# Retain the native preparation receipt')), { KUBE_CONTEXT: 'fixture', NS: 'green' });
-      }
-      const produce = snippet('# Record native accepted or already-active target');
-      const badTarget = native(10);
-      if (pkg === 'paperless') badTarget.status.operation.result.snapshotID = 'b'.repeat(64);
-      else {
-        const receiptPath = join(target, 'recovery-receipt.json');
-        const receipt = JSON.parse(readFileSync(receiptPath, 'utf8'));
-        receipt.snapshot = 'b'.repeat(64);
-        put(receiptPath, receipt);
-      }
-      if (pkg === 'paperless') put(join(target, 'recovery-result.json'), badTarget);
-      run(produce, { TARGET_STATE: initialState }, false);
-      if (pkg === 'paperless') put(join(target, 'recovery-result.json'), native(10));
-      else {
-        const receiptPath = join(target, 'recovery-receipt.json');
-        const receipt = JSON.parse(readFileSync(receiptPath, 'utf8'));
-        receipt.snapshot = snapshot;
-        put(receiptPath, receipt);
-      }
-      if (pkg === 'forgejo') {
-        // Same reconstruction, new CR after supported retained-state reinstall.
-        // Storage identity must bridge to the original reconstruction, never adoption.
-        const currentUID = initialState === 'active' ? 20 : 10;
-        put(join(target, 'accepted-application.json'), native(currentUID));
-        put(join(target, 'backup-result.json'), native(currentUID));
-        const currentClaims = pvcs(11);
-        currentClaims.items[0].metadata.uid = uid(80);
-        put(join(target, 'accepted-pvc.json'), currentClaims);
-        run(produce, { TARGET_STATE: initialState }, false);
-        currentClaims.items[0].metadata.uid = uid(11);
-        currentClaims.items[0].spec.volumeName = 'rebound-pv';
-        put(join(target, 'accepted-pvc.json'), currentClaims);
-        run(produce, { TARGET_STATE: initialState }, false);
-        put(join(target, 'accepted-pvc.json'), pvcs(11));
-        // The first-bind exception is staging-only and requires Pending -> Bound.
-        const unboundState = pvcs(11);
-        unboundState.items[0].spec.volumeName = null;
-        unboundState.items[0].status.phase = 'Pending';
-        put(join(target, 'target-pvc.json'), unboundState);
-        run(produce, { TARGET_STATE: initialState }, false);
-        const invalidStagingPhase = structuredClone(originalClaims);
-        invalidStagingPhase.items[1].spec.volumeName = null;
-        invalidStagingPhase.items[1].status.phase = 'Lost';
-        put(join(target, 'target-pvc.json'), invalidStagingPhase);
-        run(produce, { TARGET_STATE: initialState }, false);
-        put(join(target, 'target-pvc.json'), originalClaims);
-        const currentUnbound = pvcs(11);
-        currentUnbound.items[1].status.phase = 'Pending';
-        put(join(target, 'accepted-pvc.json'), currentUnbound);
-        run(produce, { TARGET_STATE: initialState }, false);
-        currentUnbound.items[1].status.phase = 'Bound';
-        currentUnbound.items[1].metadata.uid = uid(81);
-        put(join(target, 'accepted-pvc.json'), currentUnbound);
-        run(produce, { TARGET_STATE: initialState }, false);
-        const reboundStaging = pvcs(11);
-        reboundStaging.items[1].spec.volumeName = 'rebound-staging-pv';
-        put(join(target, 'target-pvc.json'), pvcs(11));
-        put(join(target, 'accepted-pvc.json'), reboundStaging);
-        run(produce, { TARGET_STATE: initialState }, false);
-        put(join(target, 'target-pvc.json'), originalClaims);
-        put(join(target, 'accepted-pvc.json'), pvcs(11));
-        put(join(target, 'backup-result.json'), native(30));
-        run(produce, { TARGET_STATE: initialState }, false);
-        put(join(target, 'backup-result.json'), native(currentUID));
-      }
-      run(produce, { TARGET_STATE: initialState });
-      let retained = validateInstallationText(readFileSync(values, 'utf8'));
-      assert.equal(retained.valid, true, JSON.stringify(retained.errors));
-      assert.doesNotMatch(readFileSync(values, 'utf8'), /must-not-copy|outboundIsolation|recoverySeconds|startedAt/);
-      const observed = JSON.parse(run('yq -o=json "$VALUES"'));
-      assert.equal(observed.operations.recovery.handoffs.app.target.state, initialState);
-      assert.equal(observed.operations.recovery.points.app.final.snapshot, snapshot);
-      assert.equal(observed.deployments.candidate.observed.application.uid,
-        uid(pkg === 'forgejo' && initialState === 'active' ? 20 : 10));
-      rmSync(target, { recursive: true });
-      run(snippet('# Read native recovery handoff') + '\ntest "$EXPECTED_SNAPSHOT" = "' + snapshot + '"\n');
-      run(snippet('# Record native confirmed activation'));
-      retained = validateInstallationText(readFileSync(values, 'utf8'));
-      assert.equal(retained.valid, true, JSON.stringify(retained.errors));
-      const active = JSON.parse(run('yq -o=json "$VALUES"'));
-      assert.equal(active.operations.recovery.handoffs.app.target.state, 'active');
-      assert.equal(active.operations.recovery.handoffs.app.target.acceptance.ordinaryAccess, true);
-      assert.deepEqual(active.deployments.candidate.observed, observed.deployments.candidate.observed);
-      const missingRef = structuredClone(active);
-      delete missingRef.deployments.candidate;
-      invalid(missingRef, 'semantic', '/operations/recovery/handoffs/app/target/deployment');
-      delete active.operations.recovery.handoffs.app.target.acceptance.configuredEffectsExcluded;
-      invalid(active, 'schema', '/operations/recovery/handoffs/app/target/acceptance');
+    const run = (success = true) => {
+      const result = spawnSync('bash', ['-euo', 'pipefail', '-c',
+        'kubectl() { cat "$INSTALL_DIR/live-pvc.json"; }\n' + check], {
+        encoding: 'utf8', env: { ...process.env, VALUES: values, INSTANCE: 'app',
+          DEPLOYMENT: 'app', INSTALL_DIR: work, KUBE_CONTEXT: 'fixture', NS: 'application' },
+      });
+      if (success) assert.equal(result.status, 0, result.stderr);
+      else assert.notEqual(result.status, 0, 'Invalid native binding must fail');
+    };
+    reset(); run();
+    for (const mutate of [
+      () => { const app = native(1); app.spec.identity.installation = 'foreign'; put('recovery-result.json', app); },
+      () => put('backup-result.json', native(30)),
+      () => { const current = claims(); current.items[0].metadata.uid = uid(80);
+        put(pkg === 'forgejo' ? 'accepted-pvc.json' : 'live-pvc.json', current); },
+      () => { const current = claims(); current.items[0].spec.volumeName = 'rebound-pv';
+        put(pkg === 'forgejo' ? 'accepted-pvc.json' : 'live-pvc.json', current); },
+      () => { const current = claims(); current.items[0].status.phase = 'Pending';
+        put(pkg === 'forgejo' ? 'accepted-pvc.json' : 'live-pvc.json', current); },
+      () => {
+        if (pkg === 'forgejo') { const bad = receipt(); bad.snapshot = 'b'.repeat(64); put('recovery-receipt.json', bad); }
+        else { const app = native(1); app.status.operation.result.snapshotID = 'b'.repeat(64); put('recovery-result.json', app); }
+      },
+    ]) { reset(); mutate(); run(false); }
+    if (pkg === 'forgejo') {
+      // Supported retained-state reinstall changes the CR UID, never storage identity.
+      reset(); put('accepted-application.json', native(20)); put('backup-result.json', native(20)); run();
+      const original = claims();
+      original.items[1].spec.volumeName = null;
+      original.items[1].status.phase = 'Pending';
+      put('target-pvc.json', original); run();
+      original.items[1].status.phase = 'Lost';
+      put('target-pvc.json', original); run(false);
+      reset();
+      const unboundState = claims();
+      unboundState.items[0].spec.volumeName = null;
+      unboundState.items[0].status.phase = 'Pending';
+      put('target-pvc.json', unboundState); run(false);
+      reset();
+      const changedStaging = claims();
+      changedStaging.items[1].metadata.uid = uid(81);
+      put('accepted-pvc.json', changedStaging); run(false);
+      reset();
+      const reboundStaging = claims();
+      reboundStaging.items[1].spec.volumeName = 'rebound-staging-pv';
+      put('accepted-pvc.json', reboundStaging); run(false);
+      const extraction = snippets.find(block => block.includes('# Retain the native preparation receipt'));
+      assert.ok(extraction);
+      const pods = { items: [{ metadata: { ownerReferences: [{ uid: uid(99) }] }, status: {
+        containerStatuses: [{ name: 'forgejo', state: { terminated: { exitCode: 0, message: JSON.stringify(receipt()) } } }],
+      } }] };
+      put('pods.json', pods);
+      const extracted = spawnSync('bash', ['-euo', 'pipefail', '-c',
+        'kubectl() { cat "$INSTALL_DIR/pods.json"; }\n' +
+        extraction.slice(extraction.indexOf('# Retain the native preparation receipt'))], {
+        encoding: 'utf8', env: { ...process.env, INSTALL_DIR: work, KUBE_CONTEXT: 'fixture', NS: 'application' },
+      });
+      assert.equal(extracted.status, 0, extracted.stderr);
+      assert.deepEqual(JSON.parse(readFileSync(join(work, 'recovery-receipt.json'), 'utf8')), receipt());
     }
+    assert.deepEqual(JSON.parse(readFileSync(values, 'utf8')), record, 'Native checks must not create retained status');
   });
 }
 
-test('native recovery producers survive disposal of receipts and fresh-shell readback', t => {
-  const recoveryPath = new URL('../../bartl-keycloak/RECOVERY.md', import.meta.url);
-  if (!existsSync(recoveryPath)) return t.skip('Sibling bartl-keycloak checkout required for native procedure integration');
-  if (spawnSync('yq', ['--version']).status !== 0) return t.skip('Mike Farah yq v4 required');
-  const work = mkdtempSync(join(tmpdir(), 'recovery-observations-'));
-  t.after(() => rmSync(work, { recursive: true, force: true }));
-  const values = join(work, 'installation.yaml');
-  const record = handoffRecord();
-  delete record.deployments.app.observed;
-  delete record.operations;
-  record.packages.app.chart = 'oci://ghcr.io/bartlapp/bartl-keycloak';
-  writeFileSync(values, JSON.stringify(record));
-  const source = join(work, 'source');
-  const target = join(work, 'clusters/base/applications/app/deployments/candidate');
-  mkdirSync(source);
-  mkdirSync(target, { recursive: true });
-  const native = (directory, prefix, n) => {
-    writeFileSync(join(directory, `${prefix}application.json`), JSON.stringify({
-      apiVersion: 'keycloak.bartl.sh/v1alpha2', kind: 'KeycloakApplication',
-      metadata: { name: 'keycloak', uid: uid(n) }, spec: { secret: 'must-not-copy' },
-    }));
-    writeFileSync(join(directory, `${prefix}pvc.json`), JSON.stringify({ items: [{
-      metadata: { name: 'keycloak-db', uid: uid(n + 1) }, spec: { volumeName: `pvc-${uid(n + 1)}` },
-    }] }));
-  };
-  native(source, 'source-', 1);
-  native(target, 'accepted-', 3);
-  writeFileSync(join(source, 'backup-result.json'), JSON.stringify({ instance: 'app', installation: 'production', applicationUID: uid(1), snapshotID: 'a'.repeat(64) }));
-  const recovery = readFileSync(recoveryPath, 'utf8');
-  const snippets = [...recovery.matchAll(/```bash\n([\s\S]*?)```/g)].map(match => match[1]);
-  for (const script of snippets) assert.equal(spawnSync('bash', ['-n'], { input: script, encoding: 'utf8' }).status, 0);
-  const snippet = marker => {
-    const found = snippets.find(block => block.includes(marker));
-    assert.ok(found, marker);
-    return found;
-  };
-  const run = (script, env = {}) => {
-    const result = spawnSync('bash', ['-euo', 'pipefail', '-c', script], {
-      encoding: 'utf8', env: { ...process.env, VALUES: values, ...env },
-    });
-    assert.equal(result.status, 0, result.stderr);
-    return result.stdout;
-  };
-  const readback = snippet('# Read retained handoff')
-    .replace('export WORK_DIR="${WORK_DIR_ROOT:-$HOME/bartl}/acme/acme-installation"', 'export WORK_DIR="$RETAINED_WORK"')
-    .replace('export TARGET_INSTANCE=keycloak', 'export TARGET_INSTANCE=app');
-  // The original native sequence registers configuration before source retirement.
-  const selection = snippet('.deployments[strenv(TARGET_DEPLOYMENT)] = {');
-  const registration = selection.slice(selection.indexOf("yq -e '.packages"), selection.indexOf('TARGET_DIR='));
-  run(registration, {
-    SOURCE_INSTANCE: 'app', TARGET_DEPLOYMENT: 'candidate', TARGET_CLUSTER: 'base',
-    TARGET_NAMESPACE: 'green', TARGET_PACKAGE: 'app', TARGET_PACKAGE_VERSION: '1.0.0',
-  });
-  const configured = JSON.parse(run('yq -o=json "$VALUES"'));
-  assert.equal(configured.deployments.candidate.namespace, 'green');
-  assert.equal(configured.deployments.candidate.observed, undefined);
-  assert.equal(configured.operations.recovery, undefined);
-  run(snippet('# Retain source handoff'), {
-    SOURCE_DIR: source, SOURCE_DEPLOYMENT: 'app', SOURCE_INSTANCE: 'app',
-    SOURCE_CONTEXT: 'retained-source', SOURCE_API: 'https://192.0.2.1:6443', TARGET_DEPLOYMENT: 'candidate',
-    RETIRED_AT: '2000-01-01T00:01:00Z', RECOVERY_STARTED_AT: '2000-01-01T00:00:00Z',
-  });
-  let retained = validateInstallationText(readFileSync(values, 'utf8'));
-  assert.equal(retained.valid, true, JSON.stringify(retained.errors));
-  assert.doesNotMatch(readFileSync(values, 'utf8'), /must-not-copy/);
-  rmSync(source, { recursive: true });
-  run(readback + '\ntest "$TARGET_REGISTERED" = true; test "$TARGET_CR_UID" = ""; ' +
-    'test "$TARGET_PACKAGE_VERSION" = 1.0.0; test "$(jq -r \'.target // ""\' <<<"$HANDOFF")" = ""; ' +
-    'test "$SOURCE_CR_UID" = "' + uid(1) + '"; test "$EXPECTED_SNAPSHOT" = "' + 'a'.repeat(64) + '"\n',
-  { RETAINED_WORK: work });
-  // Separately exercise the schema's prospective, unregistered-key case.
-  const registeredInventory = readFileSync(values, 'utf8');
-  const prospective = JSON.parse(run('yq -o=json "$VALUES"'));
-  delete prospective.deployments.candidate;
-  delete prospective.operations.deployments.candidate;
-  writeFileSync(values, JSON.stringify(prospective));
-  assert.equal(validateInstallationText(readFileSync(values, 'utf8')).valid, true);
-  run(readback + '\ntest "$TARGET_REGISTERED" = false; test "$SOURCE_CR_UID" = "' + uid(1) +
-    '"; test "$EXPECTED_SNAPSHOT" = "' + 'a'.repeat(64) + '"\n', { RETAINED_WORK: work });
-  writeFileSync(values, registeredInventory);
-  run(snippet('# Record accepted target'), { INSTALL_DIR: target, INSTANCE: 'app', DEPLOYMENT: 'candidate' });
-  retained = validateInstallationText(readFileSync(values, 'utf8'));
-  assert.equal(retained.valid, true, JSON.stringify(retained.errors));
-  rmSync(join(target, 'accepted-application.json'));
-  rmSync(join(target, 'accepted-pvc.json'));
-  const check = '\ntest "$SOURCE_CONTEXT" = retained-source; test "$SOURCE_CR_UID" = "' + uid(1) +
-    '"; test "$TARGET_CR_UID" = "' + uid(3) + '"; test "$EXPECTED_SNAPSHOT" = "' + 'a'.repeat(64) +
-    '"; test "$TARGET_PACKAGE_VERSION" = 1.0.0; test "$SOURCE_NAMESPACE" = application\n';
-  run(readback + check, { RETAINED_WORK: work });
-  const sourceAccess = snippet('# Resolve approved source access');
-  for (const mode of ['public-exec', 'supplied']) {
-    const profile = join(work, `${mode}.kubeconfig`);
-    run(readback + check + `
-direnv() {
-  test "$1" = exec
-  test "$2" = "$WORK_DIR/clusters/base"
-  shift 2
-  KUBECONFIG="$FIXTURE_SOURCE_PROFILE" "$@"
-}
-` + sourceAccess + '\ntest "$SOURCE_KUBECONFIG" = "$FIXTURE_SOURCE_PROFILE"; test "$SOURCE_CONTEXT" = retained-source\n',
-    { RETAINED_WORK: work, FIXTURE_SOURCE_PROFILE: profile, KUBECONFIG: '/wrong-target/config', KUBE_CONTEXT: 'wrong-target' });
+test('rejects runtime intent in deployment overrides for every package', () => {
+  for (const chart of ['oci://ghcr.io/bartlapp/bartl-keycloak', 'oci://ghcr.io/bartlapp/bartl-restic',
+    'oci://ghcr.io/bartlapp/bartl-forgejo', 'oci://ghcr.io/bartlapp/bartl-paperless']) {
+    for (const field of ['running', 'replicas']) {
+      const record = application();
+      record.packages.app.chart = chart;
+      record.operations = { deployments: { app: { [field]: field === 'replicas' ? 0 : false } } };
+      invalid(record, 'schema', '/operations/deployments/app');
+    }
   }
-  // Source-loss acceptance/readback does not assert unresolved isolation.
-  const sourceLoss = JSON.parse(run('yq -o=json "$VALUES"'));
-  sourceLoss.operations.recovery.handoffs.app.retirementMethod = 'independent-isolation';
-  delete sourceLoss.operations.recovery.handoffs.app.retiredAt;
-  writeFileSync(values, JSON.stringify(sourceLoss));
-  assert.equal(validateInstallationText(readFileSync(values, 'utf8')).valid, true);
-  run(readback + check + '\ntest "$(jq -r \'has("retiredAt")\' <<<"$HANDOFF")" = false\n', { RETAINED_WORK: work });
-  sourceLoss.operations.recovery.handoffs.app.retiredAt = '2000-01-01T00:01:00Z';
-  writeFileSync(values, JSON.stringify(sourceLoss));
-  run(snippet('# Record confirmed activation'), { INSTANCE: 'app', DEPLOYMENT: 'candidate' });
-  retained = validateInstallationText(readFileSync(values, 'utf8'));
-  assert.equal(retained.valid, true, JSON.stringify(retained.errors));
-  run(readback + check, { RETAINED_WORK: work });
-  const disposedRecord = JSON.parse(run('yq -o=json "$VALUES"'));
-  disposedRecord.operations.recovery.handoffs.app.disposedSource = {
-    disposedAt: new Date().toISOString(), cluster: 'base', context: 'retained-source',
-    api: 'https://192.0.2.1:6443', namespace: 'application', package: 'app',
-    observed: disposedRecord.deployments.app.observed,
-  };
-  delete disposedRecord.deployments.app;
-  writeFileSync(values, JSON.stringify(disposedRecord));
-  retained = validateInstallationText(readFileSync(values, 'utf8'));
-  assert.equal(retained.valid, true, JSON.stringify(retained.errors));
-  run(readback + check, { RETAINED_WORK: work });
-  const blocked = spawnSync('bash', ['-euo', 'pipefail', '-c',
-    readback + '\ndirenv() { printf "UNEXPECTED_ACCESS\\n"; }\n' + sourceAccess], {
-    encoding: 'utf8', env: { ...process.env, RETAINED_WORK: work },
-  });
-  assert.notEqual(blocked.status, 0, 'Disposed historical source must not resolve live access');
-  assert.doesNotMatch(blocked.stdout, /UNEXPECTED_ACCESS/);
 });
 
-test('rejects CR-owned runtime values without breaking other packages replica overrides', () => {
-  for (const chart of ['oci://ghcr.io/bartlapp/bartl-paperless']) {
-    const record = application();
-    record.packages.app.chart = chart;
-    record.operations = { deployments: { app: { replicas: 0 } } };
-    valid(record);
-  }
+test('rejects CR-owned service runtime values and accepts supported static overrides', () => {
   for (const chart of ['oci://ghcr.io/bartlapp/bartl-keycloak', 'oci://ghcr.io/bartlapp/bartl-restic', 'oci://ghcr.io/bartlapp/bartl-forgejo']) {
     const runtimeOwned = () => {
       const record = application();
@@ -636,7 +320,7 @@ test('rejects CR-owned runtime values without breaking other packages replica ov
     }
     const record = runtimeOwned();
     record.operations = { deployments: { app: { replicas: 0 } } };
-    invalid(record, 'semantic', '/operations/deployments/app/replicas');
+    invalid(record, 'schema', '/operations/deployments/app');
     record.operations.deployments.app = { ingressEnabled: false, maintenance: true, backupSuspend: true };
     valid(record);
     record.operations.deployments.app = { running: false };
@@ -678,7 +362,7 @@ test('rejects dangling provider, VM, package, instance, cluster and operation ta
     [record => { record.deployments.app.package = 'missing'; }, '/deployments/app/package'],
     [record => { record.deployments.app.instance = 'missing'; }, '/deployments/app/instance'],
     [record => { record.deployments.app.cluster = 'missing'; }, '/deployments/app/cluster'],
-    [record => { record.operations = { deployments: { missing: { replicas: 0 } } }; }, '/operations/deployments/missing'],
+    [record => { record.operations = { deployments: { missing: { ingressEnabled: false } } }; }, '/operations/deployments/missing'],
     [record => { record.operations = { recovery: { points: { app: { point: { deployment: 'missing', snapshot: 'snap' } } } } }; }, '/operations/recovery/points/app/point/deployment'],
     [record => { record.operations = { recovery: { points: { missing: { point: { deployment: 'app', snapshot: 'snap' } } } } }; }, '/operations/recovery/points/missing'],
     [record => { record.dns = { root: 'example.test', provider: 'missing' }; }, '/dns/provider'],
@@ -1086,20 +770,19 @@ test('hosting.de DNS references retain runtime credential custody without a TLS 
   }
 });
 
-test('Proxmox host facts remain typed optional observations', () => {
-  const record = proxmox();
-  record.hostFacts = { cloud: { hardwareModel: 'fixture', storage: { pool: 'local', layout: 'single-disk', redundant: false },
-    network: { managementIPv4CIDR: '192.0.2.10/24', ipv4Forwarding: false, bridgePhysicalPorts: [] },
-    power: { lidSwitch: 'ignore', consoleBlankSeconds: 0 } } };
-  valid(record);
+test('rejects contact metadata and observations without operational consumers', () => {
   for (const change of [
-    r => { r.hostFacts.cloud.storage.redundant = true; },
-    r => { r.hostFacts.missing = r.hostFacts.cloud; },
-    r => { r.hostFacts.cloud.power.lidSwitch = 'invented'; },
+    r => { r.owner = { name: 'Exercise', email: 'exercise@example.org' }; },
+    r => { r.hostFacts = { cloud: { hardwareModel: 'fixture' } }; },
+    r => { r.clusters.base.observed = { kubeSystemUid: '00000000-0000-4000-8000-000000000001' }; },
+    r => { r.clusters.base.observed = { api: { endpoint: 'https://192.0.2.1:6443', caSha256: 'a'.repeat(64) } }; },
   ]) {
-    const changed = structuredClone(record); change(changed);
-    assert.equal(validateInstallation(changed).valid, false);
+    const record = application(); change(record);
+    invalid(record, 'schema', '/');
   }
+  const record = managed();
+  record.clusters.eks.observed = { kubeSystemUid: '00000000-0000-4000-8000-000000000001' };
+  invalid(record, 'schema', '/clusters/eks');
 });
 
 test('rejects unsupported guest locale configuration instead of silently ignoring it', () => {

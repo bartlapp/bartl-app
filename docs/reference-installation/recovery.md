@@ -607,7 +607,7 @@ Only after all restricted acceptance and subsequent-backup checks pass:
 3. In the Forgejo terminal execute **Activate the replacement** with `SOURCE_DIR=$FJ_SOURCE_DIR`; its procedure reloads the saved schedule. This reference retains administrator/A-only direct SSH; do not broaden it without an explicit decision.
 4. In the Paperless terminal execute only its final activation block with `SOURCE_DIR=$PL_SOURCE_DIR`: remove the operator-owned review route, enable ordinary ingress and restore the saved schedule. Verify native/OIDC login and repeat the retained-data checks over ordinary access.
 
-Require current-generation Ready and useful client access for all applications. Verify all three capture schedules and an actual successful scheduled run; manual publication does not prove scheduling. Leave source intent stopped and B powered off. Keep active resource identities and selected recovery points in the installation record. Qualification results belong in the release/integration record, not a customer execution diary.
+Require current-generation Ready and useful client access for all applications. Verify all three capture schedules and an actual successful scheduled run; manual publication does not prove scheduling. Leave source intent stopped and B powered off. Keep the selected deployment/package/access bindings and reconstruction inputs in the installation record; inspect native state to establish which deployment actually serves. Do not copy the recovery sequence, acceptance results or retired-source object graphs into inventory. Qualification results belong in the release/integration record, not a customer execution diary.
 
 After all application and scheduled-run checks pass, continue with [cleanup](README.md#cleanup).
 

@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://bartl.app/schemas/installation.schema.json",
   "title": "Bartl installation record",
-  "description": "Versioned installation-wide identity, resource graph, protected-input references, package placement and typed observations. This schema does not provision resources, derive defaults or validate package-owned service fields. Cross-record reference and provider compatibility checks are separate.",
+  "description": "Versioned installation-wide identity, selected configuration, resource bindings, protected-input references and recovery inputs. This schema does not provision resources, derive defaults or validate package-owned service fields. Cross-record reference and provider compatibility checks are separate.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -50,23 +50,6 @@
         }
       }
     },
-    "owner": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "name"
-      ],
-      "properties": {
-        "name": {
-          "type": "string",
-          "minLength": 1
-        },
-        "email": {
-          "type": "string",
-          "format": "email"
-        }
-      }
-    },
     "credentials": {
       "type": "object",
       "additionalProperties": false,
@@ -83,7 +66,6 @@
     "sshAccess": { "$ref": "#/definitions/ssh" },
     "tls": { "type": "object", "propertyNames": { "$ref": "#/definitions/identifier" }, "additionalProperties": { "$ref": "#/definitions/tlsSelection" } },
     "storage": { "type": "object", "propertyNames": { "$ref": "#/definitions/identifier" }, "additionalProperties": { "$ref": "#/definitions/storageSelection" } },
-    "hostFacts": { "type": "object", "propertyNames": { "$ref": "#/definitions/identifier" }, "additionalProperties": { "$ref": "#/definitions/hostFacts" } },
     "certificateAuthorities": {
       "type": "object", "propertyNames": { "$ref": "#/definitions/identifier" },
       "additionalProperties": {
@@ -152,7 +134,7 @@
       },
       "additionalProperties": {
         "type": "object",
-        "description": "Package-owned service configuration, validated by the selected package rather than duplicated centrally."
+        "description": "Selected static service configuration, validated by the consuming immutable package's interface rather than duplicated centrally. This extension boundary is not storage for arbitrary observations, process state or acceptance results."
       }
     },
     "deployments": {
@@ -191,12 +173,6 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "handoffs": {
-              "description": "Latest operator-observed handoff per instance, not runtime intent or an execution history.",
-              "type": "object",
-              "propertyNames": { "$ref": "#/definitions/identifier" },
-              "additionalProperties": { "$ref": "#/definitions/recoveryHandoff" }
-            },
             "points": {
               "type": "object",
               "propertyNames": {
@@ -221,7 +197,7 @@
       "additionalProperties": {
         "type": "object"
       },
-      "description": "Package-owned connection sections. Validate their contents through the consuming packages."
+      "description": "Connection inputs consumed and validated by the selected immutable packages, not an unrestricted extension or observations store. Retain generated values only where a later package operation needs them as inputs."
     }
   },
   "definitions": {
@@ -325,41 +301,6 @@
         "accessModes": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["ReadWriteOnce", "ReadOnlyMany", "ReadWriteMany", "ReadWriteOncePod"] } },
         "storageClass": { "$ref": "#/definitions/text" },
         "volumeMode": { "enum": ["Filesystem", "Block"] }
-      }
-    },
-    "hostFacts": {
-      "type": "object", "additionalProperties": false,
-      "properties": {
-        "hardwareModel": { "$ref": "#/definitions/text" },
-        "os": { "$ref": "#/definitions/text" },
-        "storage": {
-          "type": "object", "additionalProperties": false, "required": ["pool", "layout", "redundant"],
-          "properties": { "pool": { "$ref": "#/definitions/text" }, "layout": { "enum": ["single-disk", "mirror", "raidz"] }, "redundant": { "type": "boolean" } }
-        },
-        "network": {
-          "type": "object", "additionalProperties": false,
-          "properties": {
-            "wifiSSID": { "$ref": "#/definitions/text" },
-            "managementReservation": { "type": "boolean" },
-            "bridgePhysicalPorts": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/definitions/text" } },
-            "uplinkInterface": { "$ref": "#/definitions/text" },
-            "managementIPv4CIDR": { "$ref": "#/definitions/cidr" },
-            "gatewayIPv4": { "type": "string", "format": "ipv4" },
-            "dnsServers": { "type": "array", "items": { "type": "string", "format": "ipv4" }, "uniqueItems": true },
-            "guestBridge": { "$ref": "#/definitions/text" },
-            "ipv4Forwarding": { "type": "boolean" },
-            "guestRouteVia": { "type": "string", "format": "ipv4" }
-          }
-        },
-        "power": {
-          "type": "object", "additionalProperties": false,
-          "properties": {
-            "lidSwitch": { "enum": ["ignore", "suspend", "hibernate", "poweroff", "lock"] },
-            "lidSwitchExternalPower": { "enum": ["ignore", "suspend", "hibernate", "poweroff", "lock"] },
-            "lidSwitchDocked": { "enum": ["ignore", "suspend", "hibernate", "poweroff", "lock"] },
-            "consoleBlankSeconds": { "type": "integer", "minimum": 0 }
-          }
-        }
       }
     },
     "identifier": {
@@ -1287,9 +1228,6 @@
           "type": "string",
           "format": "uri",
           "pattern": "^https://"
-        },
-        "caSha256": {
-          "$ref": "#/definitions/sha256"
         }
       }
     },
@@ -1548,12 +1486,6 @@
                   "additionalProperties": {
                     "$ref": "#/definitions/firewall"
                   }
-                },
-                "kubeSystemUid": {
-                  "description": "Observed Kubernetes UID of the kube-system namespace, used to distinguish actual cluster incarnations. Kubernetes issues it; neither the cluster key nor its kubectl context derives it.",
-                  "examples": ["12345678-1234-4234-8234-123456789abc"],
-                  "type": "string",
-                  "minLength": 1
                 }
               }
             }
@@ -1613,10 +1545,6 @@
                   "additionalProperties": {
                     "$ref": "#/definitions/firewall"
                   }
-                },
-                "kubeSystemUid": {
-                  "type": "string",
-                  "minLength": 1
                 }
               }
             }
@@ -1698,9 +1626,6 @@
         },
         "package": {
           "$ref": "#/definitions/identifier"
-        },
-        "observed": {
-          "$ref": "#/definitions/deploymentObserved"
         }
       }
     },
@@ -1716,11 +1641,6 @@
           "type": "string",
           "minLength": 1
         },
-        "replicas": {
-          "description": "Legacy package-owned override for packages that still consume it. Forbidden for Keycloak, Restic and Forgejo, whose live runtime authority is the application CR.",
-          "type": "integer",
-          "minimum": 0
-        },
         "ingressEnabled": {
           "type": "boolean"
         },
@@ -1729,105 +1649,6 @@
         },
         "backupSuspend": {
           "type": "boolean"
-        }
-      }
-    },
-    "resourceUID": {
-      "type": "string",
-      "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$"
-    },
-    "deploymentObserved": {
-      "description": "Public native identities retained for comparison after loss of working files. Never consumed as runtime intent.",
-      "type": "object", "additionalProperties": false,
-      "required": ["application", "volumes"],
-      "properties": {
-        "application": {
-          "type": "object", "additionalProperties": false,
-          "required": ["apiVersion", "kind", "name", "uid"],
-          "properties": {
-            "apiVersion": { "type": "string", "minLength": 1 },
-            "kind": { "type": "string", "minLength": 1 },
-            "name": { "$ref": "#/definitions/identifier" },
-            "uid": { "$ref": "#/definitions/resourceUID" }
-          }
-        },
-        "volumes": {
-          "type": "array", "minItems": 1,
-          "items": {
-            "type": "object", "additionalProperties": false,
-            "required": ["claim", "claimUID", "volume"],
-            "properties": {
-              "claim": { "type": "string", "minLength": 1 },
-              "claimUID": { "$ref": "#/definitions/resourceUID" },
-              "volume": { "type": "string", "minLength": 1 },
-              "volumeUID": { "$ref": "#/definitions/resourceUID" }
-            }
-          }
-        }
-      }
-    },
-    "durationTimestamp": {
-      "description": "Actual procedure timestamp at explicit whole-second UTC precision, accepted by native jq fromdateiso8601 without rounding.",
-      "type": "string",
-      "format": "date-time",
-      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$"
-    },
-    "recoveryHandoff": {
-      "type": "object", "additionalProperties": false,
-      "required": ["source", "point", "intendedTarget", "retirementMethod"],
-      "properties": {
-        "source": { "$ref": "#/definitions/identifier" },
-        "disposedSource": {
-          "description": "Historical source binding retained only after its canonical deployment is removed. Never a live placement or recreation instruction.",
-          "type": "object", "additionalProperties": false,
-          "required": ["disposedAt", "cluster", "namespace", "package"],
-          "properties": {
-            "disposedAt": { "type": "string", "format": "date-time" },
-            "cluster": { "$ref": "#/definitions/identifier" },
-            "context": { "$ref": "#/definitions/kubeconfig/properties/context" },
-            "api": { "$ref": "#/definitions/api/properties/endpoint" },
-            "namespace": { "$ref": "#/definitions/deployment/properties/namespace" },
-            "package": { "$ref": "#/definitions/identifier" },
-            "observed": { "$ref": "#/definitions/deploymentObserved" }
-          }
-        },
-        "point": { "$ref": "#/definitions/identifier" },
-        "intendedTarget": {
-          "description": "Prospective deployment key, not a reference until the target is registered. Does not claim an active deployment.",
-          "$ref": "#/definitions/identifier"
-        },
-        "retiredAt": { "type": "string", "format": "date-time" },
-        "retirementMethod": { "enum": ["ordinary-stop", "independent-isolation"] },
-        "startedAt": { "$ref": "#/definitions/durationTimestamp" },
-        "target": {
-          "type": "object", "additionalProperties": false,
-          "required": ["deployment", "state", "observedAt", "acceptance"],
-          "allOf": [{
-            "if": { "properties": { "state": { "const": "active" } } },
-            "then": { "properties": { "acceptance": { "type": "object", "properties": { "ordinaryAccess": { "const": true } }, "required": ["ordinaryAccess"] } } }
-          }],
-          "properties": {
-            "deployment": { "$ref": "#/definitions/identifier" },
-            "state": { "enum": ["accepted", "active"] },
-            "observedAt": { "$ref": "#/definitions/durationTimestamp" },
-            "recoverySeconds": { "type": "integer", "minimum": 0 },
-            "acceptance": {
-              "type": "object", "additionalProperties": false,
-              "required": ["restrictedAccess", "writeRead", "backupReadback"],
-              "anyOf": [
-                { "properties": { "outboundIsolation": { "const": true } }, "required": ["outboundIsolation"] },
-                { "properties": { "configuredEffectsExcluded": { "const": true } }, "required": ["configuredEffectsExcluded"] }
-              ],
-              "properties": {
-                "restrictedAccess": { "const": true },
-                "outboundIsolation": { "const": true },
-                "configuredEffectsExcluded": { "const": true },
-                "writeRead": { "const": true },
-                "ordinaryAccess": { "const": true },
-                "backupReadback": { "const": true }
-              }
-            }
-          }
         }
       }
     },

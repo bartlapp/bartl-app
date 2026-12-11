@@ -167,11 +167,6 @@ function validateReferences(record, errors) {
     if (claims.has(target)) fail(path, 'Ambiguous PVC selection');
     claims.add(target);
   }
-  for (const [id, facts] of Object.entries(record.hostFacts ?? {})) {
-    const provider = reference('providers', id, pointer('hostFacts', id));
-    if (provider && provider.type !== 'proxmox') fail(pointer('hostFacts', id), 'Host facts describe a Proxmox provider host');
-    if (facts.storage?.layout === 'single-disk' && facts.storage.redundant) fail(pointer('hostFacts', id, 'storage'), 'Single-disk storage is not redundant');
-  }
   const certificatesOnly = pem => {
     const certificates = pem.match(/-----BEGIN CERTIFICATE-----\r?\n[A-Za-z0-9+/=\r\n]+-----END CERTIFICATE-----/g) ?? [];
     if (!certificates.length || certificates.reduce((rest, cert) => rest.replace(cert, ''), pem).trim()) throw new Error();
@@ -304,18 +299,10 @@ function validateReferences(record, errors) {
     const target = JSON.stringify([deployment.cluster, deployment.namespace, deployment.release]);
     if (placements.has(target)) fail(pointer('deployments', id), `Helm target already selected by deployment ${JSON.stringify(placements.get(target))}`);
     else placements.set(target, id);
-    if (deployment.observed) {
-      const volumes = deployment.observed.volumes;
-      for (const field of ['claim', 'claimUID', 'volume']) {
-        if (new Set(volumes.map(volume => volume[field])).size !== volumes.length) fail(pointer('deployments', id, 'observed', 'volumes'), `Duplicate ${field} identity`);
-      }
-    }
     const selectedPackage = record.packages?.[deployment.package];
     if (['oci://ghcr.io/bartlapp/bartl-keycloak', 'oci://ghcr.io/bartlapp/bartl-restic', 'oci://ghcr.io/bartlapp/bartl-forgejo'].includes(selectedPackage?.chart)) {
       const service = record.services?.[deployment.instance];
-      const operation = record.operations?.deployments?.[id];
       for (const field of ['running', 'replicas']) {
-        if (has(operation, field)) fail(pointer('operations', 'deployments', id, field), 'Runtime intent belongs to the application CR, not installation values');
         if (has(service, field)) fail(pointer('services', deployment.instance, field), 'Runtime intent belongs to the application CR, not installation values');
       }
       if (has(service?.application, 'replicas')) fail(pointer('services', deployment.instance, 'application', 'replicas'), 'Replicas belong to the application CR, not installation values');
@@ -326,63 +313,8 @@ function validateReferences(record, errors) {
     reference('services', instance, pointer('operations', 'recovery', 'points', instance));
     for (const [pointId, point] of Object.entries(points)) {
       const path = pointer('operations', 'recovery', 'points', instance, pointId, 'deployment');
-      const handoff = record.operations?.recovery?.handoffs?.[instance];
-      const disposed = !record.deployments?.[point.deployment] && handoff?.disposedSource &&
-        handoff.source === point.deployment && handoff.point === pointId;
-      const deployment = disposed ? undefined : reference('deployments', point.deployment, path);
+      const deployment = reference('deployments', point.deployment, path);
       if (deployment && deployment.instance !== instance) fail(path, 'Recovery point deployment belongs to another application instance');
-    }
-  }
-  for (const [instance, handoff] of Object.entries(record.operations?.recovery?.handoffs ?? {})) {
-    const path = pointer('operations', 'recovery', 'handoffs', instance);
-    reference('services', instance, path);
-    const liveSource = record.deployments?.[handoff.source];
-    if (liveSource && handoff.disposedSource) fail(`${path}/disposedSource`, 'Disposed source must not duplicate a canonical source deployment');
-    const source = handoff.disposedSource ?? reference('deployments', handoff.source, `${path}/source`);
-    if (handoff.disposedSource) {
-      reference('packages', source.package, `${path}/disposedSource/package`);
-      if (Date.parse(source.disposedAt) < Date.parse(handoff.retiredAt)) fail(`${path}/disposedSource/disposedAt`, 'Disposal cannot precede retirement');
-      if (handoff.retirementMethod === 'ordinary-stop' && (!source.context || !source.api || !source.observed)) fail(`${path}/disposedSource`, 'Retain the retired source context, API and native identities before disposal');
-    }
-    const point = record.operations?.recovery?.points?.[instance]?.[handoff.point];
-    if (!point) fail(`${path}/point`, 'Unknown recovery point for this application instance');
-    else if (point.deployment !== handoff.source) fail(`${path}/point`, 'Selected point does not belong to the handoff source');
-    const identity = (deployment, field, required = true) => {
-      if (!deployment) return;
-      if (deployment.instance !== instance) fail(`${path}/${field}`, 'Handoff deployment belongs to another application instance');
-      if (required && !deployment.observed) fail(`${path}/${field}`, 'Handoff requires retained native application and volume identities');
-      const cluster = record.clusters?.[deployment.cluster];
-      if (required && (!cluster?.kubeconfig?.context || !cluster.observed?.api?.endpoint)) fail(`${path}/${field}`, 'Handoff requires the canonical cluster context and observed API endpoint');
-    };
-    if (liveSource) identity(liveSource, 'source', handoff.retirementMethod === 'ordinary-stop');
-    if (handoff.retirementMethod === 'ordinary-stop' && !handoff.retiredAt) fail(`${path}/retiredAt`, 'Ordinary-stop handoff requires confirmed source retirement');
-    if (handoff.intendedTarget === handoff.source) fail(`${path}/intendedTarget`, 'Retired source cannot also be the intended target');
-    const sourceChart = record.packages?.[source?.package]?.chart;
-    if (sourceChart === 'oci://ghcr.io/bartlapp/bartl-keycloak' && !handoff.startedAt) fail(`${path}/startedAt`, 'Keycloak handoff requires the actual recovery start');
-    const intended = record.deployments?.[handoff.intendedTarget];
-    if (intended && intended.instance !== instance) fail(`${path}/intendedTarget`, 'Intended target belongs to another application instance');
-    if (handoff.target) {
-      const target = reference('deployments', handoff.target.deployment, `${path}/target/deployment`);
-      identity(target, 'target/deployment');
-      if (handoff.target.deployment !== handoff.intendedTarget || handoff.target.deployment === handoff.source) fail(`${path}/target/deployment`, 'Observed target must be the intended target, not the retired source');
-      if (handoff.target.state === 'active' && !handoff.retiredAt) fail(`${path}/retiredAt`, 'Active target requires actual source isolation confirmation');
-      if ((handoff.retirementMethod === 'ordinary-stop' || handoff.target.state === 'active') &&
-        Date.parse(handoff.target.observedAt) < Date.parse(handoff.retiredAt)) fail(`${path}/target/observedAt`, 'Activation, or planned target acceptance, cannot precede confirmed source retirement');
-      if (handoff.startedAt) {
-        const elapsed = (Date.parse(handoff.target.observedAt) - Date.parse(handoff.startedAt)) / 1000;
-        if (elapsed < 0 || handoff.target.recoverySeconds !== elapsed) fail(`${path}/target/recoverySeconds`, 'Recovery time must match the recorded start and observation timestamps');
-      } else if (handoff.target.recoverySeconds !== undefined) {
-        fail(`${path}/target/recoverySeconds`, 'Recovery time requires an actual recorded start');
-      }
-      if (sourceChart === 'oci://ghcr.io/bartlapp/bartl-keycloak' && !handoff.target.acceptance.outboundIsolation) fail(`${path}/target/acceptance/outboundIsolation`, 'Keycloak acceptance requires its performed network isolation checks');
-      if (source?.observed && target?.observed) {
-        if (source.observed.application.uid === target.observed.application.uid) fail(`${path}/target/deployment`, 'Target must have an independent application UID');
-        for (const volume of target.observed.volumes) {
-          if (source.observed.volumes.some(old => old.claimUID === volume.claimUID ||
-            (source.cluster === target.cluster && old.volume === volume.volume) ||
-            (old.volumeUID && old.volumeUID === volume.volumeUID))) fail(`${path}/target/deployment`, 'Target must have independent volumes');
-        }
-      }
     }
   }
   for (const [name, entry] of Object.entries(record.operations?.dns ?? {})) {
