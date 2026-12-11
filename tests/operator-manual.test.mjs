@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -44,17 +44,19 @@ cat "$PASSWORD_STORE_DIR/$2.gpg"
   return { path, store, env: { PASSWORD_STORE_DIR: store, PATH: `${bin}:${process.env.PATH}`, FAIL_ENTRY: '' } };
 }
 
-function repositoryFixture(path, locations = true, secretsLocation) {
+function repositoryFixture(path, locations = true, secretsLocation, extraFiles = {}) {
   const remote = join(path, 'fixture.git');
   success(spawnSync('git', ['init', '--bare', '--quiet', remote], { encoding: 'utf8' }));
   const location = { url: remote, branch: 'handover' };
   const inventory = JSON.stringify({ credentials: { passStore: 'retained-secrets' },
     ...(locations ? { repositoryLocations: { installation: location, secrets: secretsLocation ?? location } } : {}) });
+  const files = Object.entries({ 'installation.yaml': inventory, '.gpg-id': inventory,
+    'required/credential.gpg': inventory, ...extraFiles });
   const fixture = [
-    'blob', 'mark :1', `data ${Buffer.byteLength(inventory)}`, inventory,
+    ...files.flatMap(([, content], index) => ['blob', `mark :${index + 1}`, `data ${Buffer.byteLength(content)}`, content]),
     'commit refs/heads/handover', 'committer Fixture <fixture@example.invalid> 1 +0000',
-    'data 7', 'fixture', 'M 100644 :1 installation.yaml', 'M 100644 :1 .gpg-id',
-    'M 100644 :1 required/credential.gpg', '', '',
+    'data 7', 'fixture',
+    ...files.map(([name], index) => `M 100644 :${index + 1} ${name}`), '', '',
   ].join('\n');
   success(spawnSync('git', ['-C', remote, 'fast-import', '--quiet'], { input: fixture, encoding: 'utf8' }));
   return { remote, inventory };
@@ -625,6 +627,7 @@ test('permanent checkout derives the sibling store and refuses unrelated existin
   const path = temporary(t);
   const { remote, inventory } = repositoryFixture(path);
   const script = blocks('Retrieve remote repositories')[1];
+  assert.match(manual, /no preliminary `CHECK` copies are required/);
   const selected = {
     INSTALLATION_REMOTE: remote, INSTALLATION_BRANCH: 'handover',
     SECRETS_REMOTE: remote, SECRETS_BRANCH: 'handover',
@@ -723,4 +726,180 @@ test('selected remote retrieval refuses missing, mismatched and unavailable loca
   mkdirSync(unavailable);
   const broken = repositoryFixture(unavailable, true, { url: join(path, 'missing-secrets.git'), branch: 'handover' });
   assert.notEqual(run(script, { ...selected, INSTALLATION_REMOTE: broken.remote }).status, 0);
+});
+
+test('supplied-cluster registration derives distinct contexts and preserves original access and inventory', t => {
+  const path = temporary(t), values = join(path, 'installation.yaml'), supplied = join(path, 'supplied.json');
+  const ca = spawnSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt',
+    'ec_paramgen_curve:prime256v1', '-nodes', '-subj', '/CN=fixture.invalid',
+    '-days', '1', '-keyout', join(path, 'client.key')], { encoding: 'utf8' });
+  success(ca);
+  put(join(path, 'ca.pem'), ca.stdout);
+  const original = {
+    apiVersion: 'v1', kind: 'Config', 'current-context': 'unselected',
+    clusters: [{ name: 'native', cluster: { server: 'https://supplied.invalid:6443',
+      'certificate-authority': join(path, 'ca.pem') } }],
+    contexts: [{ name: 'default', context: { cluster: 'native', user: 'native', namespace: 'selected' } },
+      { name: 'unselected', context: { cluster: 'native', user: 'native' } }],
+    users: [{ name: 'native', user: { token: 'SYNTHETIC-SUPPLIED-TOKEN' } }],
+  };
+  const inventory = { schemaVersion: 1, customer: 'sample', installation: 'production',
+    dns: { root: 'example.invalid' }, services: { existing: { hostname: 'keep.invalid' } },
+    clusters: { existing: { management: 'external', ownership: 'external',
+      kubeconfig: { context: 'existing' }, observed: { api: { endpoint: 'https://existing.invalid' } } } } };
+  inventory.credentials = { passStore: 'sample-secrets' };
+  inventory.clusters.existing.kubeconfig.access = { certificateAuthorityData: Buffer.from(ca.stdout).toString('base64') };
+  inventory.clusters.existing.kubeconfig.credential = { passEntry: 'clusters/existing/exec-credential' };
+  const scripts = blocks('Use supplied cluster access');
+  const register = scripts.find(script => script.includes('SUPPLIED_PUBLIC=$(kubectl'));
+  const prepare = scripts.find(script => script.includes('SOURCE_CONTEXT='));
+  const readiness = scripts.find(script => script.includes('get --raw=/readyz'));
+  const env = { WORK_DIR: path, VALUES: values, SUPPLIED_KUBECONFIG: supplied, SUPPLIED_CONTEXT: 'default' };
+  const initialize = scripts.find(script => script.includes('export CUSTOMER_ID='));
+  success(run(initialize, env));
+  put(supplied, JSON.stringify(original));
+  success(run(register, { ...env, TARGET_CLUSTER: 'initial' }));
+  const initial = JSON.parse(run('yq -o=json "." "$VALUES"', env).stdout);
+  assert.deepEqual(validateInstallation(initial), { valid: true, errors: [] });
+  assert.equal(initial.clusters.initial.kubeconfig.context, 'acme-acme-initial');
+  assert.notEqual(run(initialize, env).status, 0, 'new-installation creation does not replace existing input');
+  put(values, JSON.stringify(inventory));
+  put(supplied, JSON.stringify(original));
+  const originalBytes = readFileSync(supplied, 'utf8');
+  const ambient = join(path, 'existing-public-profiles.json');
+  put(ambient, JSON.stringify({
+    apiVersion: 'v1', kind: 'Config', 'current-context': 'existing',
+    clusters: [{ name: 'existing', cluster: { server: 'https://existing.invalid' } }],
+    contexts: [{ name: 'existing', context: { cluster: 'existing', user: 'existing' } }],
+    users: [{ name: 'existing', user: { exec: { apiVersion: 'client.authentication.k8s.io/v1',
+      command: 'pass', args: ['show', 'clusters/existing/exec-credential'], interactiveMode: 'Never' } } }],
+  }));
+  for (const id of ['cluster-1', 'cluster-2']) {
+    const sourceFile = join(path, `${id}-supplied.json`);
+    const independent = structuredClone(original);
+    independent.clusters[0].cluster.server = `https://${id}.invalid:6443`;
+    put(sourceFile, JSON.stringify(independent));
+    const selected = { ...env, SUPPLIED_KUBECONFIG: sourceFile, TARGET_CLUSTER: id };
+    success(run(register, selected));
+    const record = JSON.parse(run('yq -o=json "." "$VALUES"', selected).stdout);
+    assert.deepEqual(validateInstallation(record), { valid: true, errors: [] });
+    assert.deepEqual(record.services, inventory.services);
+    assert.deepEqual(record.clusters.existing, inventory.clusters.existing);
+    assert.equal(record.clusters[id].kubeconfig.context, `sample-production-${id}`);
+    assert.equal(record.clusters[id].observed.api.endpoint, independent.clusters[0].cluster.server);
+    success(run(`direnv() { :; }\n${prepare}`, selected));
+    const viewed = run('kubectl --kubeconfig "$WORK_DIR/clusters/$TARGET_CLUSTER/base/kubeconfig" config view --raw -o json', selected);
+    success(viewed);
+    const working = JSON.parse(viewed.stdout);
+    assert.equal(working['current-context'], `sample-production-${id}`);
+    assert.equal(working.contexts.length, 1);
+    assert.equal(working.contexts[0].context.namespace, 'selected');
+    assert.equal(working.clusters[0].cluster['certificate-authority-data'], Buffer.from(ca.stdout).toString('base64'));
+    assert.equal(statSync(join(path, `clusters/${id}/base/kubeconfig`)).mode & 0o777, 0o600);
+    const nativeDirectory = join(path, `clusters/${id}/base`);
+    const explicitReadiness = run(`set -euo pipefail
+kubectl() {
+  test "$1" = --kubeconfig && test "$2" = "$CLUSTER_WORK_DIR/kubeconfig" || return 90
+  test "$3" = --context && test "$4" = "$KUBE_CONTEXT" || return 91
+  command kubectl --kubeconfig "$2" --context "$4" config view --minify -o json |
+    jq -e --arg endpoint "$EXPECTED_ENDPOINT" '.clusters[0].cluster.server == $endpoint' >/dev/null
+}
+${readiness}`, { ...selected, KUBECONFIG: ambient, CLUSTER_WORK_DIR: nativeDirectory,
+      KUBE_CONTEXT: `sample-production-${id}`, EXPECTED_ENDPOINT: independent.clusters[0].cluster.server });
+    success(explicitReadiness);
+    assert.notEqual(run('kubectl --context "$KUBE_CONTEXT" config view --minify -o json',
+      { KUBECONFIG: ambient, KUBE_CONTEXT: `sample-production-${id}` }).status, 0,
+    'ambient existing public profiles cannot supply the newly registered native context');
+    assert.equal(readFileSync(supplied, 'utf8'), originalBytes);
+    assert.deepEqual(JSON.parse(readFileSync(sourceFile, 'utf8')), independent, 'each default-named supplied original remains unchanged');
+    assert.notEqual(run(register, selected).status, 0, 'existing registration is not overwritten');
+  }
+  const retained = readFileSync(values, 'utf8');
+  for (const mutate of [
+    input => { input.users[0].user = { exec: { apiVersion: 'client.authentication.k8s.io/v1', command: 'false', interactiveMode: 'Never' } }; },
+    input => { input.users[0].user['auth-provider'] = { name: 'oidc' }; },
+    input => { input.users[0].user.tokenFile = join(path, 'token'); },
+    input => { input.users[0].user.as = 'someone'; },
+    input => { input.clusters[0].cluster['proxy-url'] = 'http://proxy.invalid'; },
+    input => { input.clusters[0].cluster['tls-server-name'] = 'different.invalid'; },
+    input => { input.clusters[0].cluster['insecure-skip-tls-verify'] = true; },
+    input => { input.clusters[0].cluster.server = 'http://supplied.invalid'; },
+  ]) {
+    const incompatible = structuredClone(original); mutate(incompatible);
+    put(supplied, JSON.stringify(incompatible));
+    assert.notEqual(run(register, { ...env, TARGET_CLUSTER: 'unsupported' }).status, 0);
+    assert.equal(readFileSync(values, 'utf8'), retained, 'unsupported access cannot partially register');
+    assert.deepEqual(JSON.parse(readFileSync(supplied, 'utf8')), incompatible);
+  }
+  // The independent complete-record path still uses its recorded native name.
+  put(supplied, originalBytes);
+  const standalone = structuredClone(inventory);
+  standalone.clusters.complete = { management: 'external', ownership: 'external',
+    kubeconfig: { context: 'default' }, observed: { api: { endpoint: 'https://supplied.invalid:6443' } } };
+  put(values, JSON.stringify(standalone));
+  success(run(`direnv() { :; }\n${prepare}`, { ...env, SUPPLIED_CONTEXT: '', TARGET_CLUSTER: 'complete' }));
+  assert.equal(JSON.parse(readFileSync(join(path, 'clusters/complete/base/kubeconfig'), 'utf8'))['current-context'], 'default');
+});
+
+test('one local or remote operational pair supports revision, recipient, decryption and day-2 acceptance', t => {
+  const fixture = passFixture(t);
+  const path = realpathSync(fixture.path), env = fixture.env;
+  const recipient = 'A'.repeat(40) + '\n';
+  const access = JSON.stringify({ apiVersion: 'v1', kind: 'Config', 'current-context': 'delivered',
+    clusters: [{ name: 'delivered', cluster: { server: 'https://delivered.invalid' } }],
+    contexts: [{ name: 'delivered', context: { cluster: 'delivered', user: 'delivered' } }],
+    users: [{ name: 'delivered', user: { exec: { apiVersion: 'client.authentication.k8s.io/v1',
+      command: 'pass', args: ['show', 'required/credential'], interactiveMode: 'Never' } } }],
+  });
+  const loader = `export WORK_DIR="$PWD"
+export VALUES="$WORK_DIR/installation.yaml"
+export PASSWORD_STORE_DIR="$(dirname "$WORK_DIR")/$(yq -er '.credentials.passStore' "$VALUES")"
+export KUBECONFIG="$WORK_DIR/fixture-public.json"
+`;
+  const { remote } = repositoryFixture(path, true, undefined,
+    { '.gpg-id': recipient, '.envrc': loader, 'fixture-public.json': access });
+  const expected = run('git -C "$SOURCE" rev-parse refs/heads/handover', { SOURCE: remote }).stdout.trim();
+  const approved = join(path, 'approved-recipients');
+  put(approved, recipient);
+  const nativeDirenv = spawnSync('which', ['direnv'], { encoding: 'utf8' });
+  success(nativeDirenv);
+  const checks = blocks('Verify the operational checkout');
+  const operations = {
+    local: blocks('Retrieve local repositories')[1],
+    remote: blocks('Retrieve remote repositories')[1],
+  };
+  for (const [mode, clone] of Object.entries(operations)) {
+    const destination = join(path, mode), work = join(destination, 'installation');
+    const selected = { ...env, WORK_DIR: work, INSTALLATION_SOURCE: remote, SECRETS_SOURCE: remote,
+      INSTALLATION_REMOTE: remote, INSTALLATION_BRANCH: 'handover', SECRETS_BRANCH: 'handover',
+      EXPECTED_INSTALLATION_REVISION: expected, EXPECTED_SECRETS_REVISION: expected,
+      APPROVED_RECIPIENTS_FILE: approved, ENTRY: 'required/credential',
+      DIRENV_CONFIG: join(path, 'direnv-config'), XDG_DATA_HOME: join(path, 'direnv-data'),
+      NATIVE_DIRENV: nativeDirenv.stdout.trim() };
+    const retrieved = run(`${clone}\n${checks[0]}\n${checks[1]}`, selected);
+    success(retrieved);
+    assert.equal(retrieved.stdout, '', 'decryption exposes no credential bytes');
+    const store = join(destination, 'retained-secrets');
+    assert.deepEqual(readdirSync(destination).sort(), ['installation', 'retained-secrets'],
+      'one operational pair, no inspection clones or hard-coded secrets directory');
+    const operational = { ...selected, PASSWORD_STORE_DIR: store };
+    for (const changed of [
+      { EXPECTED_INSTALLATION_REVISION: '0'.repeat(40) },
+      { EXPECTED_SECRETS_REVISION: '0'.repeat(40) },
+      { APPROVED_RECIPIENTS_FILE: join(path, 'missing-approved-recipients') },
+    ]) assert.notEqual(run(checks[0], { ...operational, ...changed }).status, 0);
+    assert.notEqual(run(checks[1], { ...operational, FAIL_ENTRY: 'required/credential' }).status, 0);
+    success(run(`direnv() { "$NATIVE_DIRENV" "$@"; }\n${checks[2]}`, operational));
+    const activated = run(`"$NATIVE_DIRENV" exec "$WORK_DIR" bash -c '
+      test "$WORK_DIR" = "$EXPECTED_WORK_DIR" &&
+      test "$PASSWORD_STORE_DIR" = "$EXPECTED_STORE" &&
+      test "$KUBECONFIG" = "$WORK_DIR/fixture-public.json" &&
+      test "$(kubectl config current-context)" = delivered &&
+      pass show required/credential >/dev/null
+    '`, { ...operational, EXPECTED_WORK_DIR: work, EXPECTED_STORE: store,
+      KUBECONFIG: '/absent/personal-kubeconfig', PASSWORD_STORE_DIR: '/absent/personal-store' });
+    success(activated);
+    assert.equal(activated.stdout, '', 'day-2 target selection and decryption use the same retrieved pair');
+    assert.deepEqual(readdirSync(destination).sort(), ['installation', 'retained-secrets']);
+  }
 });

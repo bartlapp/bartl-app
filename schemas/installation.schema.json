@@ -1420,8 +1420,27 @@
       }
     },
     "cluster": {
-      "description": "Self-managed nodes reference standalone VMs; provider-managed EKS describes an explicit provider service, not a supported provisioning procedure.",
+      "description": "Access-only externally administered clusters need no infrastructure metadata. Self-managed nodes reference standalone VMs; provider-managed EKS describes an explicit provider service, not a supported provisioning procedure.",
       "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["management", "ownership", "kubeconfig", "observed"],
+          "properties": {
+            "management": { "const": "external" },
+            "ownership": { "const": "external" },
+            "kubeconfig": { "$ref": "#/definitions/kubeconfig" },
+            "observed": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["api"],
+              "properties": {
+                "api": { "$ref": "#/definitions/api" }
+              }
+            }
+          },
+          "description": "Supplied Kubernetes access only. The external administrator owns provisioning, infrastructure administration and removal; this reference grants none of those permissions."
+        },
         {
           "type": "object",
           "additionalProperties": false,

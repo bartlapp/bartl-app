@@ -297,15 +297,81 @@ This mode is optional. The [supplied-kubeconfig path](#use-supplied-cluster-acce
 
 ## Use supplied cluster access
 
-Use this path to prepare local access to a compatible existing cluster, without provisioning or adopting its infrastructure. Supply its complete `installation.yaml` and kubeconfig. Obtain the public context loader through [Get the Base recipe](https://github.com/bartlapp/base-k3s/blob/main/README.md#get-the-base-recipe), stopping after the checkout sets `BASE_REPO`.
+Use this path to prepare local access to a compatible existing cluster, without provisioning or adopting its infrastructure. Obtain its native kubeconfig from the cluster administrator and the public context loader through [Get the Base recipe](https://github.com/bartlapp/base-k3s/blob/main/README.md#get-the-base-recipe), stopping after the checkout sets `BASE_REPO`. The cluster administrator supplies the selected packages' runtime, storage, ingress, TLS, capacity and installation permissions. Kubernetes access does not imply provider access or infrastructure-administration authority.
 
-In direnv-hooked Bash, select the installation, its recorded cluster key and supplied access file:
+In direnv-hooked Bash, select the installation directory, cluster key and supplied access file:
 
 ```bash
 export WORK_DIR="$HOME/bartl/acme/acme-installation"
 export TARGET_CLUSTER=cluster-1
 export SUPPLIED_KUBECONFIG=/protected/supplied-kubeconfig
 ```
+
+### Register a supplied cluster
+
+Use this for a new cluster entry. If you already have a complete `installation.yaml` with the cluster and matching kubeconfig context recorded, skip to [Prepare supplied native access](#prepare-supplied-native-access). Do not reconstruct or replace an existing entry.
+
+For a new installation only, select its customer/installation identities and authorized DNS suffix and create the initial record. For an existing installation, keep its record and skip this block:
+
+```bash
+set -euo pipefail
+umask 077
+export CUSTOMER_ID=acme
+export INSTALLATION_ID="$CUSTOMER_ID"
+export BASE_DOMAIN=lab.example.org
+mkdir -p "$WORK_DIR"
+test ! -e "$WORK_DIR/installation.yaml"
+yq -n '
+  .schemaVersion = 1 |
+  .customer = strenv(CUSTOMER_ID) |
+  .installation = strenv(INSTALLATION_ID) |
+  .dns.root = strenv(BASE_DOMAIN)
+' > "$WORK_DIR/installation.yaml"
+```
+
+Inspect the supplied contexts, then choose one once. Native kubectl reads the selected context, endpoint and public trust; no VM topology, distribution or cloud-provider metadata is inferred. This registration path supports public CA trust with a token or certificate/key. Unsupported authentication, impersonation, proxy and TLS overrides stop before changing the record. Request supported access from the administrator instead:
+
+```bash
+kubectl --kubeconfig "$SUPPLIED_KUBECONFIG" config get-contexts
+export SUPPLIED_CONTEXT=administrator-context
+```
+
+```bash
+set -euo pipefail
+export VALUES="$WORK_DIR/installation.yaml"
+export SUPPLIED_PUBLIC
+SUPPLIED_PUBLIC=$(kubectl --kubeconfig "$SUPPLIED_KUBECONFIG" --context "$SUPPLIED_CONTEXT" \
+  config view --raw --flatten --minify -o json |
+  jq -ce '
+    .clusters[0].cluster as $cluster | .users[0].user as $user |
+    select(.["current-context"] | type == "string" and length > 0) |
+    select($cluster.server | type == "string" and startswith("https://")) |
+    select(($cluster | keys - ["server","certificate-authority-data"] | length) == 0) |
+    select($cluster["certificate-authority-data"] | type == "string" and length > 0) |
+    select(($user | keys - ["token","client-certificate-data","client-key-data"] | length) == 0) |
+    select(($user | has("client-certificate-data")) == ($user | has("client-key-data"))) |
+    select(($user.token | type == "string" and length > 0) or
+      (($user["client-certificate-data"] | type == "string" and length > 0) and
+       ($user["client-key-data"] | type == "string" and length > 0))) |
+    {context:.["current-context"],endpoint:$cluster.server,
+     certificateAuthorityData:$cluster["certificate-authority-data"]}')
+export RETAINED_CONTEXT
+RETAINED_CONTEXT=$(yq -er '.customer + "-" + .installation + "-" + strenv(TARGET_CLUSTER)' "$VALUES")
+yq -e '[.clusters[] | select(.kubeconfig.context == strenv(RETAINED_CONTEXT))] | length == 0' "$VALUES" >/dev/null
+yq -e '.clusters[strenv(TARGET_CLUSTER)] == null' "$VALUES" >/dev/null
+yq -i '
+  .clusters[strenv(TARGET_CLUSTER)] = {
+    "management":"external", "ownership":"external",
+    "kubeconfig":{"context":strenv(RETAINED_CONTEXT)},
+    "observed":{"api":{"endpoint":(strenv(SUPPLIED_PUBLIC) | from_json | .endpoint)}}
+  }
+' "$VALUES"
+unset SUPPLIED_PUBLIC
+```
+
+The entry retains access only. Its context name derives from customer, installation and cluster key, so independent supplied contexts named `default` do not collide. The supplied original is unchanged; only the protected working copy below is renamed. Existing services, deployments, providers and other clusters remain unchanged. Validate the record with the [installation validator](https://github.com/bartlapp/bartl-app#validate-an-installation-record), then continue below.
+
+### Prepare supplied native access
 
 For an installation not yet prepared on this workstation, copy the loader once. If its retained `.envrc` is already present, keep it instead:
 
@@ -321,25 +387,44 @@ cat .envrc
 direnv allow
 ```
 
-At the next prompt, prepare the new cluster directory and retain its supplied kubeconfig:
+At the next prompt, prepare the new cluster selector and retain only the selected context from the supplied kubeconfig. Native flattening embeds referenced certificate/key files so that access does not depend on their original locations. For a complete supplied record, the source context already has its recorded name; registration above retains the chosen `SUPPLIED_CONTEXT` until this copy is prepared. This is a new selector, not an overwrite procedure:
 
 ```bash
+set -euo pipefail
+umask 077
+export CLUSTER_ID="$TARGET_CLUSTER"
+KUBE_CONTEXT=$(yq -er '.clusters[strenv(CLUSTER_ID)].kubeconfig.context' "$VALUES")
+test ! -e "$WORK_DIR/clusters/$TARGET_CLUSTER/.envrc"
+test ! -e "$WORK_DIR/clusters/$TARGET_CLUSTER/base/kubeconfig"
 mkdir -p "$WORK_DIR/clusters/$TARGET_CLUSTER/base"
+SOURCE_CONTEXT="${SUPPLIED_CONTEXT:-$KUBE_CONTEXT}"
+kubectl --kubeconfig "$SUPPLIED_KUBECONFIG" --context "$SOURCE_CONTEXT" \
+  config view --raw --flatten --minify -o json \
+  > "$WORK_DIR/clusters/$TARGET_CLUSTER/base/kubeconfig"
+if [ "$SOURCE_CONTEXT" != "$KUBE_CONTEXT" ]; then
+  kubectl --kubeconfig "$WORK_DIR/clusters/$TARGET_CLUSTER/base/kubeconfig" \
+    config rename-context "$SOURCE_CONTEXT" "$KUBE_CONTEXT"
+fi
+unset SUPPLIED_CONTEXT
 printf 'source_env ../../.envrc\nload_cluster "${PWD##*/}"\n' \
   > "$WORK_DIR/clusters/$TARGET_CLUSTER/.envrc"
-install -m 600 "$SUPPLIED_KUBECONFIG" "$WORK_DIR/clusters/$TARGET_CLUSTER/base/kubeconfig"
+cat "$WORK_DIR/clusters/$TARGET_CLUSTER/.envrc"
 direnv allow "$WORK_DIR/clusters/$TARGET_CLUSTER"
 cd "$WORK_DIR/clusters/$TARGET_CLUSTER"
 ```
 
-At the next prompt, check the supplied cluster:
+At the next prompt, check the supplied cluster through its protected native working copy. Until retention, the installation's public profile may contain only its other clusters, not this new context:
 
 ```bash
-kubectl --context "$KUBE_CONTEXT" get --raw=/readyz
-kubectl --context "$KUBE_CONTEXT" get nodes,storageclass
+kubectl --kubeconfig "$CLUSTER_WORK_DIR/kubeconfig" --context "$KUBE_CONTEXT" get --raw=/readyz
+kubectl --kubeconfig "$CLUSTER_WORK_DIR/kubeconfig" --context "$KUBE_CONTEXT" get nodes,storageclass
 ```
 
-For already prepared access, enter its retained cluster directory and run those checks; do not repeat preparation. Retain the selectors and protected access independently, then continue with the selected package's prerequisites. Its ingress must preserve real client addresses wherever application admission uses source-IP allowlists. The cluster administrator owns provisioning, provider networking and removal. No Hetzner machine selector or provider credentials are needed here.
+For already prepared native access, enter its retained cluster directory and run those checks; do not repeat preparation. For retained pass-backed access, use [daily operation](#daily-operation) instead, without recreating a plaintext kubeconfig. Continue with the selected package's prerequisites. Its ingress must preserve real client addresses wherever application admission uses source-IP allowlists. The cluster administrator owns provisioning, provider networking and removal. No machine selector or provider credentials are needed here.
+
+For the local two-repository handover, prepare the approved sibling store through [Select the operating identity](#select-the-operating-identity), then follow Base's [Retain first or existing native access](https://github.com/bartlapp/base-k3s/blob/main/README.md#retain-first-or-existing-native-access) with `SOURCE_KUBECONFIG="$CLUSTER_WORK_DIR/kubeconfig"`. It derives public CA trust/namespace from this same selected context and pairs it with encrypted token or client-certificate/key authentication. Verify daily access before removing the disposable plaintext copy, then [retain both local repositories](#retain-local-repositories). No provider operation is part of this handoff. Unsupported plugin-only authentication stops here until the administrator supplies supported access.
+
+The standalone alternative remains the complete supplied installation record and protected native kubeconfig, without `pass` or Git. Retain the reviewed selectors and complete protected access independently. Do not remove that native kubeconfig unless another supported access path has been retained and verified.
 
 ## Retain a protected input
 
@@ -502,6 +587,10 @@ In [public-profile mode](#optional-pass-backed-public-profiles), do **not** retr
 
 For Git-backed installations, choose either [local retrieval](#retrieve-local-repositories) from supplied complete repositories or [remote retrieval](#retrieve-remote-repositories) from selected remotes. Handover supplies the source paths or conditional remote URLs, explicit branches, expected revisions, approved recipient identities and required input names. Do not infer sources or branches from forge namespaces, default branches, README mappings or `.git/config`.
 
+For a working handover or day-2 acceptance, go directly to [Local operational checkout](#local-operational-checkout) or [Remote operational checkout](#remote-operational-checkout), then [Verify the operational checkout](#verify-the-operational-checkout). Retrieve and check that one operational pair; no preliminary `CHECK` copies are required. The inspection-only path below is for checking retained bytes without activating the delivered code.
+
+### Inspection-only retrieval
+
 After fresh retrieval through either path, compare the copied commits with the handover's expected revisions and verify the store's `.gpg-id` against approved full recipient fingerprints. When checking newly retained local changes, compare with the exact source commits and recipient file instead:
 
 ```bash
@@ -522,7 +611,7 @@ Repeat for every protected input needed for the intended operation or handover; 
 
 Select the supplied absolute `INSTALLATION_SOURCE` and `SECRETS_SOURCE` paths and explicit `INSTALLATION_BRANCH` and `SECRETS_BRANCH`. For a check of the current retained repositories, set `INSTALLATION_SOURCE="$WORK_DIR"` and `SECRETS_SOURCE="$PASSWORD_STORE_DIR"`; obtain the intended branch names from their custodian rather than assuming a default. Sources must contain the complete committed inputs and encrypted entries. They need no remote or `repositoryLocations`.
 
-Create fresh copies with independent Git objects, not local hardlinks, and remove the clone-created `origin` so the result does not imply a synchronization arrangement:
+For inspection only, create fresh copies with independent Git objects, not local hardlinks, and remove the clone-created `origin` so the result does not imply a synchronization arrangement. If you need a working installation, skip this block and use [Local operational checkout](#local-operational-checkout) instead:
 
 ```bash
 [[ "$INSTALLATION_SOURCE" = /* && "$SECRETS_SOURCE" = /* ]] &&
@@ -535,7 +624,9 @@ git -C "$CHECK/secrets" remote remove origin
 
 Continue only after both copies succeed, then perform the [commit, recipient and decryption checks](#retrieve-installation-repositories) above. This tests retrieval of committed inputs, not recovery after losing the source host. Deliver complete repositories through the authorized custody channel when another host or operator needs them, with decryption independently available through their own keyring.
 
-For a permanent checkout, select an absent absolute `WORK_DIR` and use the same source paths and branches. The inventory selects the sibling store name, not a remote:
+#### Local operational checkout
+
+For a working installation, select an absent absolute `WORK_DIR` and the supplied absolute `INSTALLATION_SOURCE`, `SECRETS_SOURCE` and their explicit branches. Start here directly, without creating inspection copies. The inventory selects the sibling store name, not a remote:
 
 ```bash
 [[ "$WORK_DIR" = /* && "$INSTALLATION_SOURCE" = /* && "$SECRETS_SOURCE" = /* ]] &&
@@ -551,13 +642,13 @@ git -C "$PASSWORD_STORE_DIR" remote remove origin &&
 export PASSWORD_STORE_DIR
 ```
 
-Verify expected commits, recipients and required decryption in the permanent copies too. Existing destinations are not overwritten or adopted; preserve successful copies if a later step fails. Review the retained loader before enabling it, then use [daily operation](#daily-operation) and [protected-input retrieval](#retrieve-protected-inputs).
+Continue only after both copies succeed, then [verify this operational checkout](#verify-the-operational-checkout). Existing destinations are not overwritten or adopted; preserve successful copies if a later step fails.
 
 ### Retrieve remote repositories
 
 Remote retrieval and synchronization are optional. If selected, handover supplies the authorized `INSTALLATION_REMOTE` and `INSTALLATION_BRANCH`; inventory must retain matching `repositoryLocations.installation` and `repositoryLocations.secrets`, each with an exact `url` and `branch`. Authenticate with your own authorized Git identity. A mismatched location, unavailable selected remote or missing branch stops this path; do not silently substitute a local repository or another remote.
 
-To check remote retention, clone the supplied branches into a fresh directory:
+For inspection only, clone the supplied branches into a fresh directory. If you need a working installation, skip this block and use [Remote operational checkout](#remote-operational-checkout) instead:
 
 ```bash
 CHECK=$(mktemp -d) &&
@@ -571,7 +662,9 @@ git clone --branch "$SECRETS_BRANCH" --single-branch "$SECRETS_REMOTE" "$CHECK/s
 
 Continue only after both clones succeed, then perform the [commit, recipient and decryption checks](#retrieve-installation-repositories) above.
 
-For a permanent workstation checkout, select its actual absolute `WORK_DIR` and use the handover's same remote/branch variables. This clones into absent destinations and derives the sibling store from the retrieved inventory:
+#### Remote operational checkout
+
+For a working installation, select an absent absolute `WORK_DIR` and use the handover's `INSTALLATION_REMOTE` and `INSTALLATION_BRANCH`. Start here directly, without creating inspection copies. This derives the sibling store and its remote/branch from the retrieved inventory:
 
 ```bash
 [[ "$WORK_DIR" = /* ]] &&
@@ -589,7 +682,38 @@ git clone --branch "$SECRETS_BRANCH" --single-branch "$SECRETS_REMOTE" "$PASSWOR
 export PASSWORD_STORE_DIR
 ```
 
-Continue only after both clones succeed. Existing destinations are not overwritten or adopted; inspect them before deciding how to resume, preserving any successful clone if a later step failed. Keep plaintext working files out of both repositories. Review the retained root loader and inventory access bindings before enabling them. Base activation derives public access files; [reconstruct working selectors](https://github.com/bartlapp/base-k3s/blob/main/README.md#reconstruct-working-selectors) from YAML if they were not retained, without provisioning anything. Then use [daily operation](#daily-operation) and [scoped protected-input retrieval](#retrieve-protected-inputs). Independently retained repositories, artifacts, backup history, keys and access must survive the covered failure; remotes on the installation's own host do not establish host-loss protection.
+Continue only after both clones succeed, then [verify this operational checkout](#verify-the-operational-checkout). Existing destinations are not overwritten or adopted; inspect them before deciding how to resume, preserving any successful clone if a later step failed. Independently retained repositories, artifacts, backup history, keys and access must survive the covered failure; remotes on the installation's own host do not establish host-loss protection.
+
+### Verify the operational checkout
+
+Use the same `WORK_DIR` and exported `PASSWORD_STORE_DIR` just retrieved above. Handover supplies the full expected `EXPECTED_INSTALLATION_REVISION` and `EXPECTED_SECRETS_REVISION`, the approved public recipient file as `APPROVED_RECIPIENTS_FILE`, and the protected input references needed for the intended operation. For verification of newly retained local inputs, take the revisions and recipient file from those exact source repositories. Use your selected usable `GNUPGHOME`; do not activate the loader until these checks succeed.
+
+```bash
+set +x
+set -euo pipefail
+export VALUES="$WORK_DIR/installation.yaml"
+test "$(git -C "$WORK_DIR" rev-parse HEAD)" = "$EXPECTED_INSTALLATION_REVISION"
+test "$(git -C "$PASSWORD_STORE_DIR" rev-parse HEAD)" = "$EXPECTED_SECRETS_REVISION"
+cmp -- "$APPROVED_RECIPIENTS_FILE" "$PASSWORD_STORE_DIR/.gpg-id"
+```
+
+Set `ENTRY` from a required retained credential reference and decrypt from this same operational store without printing it. Repeat for every input needed for the intended operation; do not infer completeness from a single entry or directory listing:
+
+```bash
+set +x
+set -euo pipefail
+PASSWORD_STORE_DIR="$PASSWORD_STORE_DIR" pass show "$ENTRY" >/dev/null
+```
+
+Review the retained root loader and inventory access bindings, then approve this checkout:
+
+```bash
+cd "$WORK_DIR"
+cat .envrc
+direnv allow
+```
+
+At the next prompt, use [daily operation](#daily-operation) in this same `WORK_DIR` to select the intended retained context/namespace and check its actual nodes and workloads. Use [package operation](#package-operation) for the agreed service checks and [scoped protected-input retrieval](#retrieve-protected-inputs) where that operation needs native files. Base activation derives public access files; [reconstruct working selectors](https://github.com/bartlapp/base-k3s/blob/main/README.md#reconstruct-working-selectors) from YAML if they were not retained, without provisioning anything. No second clone or change of custody is part of this acceptance path. Keep plaintext working files out of both repositories.
 
 ## Change an operator's access
 

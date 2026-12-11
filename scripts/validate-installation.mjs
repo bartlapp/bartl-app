@@ -276,7 +276,7 @@ function validateReferences(record, errors) {
       }
       if (zones.size < 2) fail(`${path}/configuration/subnets`, 'EKS requires subnets in at least two availability zones');
       for (const [index, value] of (cluster.configuration.publicAccessCidrs ?? []).entries()) cidr(value, `${path}/configuration/publicAccessCidrs/${index}`);
-    } else {
+    } else if (cluster.management === 'self-managed') {
       if (!Object.values(cluster.nodes).some(node => node.role === 'server')) fail(`${path}/nodes`, 'Self-managed cluster needs at least one server node');
       for (const key of ['clusterCIDR', 'serviceCIDR']) {
         if (cluster.configuration[key]) cidr(cluster.configuration[key], `${path}/configuration/${key}`);

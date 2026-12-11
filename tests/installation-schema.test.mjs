@@ -89,6 +89,35 @@ test('accepts Base and standalone machines without requiring a cluster', () => {
   valid(record);
 });
 
+test('access-only externally administered clusters need no infrastructure metadata', () => {
+  const record = identity();
+  record.clusters = { supplied: {
+    management: 'external', ownership: 'external',
+    kubeconfig: { context: 'acme-production-supplied' },
+    observed: { api: { endpoint: 'https://supplied.example:6443' } },
+  } };
+  valid(record);
+  for (const change of [
+    cluster => { cluster.ownership = 'managed'; },
+    cluster => { delete cluster.ownership; },
+    cluster => { cluster.nodes = { invented: { role: 'server' } }; },
+    cluster => { cluster.provider = 'invented'; },
+    cluster => { cluster.configuration = { distribution: 'k3s' }; },
+    cluster => { cluster.observed.firewalls = {}; },
+    cluster => { delete cluster.kubeconfig; },
+    cluster => { delete cluster.observed.api; },
+  ]) {
+    const changed = structuredClone(record); change(changed.clusters.supplied);
+    invalid(changed, 'schema', '/clusters/supplied');
+  }
+  const placed = application();
+  placed.clusters.supplied = record.clusters.supplied;
+  placed.deployments.app.cluster = 'supplied';
+  valid(placed);
+  placed.deployments.app.cluster = 'missing';
+  invalid(placed, 'semantic', '/deployments/app/cluster');
+});
+
 test('accepts network attachments and independently scoped external dependencies', () => {
   const record = base();
   record.networks = { private: network() };
@@ -786,6 +815,18 @@ test('inline access and public CA bundles are closed and certificate-only', () =
   record.clusters.base.observed = { api: { endpoint: 'https://base.example:6443' } };
   record.certificateAuthorities = { repository: { certificates: pem + pem, files: ['repo/ca.crt', 'other/ca.crt'] } };
   valid(record);
+  const supplied = structuredClone(record);
+  supplied.clusters.base = { management: 'external', ownership: 'external',
+    kubeconfig: structuredClone(record.clusters.base.kubeconfig),
+    observed: structuredClone(record.clusters.base.observed) };
+  delete supplied.providers; delete supplied.vms;
+  valid(supplied);
+  const suppliedWithoutPair = structuredClone(supplied);
+  delete suppliedWithoutPair.clusters.base.kubeconfig.credential;
+  invalid(suppliedWithoutPair, 'schema', '/clusters/base');
+  const suppliedWithoutStore = structuredClone(supplied);
+  delete suppliedWithoutStore.credentials;
+  invalid(suppliedWithoutStore, 'semantic', '/clusters/base/kubeconfig/credential');
   const noStore = structuredClone(record);
   delete noStore.credentials;
   invalid(noStore, 'semantic', '/clusters/base/kubeconfig/credential');
