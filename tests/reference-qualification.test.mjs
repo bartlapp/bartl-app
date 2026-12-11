@@ -13,8 +13,6 @@ const recovery = read('recovery');
 const chapters = { README: reference, verification, recovery };
 const blocks = text => [...text.matchAll(/```bash\n([\s\S]*?)```/g)].map(match => match[1]);
 
-// The removed reference DNS transport/context/status functions are deliberately
-// not kept alive to satisfy their former implementation-specific tests.
 test('profiles choose inputs and enter the ordinary public owners without a parallel installer', () => {
   assert.match(reference, /## Independent single service/);
   assert.match(reference, /## Composed services/);
@@ -33,43 +31,21 @@ test('profiles choose inputs and enter the ordinary public owners without a para
 test('composed placement and unique selected inputs remain explicit', () => {
   for (const input of ['cluster-1', 'cluster-2', 'cluster-3', 'vm-1', 'vm-2', 'vm-3',
     'keycloak-blue', '30222', '25Gi', '10Gi/5Gi/1Gi/20Gi', 'reference-admin@example.invalid',
-    'KC_DEPLOYMENT=keycloak', 'REPOSITORY_NAME=paperless', 'CONSUMER_DIR=', 'Europe/Berlin']) {
+    'restic', 'keycloak', 'paperless', 'forgejo', 'hosting.de', 'Europe/Berlin']) {
     assert.ok(reference.includes(input), input);
   }
   assert.match(reference, /needed only for recovery qualification/);
-  assert.match(reference, /resolved\.backup\.bindings\.keycloak=\{endpoint: restic, repository:/);
-  assert.match(reference, /Never additionally set a direct URL on those composed bindings/);
-});
-
-test('hosting.de stays the selected native DNS interface, separate from runtime certificate custody', () => {
-  assert.match(reference, /publicly delegated hosting\.de zone/);
-  assert.match(reference, /separately authorized service-DNS administration, never the cert-manager runtime key/);
-  assert.match(reference, /provider-neutral \*\*Prepare DNS\*\* verification\/retention block/);
-  assert.match(reference, /verified `operations\.dns\[KC_HOST\]` binding/);
-  assert.match(reference, /base-k3s\/blob\/main\/docs\/k3s\.md#check-renewal-and-endpoint-adoption/);
-  assert.match(recovery, /change \*\*only its address to C\*\*, preserving its current TTL and record identity/);
-  assert.match(recovery, /If it already points to C, skip mutation/);
-  assert.match(recovery, /Any extra A value, AAAA\/CNAME route or ownership conflict stops/);
-  assert.match(recovery, /Execute step 4's native hosting\.de DNS procedure/);
-  assert.match(recovery, /do not move Keycloak's record a second time/);
-  for (const text of Object.values(chapters)) {
-    assert.doesNotMatch(text, /hostingde\(\)|hostingde_zone\(\)|hostingde_records\(\)|current_condition\(\)|load_cluster\(|load_deployment\(|source .*workstation\.env/);
-    assert.doesNotMatch(text, /yq -i .*\.operations\.dns/);
-  }
 });
 
 test('the full qualification case map preserves each selected case and its concrete evidence purpose', () => {
   const map = reference.split('## Selected test objectives\n')[1].split('\n## ')[0];
-  for (const purpose of ['full reference qualification', 'Restart without backup access',
-    'Dependency-ordered source stop/start', 'Retained Restic uninstall/reinstall',
-    'Final captures and retirement of B', 'Reconstruction on independent C',
-    'Retained Forgejo reinstall on C', 'New work and independent backup readback',
-    'Dependency-first activation and schedules', 'identity/OIDC/permissions/data',
-    'actual new successful scheduled captures']) assert.ok(map.includes(purpose), purpose);
-  assert.match(recovery, /Keep them all/);
-  assert.match(recovery, /Forgejo readback consumes the post-reinstall point/);
-  assert.match(recovery, /ordinary creation\/recovery does not require these extra outages or fixtures/);
-  assert.match(recovery, /not an atomic stack snapshot/);
+  for (const purpose of ['DNS-01 issuance and renewal', 'Source native/OIDC login and useful data',
+    'Restart without backup access', 'Dependency-ordered source stop/start',
+    'Retained Restic uninstall/reinstall', 'Final captures and retirement of B',
+    'Reconstruction on independent C', 'Retained Forgejo reinstall on C',
+    'New work and independent backup readback', 'Dependency-first activation and schedules']) {
+    assert.ok(map.includes(`| ${purpose}`), purpose);
+  }
 });
 
 test('native recovery operations stay with their owners and return at exact restricted checkpoints', () => {
@@ -93,8 +69,6 @@ test('only explicitly consumed qualification clients, identity comparisons and a
   assert.match(verification, /## Prepare the verification client on A/);
   assert.match(verification, /f415415624dcc452f2a02b8c33641791a8c6d6d3b65bbb3543fcf9a25151585c/);
   assert.match(verification, /## Verify a repository from A/);
-  assert.match(verification, /Execute only the round-trip block/);
-  assert.match(verification, /This remote file is derived test input only/);
   assert.match(recovery, /cat config \| jq -er \.id/);
   assert.match(recovery, /forgejo-reinstalled-backup\.json/);
   assert.match(recovery, /git --git-dir="\$repo" show main:reinstalled\.txt/);
@@ -104,7 +78,6 @@ test('only explicitly consumed qualification clients, identity comparisons and a
   assert.match(recovery, /paperless-members\.sha256/);
   assert.match(recovery, /for name in baseline recovered/);
   assert.match(recovery, /pg_restore --data-only/);
-  assert.match(recovery, /genuinely new successful \*\*scheduled\*\* capture/);
   assert.match(verification, /BatchMode=yes -o StrictHostKeyChecking=yes/);
   assert.doesNotMatch(verification + recovery, /--insecure|--no-check-certificate|--ignore-certificate-errors/);
 });

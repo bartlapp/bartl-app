@@ -1,8 +1,8 @@
 # Reference qualification: setup, fixtures and service checks
 
-These test inputs and oracles belong only to the selected [full composed qualification](README.md#selected-test-objectives). Ordinary creation and recovery use the public package procedures without this client, fixture library or extra interruptions. Prepare the staging trust before endpoint acceptance; prepare A before Restic client acceptance; export endpoint fixtures only after all source declarations exist. Then pause captures, exercise fresh browser access, and create service data. Keep plaintext fixtures and scoped credentials protected on A, with independent recovery inputs outside B/C. Comparison files are temporary evidence, never installation inventory.
+For the [full composed qualification](README.md#selected-test-objectives), prepare staging trust before endpoint acceptance and A before Restic client acceptance. Export endpoint fixtures after source declarations exist, then pause captures, exercise fresh browser access and create service data. Keep plaintext fixtures, scoped credentials and comparison files protected on A and the workstation.
 
-Package loaders own access selection and native status. Use separate direnv-hooked package terminals and their matching release procedures; no reference workstation helper is needed. Stop on ambiguous mutations, incomplete publication or failed current-generation conditions; never replay a write to hide a failed check.
+Use each package's selected deployment terminal and matching release procedure at its checkpoints.
 
 ## Prepare test client trust
 
@@ -40,7 +40,7 @@ export CURL_CA_BUNDLE="$TEST_CA_BUNDLE" GIT_SSL_CAINFO="$TEST_CA_BUNDLE"
 curl --fail --silent --show-error https://valid.x1.staging-test-certs.letsencrypt.org/ --output /dev/null
 ```
 
-Before rendering Paperless configuration, supply `TEST_CA_BUNDLE` at its **Custom client CA trust** input path. For Forgejo choose `CLIENT_CA_BUNDLE=$TEST_CA_BUNDLE` in its **Custom client CA trust** procedure, including the native `SSL_CERT_FILE` marker. Return before configuration Secret creation. Use each owner's input preparation, not a second trust installer. Restic trust is separate: supply the same bundle through its repository `ca.crt` handoff; the A setup below retains an isolated client copy.
+Use this bundle as the custom client CA input to [Paperless](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#custom-client-ca-trust), [Forgejo](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#custom-client-ca-trust) and [Restic](https://github.com/bartlapp/bartl-restic/blob/main/README.md#prepare-the-endpoint-certificate). A receives its own client copy below.
 
 Use the operator's existing supported browser/profile procedure to prepare an isolated test profile with native CA trust. Import this run's `x1.pem`, `x2.pem`, `ye.pem` and `yr.pem` only into its isolated trust store; preserve ordinary browser and OS trust. Stop if the selected browser cannot provide that isolation. Keep certificate and hostname verification enabled, including in browser automation.
 
@@ -564,3 +564,13 @@ sha256sum recovered.pdf > recovered.sha256
 ```
 
 Exit to the workstation and let the recovery coordinator request the subsequent capture. Do not open ordinary access until its independent backup-readback check also passes. These commands use the [native API](https://github.com/paperless-ngx/paperless-ngx/blob/c4d1b0c7325ea8782d87c64b6738ac39d313df2e/docs/api.md), not a qualification-only application interface.
+
+## Dispose of qualification clients and fixtures
+
+After the final readback and scheduled-capture checks, retain only the artifact versions, results and limitations needed for any qualification claim being kept. Then dispose of the run's test material:
+
+1. Close the run-owned browser, SSH sessions, dedicated test shells and port forwards. Remove its isolated browser profile through the browser's profile procedure, preserving any supplied reusable template and the ordinary browser/OS trust stores.
+2. Before removing A, delete its scoped test credentials, client keys, fixture files and plaintext restore trees under `/root/bartl-reference`.
+3. On the workstation, remove run-owned `test-trust/` and temporary comparison/receipt files under `evidence/`, plus the package-local test schedule and status files named in these checks. Preserve installation configuration, protected inputs and any retained qualification results.
+
+Return to [installation cleanup](README.md#cleanup).
