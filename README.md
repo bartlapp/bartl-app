@@ -18,12 +18,16 @@ For development, start with the contract and implementation guide, then the rele
 
 ## Validate an installation record
 
-The version-1 resource graph is used by the coordinated Base/application recipes and reference walkthrough. Use matching retained schema and procedure revisions. From this checkout, using the Node version in `.nvmrc`:
+Use matching retained schema and procedure revisions. Prepare this checkout once with the Node version in `.nvmrc` and its locked dependencies:
 
 ```sh
 npm ci
+```
+
+Validate the selected record after configuration changes:
+
+```sh
 npm run validate:installation -- /absolute/path/installation.yaml
-npm run test:installation
 ```
 
 The validator is read-only and offline. It rejects duplicate YAML keys, invalid shared fields, dangling references, conflicting placements and incompatible provider/network relationships. It does not validate package-owned configuration, credentials, live infrastructure or deletion authorization. The schema describes Hetzner, Proxmox and AWS infrastructure, K3s and EKS; accepting a record does not provide provisioning support for those profiles.
@@ -70,7 +74,7 @@ npm run preview  # start a background server for the built site
 
 When finished with the preview, stop it with `npm run preview -- stop`.
 
-Run `node --test tests/operator-manual.test.mjs` after changing the operator procedures. These checks use Bash, Mike Farah yq, Git and OpenSSH with temporary fixtures; they exercise the documented commands without live services or credentials.
+Run `npm run test:installation` after changing the schema or validator, and `node --test tests/operator-manual.test.mjs tests/reference-qualification.test.mjs` after changing operator procedures. The procedure checks use temporary fixtures without live services or credentials.
 
 Astro 7 uses the explicit `unified()` Markdown processor with `remark-breaks` and HTML-aware whitespace compression to preserve the existing document rendering. The scoped `postcss-selector-parser` override supplies the patched 6.x parser for `@tailwindcss/typography`, whose current dependency pins vulnerable 6.0.10 (GHSA-rj75-hqrm-r3gf). Remove the override when the plugin itself selects a patched parser. After dependency changes, run `npm audit`, the build and installation-schema tests, then check the rendered pages and startup interaction; an audit result alone does not establish site compatibility.
 

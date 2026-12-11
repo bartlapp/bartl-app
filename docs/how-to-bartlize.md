@@ -98,38 +98,6 @@ The [Restic package](https://github.com/bartlapp/bartl-restic) owns backup stora
 
 The installation administrator coordinates applications, infrastructure, endpoints and source retirement through their documented interfaces. Required application controllers, native procedures, backup interfaces and scheduling remain with the installation.
 
-### Change an existing SSA release to client-side updates
-
-Use the package's ordinary static upgrade with `--server-side=false --reset-values`; no recreation or field-manager surgery is needed. Inspect `helm get metadata "$RELEASE" --kube-context "$KUBE_CONTEXT" -n "$NS" -o json` for the recorded `applyMethod`. A release originally installed through SSA can have live static fields that survived earlier omissions because its creator retained ownership. Changing the apply method alone cannot remove those fields when they are already absent from both release manifests.
-
-For such a release, first finish or explicitly restore temporary recovery edits. Use the retained chart/configuration for this same package version, not a replacement version. Confirm that the desired static configuration is the intended result before applying it. Select the package's existing resource:
-
-| Package   | `APPLICATION`                     |
-| --------- | --------------------------------- |
-| Keycloak  | `keycloakapplication/keycloak`    |
-| Paperless | `paperlessapplication/paperless`  |
-| Restic    | `resticapplication/backup-restic` |
-| Forgejo   | `forgejoapplication/forgejo`      |
-
-The following native patch reconciles only static top-level fields of these current v1alpha2 schemas. It preserves the CR identity and runtime fields (`running`, `replicas`, and Keycloak's runtime-only `application` object). It is an explicit one-time static correction, not an ongoing reconciliation service:
-
-```bash
-STATIC_APPLICATION=$(helm template "$RELEASE" "$CHART" -n "$NS" -f "$VALUES" \
-  --set-string deployment="$DEPLOYMENT" --show-only templates/application.yaml | yq -o=json)
-kubectl --context "$KUBE_CONTEXT" -n "$NS" get "$APPLICATION" -o json |
-  jq --argjson desired "$STATIC_APPLICATION" '
-    def static: del(.running, .replicas, .application);
-    . as $live | ($desired.spec | static) as $static |
-    [{op:"test", path:"/metadata/resourceVersion", value:$live.metadata.resourceVersion}] +
-    [($live.spec | static | keys[]) as $key |
-      select($static | has($key) | not) | {op:"remove", path:("/spec/"+$key)}] +
-    [$static | to_entries[] | {op:"add", path:("/spec/"+.key), value:.value}]' |
-  kubectl --context "$KUBE_CONTEXT" -n "$NS" patch "$APPLICATION" \
-    --type=json --patch-file=/dev/stdin
-```
-
-A failed resource-version test means the object changed: inspect it before generating another patch. Then run the package's static upgrade, inspect the live CR and `helm get manifest`, and perform its intent-appropriate acceptance. The stored manifest must still omit runtime intent. Subsequent static changes use the ordinary client-side path; direct edits still require their own restoration.
-
 ## Installation inputs
 
 For the inventory-backed path, `installation.yaml` is the single leading entry point for selected nonsecret configuration, resource bindings and protected-input references. Retain generated results there only when a later operation needs them as inputs, such as provider-issued resource IDs, access data and a selected recovery snapshot. Secret values remain in its selected encrypted sibling store. Native files are reconstructible working copies. Do not compensate for an inventory-model gap with a README mapping or another state file.

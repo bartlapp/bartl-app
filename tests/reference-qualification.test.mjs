@@ -65,6 +65,17 @@ test('native recovery operations stay with their owners and return at exact rest
   assert.doesNotMatch(forgejo, /ingressEnabled=false|ingressEnabled=true|acceptance-route checkpoint/);
 });
 
+test('qualification chapters link their lifecycle, target-preparation and acceptance owners', () => {
+  for (const [repo, anchor] of [
+    ['restic', 'stop-and-start'], ['restic', 'supported-uninstall'], ['restic', 'reinstall-retained-state'],
+    ['keycloak', 'restart-keycloak'], ['keycloak', 'persistently-stop-and-start-keycloak'],
+    ['forgejo', 'restart'], ['forgejo', 'stop-and-start'], ['forgejo', 'prepare-the-replacement'],
+    ['forgejo', 'reconstruct-and-accept'], ['forgejo', 'removal-and-retained-state-reinstall'],
+    ['paperless', 'restart-an-independent-component'], ['paperless', 'stop-start-and-restart'],
+    ['paperless', 'prepare-the-independent-target'], ['paperless', 'reconstruct-review-and-activate'],
+  ]) assert.ok(recovery.includes(`https://github.com/bartlapp/bartl-${repo}/blob/main/README.md#${anchor}`), `${repo}#${anchor}`);
+});
+
 test('only explicitly consumed qualification clients, identity comparisons and archive oracles remain', () => {
   assert.match(verification, /## Prepare the verification client on A/);
   assert.match(verification, /f415415624dcc452f2a02b8c33641791a8c6d6d3b65bbb3543fcf9a25151585c/);

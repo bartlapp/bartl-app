@@ -1,12 +1,12 @@
 # Reference qualification: lifecycle and planned recovery
 
-Run this chapter only for the selected **full** [reference qualification](README.md#selected-test-objectives), after [source acceptance](verification.md). It is not the ordinary recovery recipe. A remains available; B is reachable until final capture and retirement; C is independent empty storage. This exercises an authorized planned interruption, not provider loss or source-independent fencing. No live result follows from maintaining these instructions.
+Run this chapter for the selected **full** [reference qualification](README.md#selected-test-objectives), after [source acceptance](verification.md). A remains available; B must remain reachable until final capture and retirement; C must have independent empty storage. Obtain authorization for the planned interruption. This exercise does not qualify provider loss or source-independent fencing.
 
-## Operating path and additional qualification
+## Package procedures and return points
 
-Ordinary recovery belongs to the selected package's matching release procedures: [Keycloak RECOVERY](https://github.com/bartlapp/bartl-keycloak/blob/main/RECOVERY.md), [Paperless replacement](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#recovery-and-replacement-upgrade), [Forgejo replacement](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#replacement-upgrade-and-promotion). They own native capture/stop/restore, migration, status and activation. Resume each retained directory through [Work with a service](../operator-workstation.md#work-with-a-service), using separate direnv-hooked Bash terminals and the version-bound README. Return to this coordinator at the named checkpoints; do not copy native commands into a second installer.
+Use the selected release's [Keycloak RECOVERY](https://github.com/bartlapp/bartl-keycloak/blob/main/RECOVERY.md), [Paperless replacement](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#recovery-and-replacement-upgrade) and [Forgejo replacement](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#replacement-upgrade-and-promotion) procedures for native capture/stop/restore, migration, status and activation. Resume each retained directory through [Work with a service](../operator-workstation.md#work-with-a-service), using separate direnv-hooked Bash terminals and the version-bound README. Return here at the named checkpoints.
 
-The full run additionally exercises backup-outage restart, source stop/start, retained Restic reinstall, target Forgejo reinstall and independent archive readback. Keep them all: Forgejo readback consumes the post-reinstall point. A full qualification result requires every case and oracle below; ordinary creation/recovery does not require these extra outages or fixtures. Pause interfering capture schedules through package configuration, retain actual previous values in temporary local files, drain admitted work and restore only at the named acceptance boundary. Timeout is not cancellation; failed/ambiguous native work blocks the affected path.
+Forgejo readback requires the post-reinstall point. Pause interfering capture schedules through package configuration, retain actual previous values in temporary local files, drain admitted work and restore only at the named acceptance boundary. Timeout is not cancellation; failed or ambiguous native work blocks the affected path.
 
 ## Retain the coordination inputs
 
@@ -20,7 +20,7 @@ In each package terminal retain its own source/target variables through the owni
 
 `SOURCE_DIR` is the row's absolute source directory. Replacement package names are unused fallback keys only: preserve the owner's resolved matching existing key if the artifact already matches. Resolve the target once before interruption and check declared source-data compatibility. Keep native defaults; same release means recovery, not upgrade. Do not pre-create entries or replay creation on resumption. Restic stays at `clusters/cluster-1/applications/restic`, with its existing package, claims and credentials.
 
-For the test-only archive/receipt blocks below, these are explicit path inputs, not an operating helper:
+Set these absolute paths in each workstation terminal that runs the receipt-transfer blocks below:
 
 ```bash
 export RESTIC_DIR="$WORK_DIR/clusters/cluster-1/applications/restic"
@@ -37,18 +37,18 @@ mkdir -p "$WORK_DIR/evidence"
 
 ## Exercise source operation before interruption
 
-This additional lifecycle qualification precedes target preparation. Its initial receipts do not substitute for final source points.
+Complete these lifecycle checks before target preparation. Retain their initial receipts separately from the later final source points.
 
 1. In each resumed source package, execute its capture procedure: [Keycloak Capture a backup](https://github.com/bartlapp/bartl-keycloak/blob/main/README.md#capture-a-backup), [Forgejo Capture and retry publication](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#capture-and-retry-publication), [Paperless Capture, publication and retry](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#capture-publication-and-retry). Return after this request's successful complete publication. Copy each full native `backup-result.json` to `evidence/<package>-source-backup.json` before the next capture overwrites it.
 2. Save and pause all three actual schedules through each package's configuration interface; Keycloak uses its `operations.deployments.keycloak.backupSuspend` input, Forgejo/Paperless their service `backup.schedule` fields. Finish all admitted capture/publication work. Keep schedules paused through the Restic reinstall.
 3. In the resumed Restic terminal run only the stop half of [Stop and start](https://github.com/bartlapp/bartl-restic/blob/main/README.md#stop-and-start). Return with current-generation Stopped, drained serving/lifecycle/copy work; A and its client remain running. Restart each source's **application component**, not its database/broker: [Keycloak Restart Keycloak](https://github.com/bartlapp/bartl-keycloak/blob/main/README.md#restart-keycloak), [Forgejo Restart](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#restart), [Paperless Restart an independent component](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#restart-an-independent-component). Require retained realm/user/client IDs, native login, Forgejo HTTP/SSH reads and [Paperless retained-data checks](verification.md#paperless-retained-data-checks) while backup access is unavailable. Neither initialization nor restoration is acceptable. Then complete Restic's start half; require Ready, trusted HTTPS and authenticated access to all three histories.
 4. Exercise persistent stop/start through [Keycloak](https://github.com/bartlapp/bartl-keycloak/blob/main/README.md#persistently-stop-and-start-keycloak), [Forgejo](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#stop-and-start) and [Paperless](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#stop-start-and-restart). Stop consumers before Keycloak; start Keycloak before consumers. Return with current-generation Stopped/Ready, drained work and unchanged useful data/identity. Do not scale generated workloads to implement persistent stop.
-5. Record Restic's claim UID through its package inspection and each repository's native identity using the test block below. Execute [Supported uninstall](https://github.com/bartlapp/bartl-restic/blob/main/README.md#supported-uninstall) followed by [Reinstall retained state](https://github.com/bartlapp/bartl-restic/blob/main/README.md#reinstall-retained-state). Keep the controller alive through finalization; retain the same claim, TLS, credentials and repository keys, without endpoint creation. Return with Ready and unchanged claim/repository identities. On A restore each saved source point with its append-only credentials and CA, and repeat [repository writer/reader round trips](verification.md#verify-a-repository-from-a) with retained inputs. These are endpoint tests, not replacement of final application points.
+5. Record Restic's claim UID through its package inspection and each repository's native identity using the test block below. Execute [Supported uninstall](https://github.com/bartlapp/bartl-restic/blob/main/README.md#supported-uninstall) followed by [Reinstall retained state](https://github.com/bartlapp/bartl-restic/blob/main/README.md#reinstall-retained-state). Keep the controller alive through finalization; retain the same claim, TLS, credentials and repository keys, without endpoint creation. Return with Ready and unchanged claim/repository identities. On A restore each saved source point with its append-only credentials and CA, and repeat [repository writer/reader round trips](verification.md#verify-a-repository-from-a) with retained inputs.
 6. Restore the saved schedules through the same owner configuration procedures and observe a new successful scheduled capture for each source. This proves admission resumed, not merely that the schedule field was restored. Keep pending work drained before target preparation.
 
 ### Restic repository identity comparison
 
-Before uninstall, enter A with `ssh -F "$CLIENT_SSH" cluster-1-node1`. These native-client commands are test-specific comparison, not endpoint management:
+Before uninstall, enter A with `ssh -F "$CLIENT_SSH" cluster-1-node1` and record each repository identity:
 
 ```bash
 set -euo pipefail
@@ -79,7 +79,7 @@ for repository in keycloak paperless forgejo; do (
 exit
 ```
 
-For saved-point restore select each source receipt's **full** point through native Restic on A, restore to a fresh protected test directory with `--verify`, and require successful content readback. Receipt formats stay package-specific: Keycloak `.snapshotID`; Forgejo `.status.backup.snapshot`; Paperless `.status.backup.snapshotID` plus repository identity. Never interpret them as a new common backup schema.
+For saved-point restore select each source receipt's **full** point through native Restic on A, restore to a fresh protected test directory with `--verify`, and require successful content readback. Read the package-specific receipt fields: Keycloak `.snapshotID`; Forgejo `.status.backup.snapshot`; Paperless `.status.backup.snapshotID` plus repository identity.
 
 ## Prepare the Keycloak target without changing the source
 
@@ -101,7 +101,7 @@ In the selected B infrastructure/provider context, inspect the recorded managed 
 | 2     | Paperless [Final capture and source stop](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#final-capture-and-source-stop), source `paperless`: fresh final point before source retirement; successful publication, Stopped/drain and retained PVC inspection                                                                      | Full receipt → `evidence/paperless-final-backup.json`, PVC record → `evidence/paperless-source-pvc.json`, source schedule file                                       |
 | 3     | Keycloak [RECOVERY step 2](https://github.com/bartlapp/bartl-keycloak/blob/main/RECOVERY.md#2-capture-final-writes-and-retire-a-reachable-source), source `keycloak`, only after both consumers are retired; complete its ordered final capture and retirement, not an improvised whole-stack stop before capture                                | Full receipt → `evidence/keycloak-final-backup.json`, PVC record → `evidence/keycloak-source-pvc.json`                                                               |
 
-Retain source controllers/CRs as each package specifies; do not cosmetically uninstall them before acceptance. These are coordinated application points, not an atomic stack snapshot. Keep the three source directories, protected inputs and schedule files independently available. Require no pending publication. Match B's retained provider/VM identity, power it off through Base's native provider interface and retain a credential-free observation of that exact server's `off` state in local evidence. B stays off through disposal, with restart automation disabled. An uncertain acknowledgement or unexpected return stops the path for inspection through the package's returning-source procedure; this is exception handling, not a new fault-injection case.
+Retain source controllers/CRs as each package specifies through acceptance. Keep the three source directories, protected inputs and schedule files independently available. Require no pending publication. Match B's retained provider/VM identity, power it off through Base's native provider interface and retain a credential-free observation of that exact server's `off` state in local evidence. B stays off through disposal, with restart automation disabled. An uncertain acknowledgement or unexpected return stops the path for inspection through the package's returning-source procedure. The three final points are not an atomic stack snapshot.
 
 ## Recover Keycloak to restricted acceptance
 
@@ -137,7 +137,7 @@ Run only after A reaches C at the provider boundary and is excluded at the appli
 
 ## Recover Paperless before Forgejo
 
-In the retained Paperless source shell continue **Prepare the independent target** with the table's C choices, selected target artifact and native default. Supply original Paperless key/OIDC inputs and A's retained repository credentials, not new keys. At DNS use [Move a consumer hostname](#move-a-consumer-hostname); finish the package's Certificate handoff and **Reconstruct, review and activate** through independent claims and current-generation Ready. Initially set its `REVIEW_CIDR` to the verified administrator `/32`; ordinary ingress remains disabled.
+In the retained Paperless source shell continue [Prepare the independent target](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#prepare-the-independent-target) with the table's C choices, selected target artifact and native default. Supply original Paperless key/OIDC inputs and A's retained repository credentials, not new keys. At DNS use [Move a consumer hostname](#move-a-consumer-hostname); finish the package's Certificate handoff and [Reconstruct, review and activate](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#reconstruct-review-and-activate) through independent claims and current-generation Ready. Initially set its `REVIEW_CIDR` to the verified administrator `/32`; ordinary ingress remains disabled.
 
 Require the exact final receipt's full `.status.backup.snapshotID`/repository identity, declared native version and independent claims. Before admitting A, open its test shell from the workstation:
 
@@ -169,9 +169,9 @@ Run [Paperless new work](verification.md#paperless-new-work-after-recovery), the
 
 ## Recover Forgejo while all applications remain restricted
 
-In the Forgejo source shell continue **Prepare the replacement** with the table's C choices and previously resolved artifact. Keep original `SOURCE_DIR`, source hostname, schedule file and target acquisition variables. The owner prepares independent claims, retained identity/configuration/client-CA and repository Secrets; do not regenerate keys/bootstrap users or register another OIDC source. Use its normal ingress route: C's already restricted provider firewall supplies the acceptance boundary, including the administrator/A-only SSH route.
+In the Forgejo source shell continue [Prepare the replacement](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#prepare-the-replacement) with the table's C choices and previously resolved artifact. Keep original `SOURCE_DIR`, source hostname, schedule file and target acquisition variables. The owner prepares independent claims, retained identity/configuration/client-CA and repository Secrets; do not regenerate keys/bootstrap users or register another OIDC source. Use its normal ingress route: C's already restricted provider firewall supplies the acceptance boundary, including the administrator/A-only SSH route.
 
-At DNS use [Move a consumer hostname](#move-a-consumer-hostname). Finish the Certificate handoff and follow the owner's replacement installation and **Reconstruct and accept** sequence without a separate ingress-disable/reapply phase. Require the exact final `.status.backup.snapshot` from `evidence/forgejo-final-backup.json`, current-generation Ready, declared native version and independent PVCs. Its mandatory HTTPS check runs over the normal ingress while the provider firewall remains restricted. Complete HTTPS/SSH acceptance with retained host identity. **Stop before Activate the replacement.**
+At DNS use [Move a consumer hostname](#move-a-consumer-hostname). Finish the Certificate handoff and follow the owner's replacement installation and [Reconstruct and accept](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#reconstruct-and-accept) sequence without a separate ingress-disable/reapply phase. Require the exact final `.status.backup.snapshot` from `evidence/forgejo-final-backup.json`, current-generation Ready, declared native version and independent PVCs. Its mandatory HTTPS check runs over the normal ingress while the provider firewall remains restricted. Complete HTTPS/SSH acceptance with retained host identity. **Stop before Activate the replacement.**
 
 Before useful-data checks, pause A's requests and test the provider boundary: verify the declared hostname resolves to C; require TCP reachability from A on `80`, `443`, `30222`; temporarily remove A alone from C's corresponding native provider rules, require connection **timeouts** on all three ports; restore exactly its prior admission and require reachability again. Retain native rule observations locally. Do not treat NXDOMAIN, TLS errors, refusal or server errors as a firewall-denial result. Inspect current rules before resuming an interrupted transition; do not blindly replay a partially completed rule change.
 
@@ -213,9 +213,7 @@ Back on the workstation, complete Forgejo's owning acceptance capture and preser
 
 ## Reinstall Forgejo with retained state
 
-This is additional target lifecycle qualification, not a step required to make the reconstructed Forgejo usable. It remains part of the complete reference exercise because the following readback checks its post-reinstall data and backup.
-
-Exercise retained-state reinstall on C while ordinary access remains restricted and the source remains off. In the Forgejo terminal resume its target directory, save the current PVC inventory and execute [Removal and retained-state reinstall](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#removal-and-retained-state-reinstall) in full. This is a separate authorized application interruption after completed publication:
+In the Forgejo terminal resume its C target directory while ordinary access remains restricted and B remains off. After completed publication, save the current PVC inventory, then execute [Removal and retained-state reinstall](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#removal-and-retained-state-reinstall) in full:
 
 ```bash
 kubectl --context "$KUBE_CONTEXT" -n "$NS" get pvc -o json > "$WORK_DIR/evidence/forgejo-before-reinstall-pvc.json"
@@ -275,7 +273,7 @@ ssh -F "$CLIENT_SSH" cluster-1-node1 'cat > /root/bartl-reference/forgejo-reinst
 ssh -F "$CLIENT_SSH" cluster-1-node1
 ```
 
-On A, use the independently checksummed native Restic client and its verified HTTPS endpoint. The archive layout and manifest fields below come from the selected Forgejo package's [capture implementation](https://github.com/bartlapp/bartl-forgejo/blob/main/cmd/worker/files.go): format 1, `capture/manifest.json`, `members[].path`/`sha256`, and owned state at `capture/state/`. These are package-specific, not a shared backup schema.
+On A, use the independently checksummed native Restic client and its verified HTTPS endpoint. Check the selected Forgejo package's [capture layout](https://github.com/bartlapp/bartl-forgejo/blob/main/cmd/worker/files.go): format 1, `capture/manifest.json`, `members[].path`/`sha256`, and owned state at `capture/state/`.
 
 ```bash
 set -euo pipefail
@@ -315,9 +313,9 @@ cmp /root/bartl-reference/forgejo/recovery-package.txt "state/$PACKAGE_MEMBER"
 exit
 ```
 
-Require every file-checksum check, native SQLite integrity check, unique post-recovery issue body, exact package blob bytes and Git readback to pass. The database export inspects captured native SQLite content without guessing Forgejo SQL table names; the manifest identifies the package blob by its unique fixture bytes rather than a guessed storage path. These checks prove captured content, not relational schema or application recovery; the earlier restored-service acceptance establishes useful semantics. Keep the native capture metadata, point identity and acceptance results. Remove the plaintext database export and restored tree under the lab's authorized data-disposition procedure.
+Require every file checksum, native SQLite integrity check, unique post-recovery issue body, exact package blob bytes and Git readback to pass. Keep the native capture metadata, point identity and acceptance results. Remove the plaintext database export and restored tree under the lab's authorized data-disposition procedure.
 
-Preserve selected point identities and remove plaintext reader inputs when no longer needed. After the readback passes, continue with **Open the dependency before its consumer** below. This planned-retirement exercise does not establish provider-loss activation.
+Preserve selected point identities and remove plaintext reader inputs when no longer needed. After the readback passes, continue with **Open the dependency before its consumer** below.
 
 ## Open the dependency before its consumer
 
@@ -326,9 +324,9 @@ Only after all restricted acceptance, retained reinstall and subsequent-backup r
 1. In the Keycloak target shell execute [RECOVERY step 6, Open service](https://github.com/bartlapp/bartl-keycloak/blob/main/RECOVERY.md#6-open-service). Return with maintenance removed and its approved schedule restored; keep the provider restriction until successful.
 2. At the native provider interface restore C's agreed ordinary HTTP/HTTPS admission, retaining administrator/A-only direct SSH. These web ports are shared: this exposes Forgejo HTTP too, so both consumers' restricted acceptance/readback must already have passed; Paperless still has its restricted review route. Require ordinary Keycloak access.
 3. In the Forgejo target shell execute [Activate the replacement](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#activate-the-replacement), with the original source directory from the table so the owner's saved schedule is restored.
-4. In the Paperless target shell execute only the remaining final activation block of **Reconstruct, review and activate**, with its original source directory: remove the review route, enable ordinary ingress and restore the retained schedule.
+4. In the Paperless target shell execute only the remaining final activation block of [Reconstruct, review and activate](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#reconstruct-review-and-activate), with its original source directory: remove the review route, enable ordinary ingress and restore the retained schedule.
 
-Require current-generation Ready, ordinary fresh native/OIDC login and retained data/permissions for all applications. Through their native package status commands, verify a genuinely new successful **scheduled** capture for all three, distinct from the manual acceptance receipts. A populated schedule field or old successful point is not this oracle. Keep B off and source intent stopped. Inventory retains selected artifacts, bindings and current observations, not test results, logs, recovery graphs or execution history. Continue with [cleanup](README.md#cleanup).
+Require current-generation Ready, ordinary fresh native/OIDC login and retained data/permissions for all applications. Through their native package status commands, verify a genuinely new successful **scheduled** capture for all three, distinct from the manual acceptance receipts. A populated schedule field or old successful point is not this oracle. Keep B off and source intent stopped. Continue with [cleanup](README.md#cleanup).
 
 ## Move a consumer hostname
 
@@ -398,4 +396,4 @@ jq -Rse 'contains("Synthetic Recovered")' /root/bartl-reference/paperless-databa
 exit
 ```
 
-The layout is owned by Paperless's [native capture/reconstruction procedure](https://github.com/bartlapp/bartl-paperless/blob/main/runtime/native.py), not a common Bartl backup format. Require manifest hashes, both original PDFs and the new document's title in the native database dump to pass. The PostgreSQL client prepared on A reads the archive without starting a database. These checks prove captured content; the earlier restored-service checks prove application behavior. Remove the plaintext dump and restore tree under the run's data-disposition decision, then return to the Paperless checkpoint.
+Require manifest hashes, both original PDFs and the new document's title in the native database dump to pass, using Paperless's [native capture layout](https://github.com/bartlapp/bartl-paperless/blob/main/runtime/native.py). Remove the plaintext dump and restore tree under the run's data-disposition decision, then return to the Paperless checkpoint.

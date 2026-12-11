@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -99,8 +99,6 @@ test('ordinary entry points are separate from one-time preparation and use nativ
       assert.doesNotMatch(script, /brew install|pass init|git clone|gpg --import/);
     }
   }
-  assert.match(section('Use supplied cluster access'), /without provisioning or adopting its infrastructure/);
-  assert.match(section('Optional pass-backed public profiles'), /remains independent of `pass`/);
   assert.doesNotMatch(manual, /## (Working files and context|Use supplied cluster access|Retain a protected input|Retrieve protected inputs|Retrieve installation repositories|Change an operator's access|Operate and hand over an installation)\n/);
   assert.doesNotMatch(procedures, /Assign alert delivery|replacement monitoring|During operation, check application health|Coordinate them in this order/);
   assert.match(access, /^# Installation access$/m);
@@ -110,23 +108,17 @@ test('ordinary entry points are separate from one-time preparation and use nativ
 test('daily interactive work is distinct from explicit package selection', () => {
   const daily = section('Daily operation');
   assert.match(daily, /cd \/actual\/path\/to\/customer-installation/);
-  assert.match(daily, /ordinary Bash terminal/);
-  assert.match(daily, /Pinentry if prompted/);
   assert.doesNotMatch(section('Select the operating identity'), /dedicated shell|KUBECONFIG=\/dev\/null|select `PASSWORD_STORE_DIR` explicitly/);
-  assert.match(daily, /Wait for the next prompt/);
   assert.match(daily, /kubectx\nkubens\nkubectl config get-contexts/);
   const supplied = daily.indexOf('installation-access.md#prepare-supplied-native-access');
   assert.ok(supplied >= 0 && supplied < daily.indexOf('\nkubectx'));
-  assert.match(daily, /enter its already prepared cluster directory and wait for the next prompt/);
   for (const command of ['kubectl get nodes', 'kubectl get pods', 'kubectl get pods -A',
     'ssh c1n1', 'cd "$HOME"']) {
     assert.ok(daily.includes(command), command);
   }
   assert.ok(daily.indexOf('ssh c1n1') < daily.indexOf('\nexit'));
   assert.ok(daily.indexOf('\nexit') < daily.indexOf('cd "$HOME"'));
-  assert.match(daily, /restores the previous environment/);
   assert.doesNotMatch(daily, /Deployment key:|TARGET_DEPLOYMENT|load_deployment/);
-  assert.match(section('Work with a service'), /no interactive `kubectx`\/`kubens` selection is required/);
 });
 
 test('local documentation links and public repository links resolve to their actual owners', () => {
@@ -157,20 +149,11 @@ test('all workstation and access Bash snippets parse without executing external 
 
 test('adding a service hands package-owned creation back to retained operation', () => {
   const add = section('Add a service');
-  assert.match(add, /existing `WORK_DIR`/);
   for (const target of ['retain-local-repositories', 'retain-a-protected-input', 'use-supplied-cluster-access']) {
     assert.ok(add.includes(`](installation-access.md#${target})`), target);
   }
   assert.ok(add.includes('](#work-with-a-service)'));
-  assert.match(add, /matching release procedure/);
-  assert.match(add, /before first use/);
-  assert.match(add, /Prepare providers before consumers/);
-  assert.match(add, /real access path/);
   assert.doesNotMatch(add, /FIXME|helm \.\.\.|customer-journey\.md|bartl (add|install)|git init|pass init|git clone/);
-  assert.match(add, /first and fifth service use the same procedure/);
-  assert.match(add, /keep its `CLUSTER_ID` and `KUBE_CONTEXT`/);
-  assert.match(add, /replace any README example `cd` with this actual cluster path/);
-  assert.match(section('Tools'), /Only for optional GitHub repository administration/);
   for (const [repo, fragment] of [
     ['bartl-keycloak', 'install-a-new-deployment'],
     ['bartl-restic', 'prerequisites-and-release'],
@@ -282,14 +265,7 @@ test('service operation enters the retained directory and follows activation ins
   assert.deepEqual(blocks('Work with a service'), [
     'cd /actual/path/to/customer-installation/clusters/cluster-1/applications/service\n',
   ]);
-  assert.match(service, /actual retained directory, not the example path/);
   assert.match(service, /applications\/<instance>\/deployments\/<deployment>/);
-  assert.match(service, /Review the selector before first `direnv allow`/);
-  assert.match(service, /Wait for the next prompt/);
-  assert.match(service, /activation.*shows its exact-version README URL/);
-  assert.match(service, /Follow those instructions/);
-  assert.match(service, /owning artifact documentation without an inferred GitHub URL/);
-  assert.match(service, /retained explicit context, namespace and release/);
   assert.doesNotMatch(service, /TARGET_DEPLOYMENT|TARGET_DIR|yq |printf |read -r|load_deployment/);
 });
 
@@ -461,13 +437,6 @@ Match all
   assert.match(selected, /^userknownhostsfile .*\/\.ssh\/known_hosts(?: |$)/m);
   assert.doesNotMatch(selected, new RegExp(`^userknownhostsfile ${installation}/`, 'm'));
   assert.doesNotMatch(generated, /UserKnownHostsFile|HostKeyAlgorithms|BatchMode/);
-  const trust = section('Native installation SSH');
-  assert.match(trust, /first interactive contact.*TOFU/);
-  assert.match(trust, /first presented key/);
-  assert.match(trust, /initial man-in-the-middle risk remains/);
-  assert.match(trust, /changed-key warning stops connection/);
-  assert.match(trust, /never reset entries, disable checking or blindly accept keys/);
-  assert.match(trust, /before `BatchMode=yes`\/`StrictHostKeyChecking=yes` checks/);
   assert.doesNotMatch(selected, /^proxycommand \/usr\/bin\/false$/m);
   for (const output of [effective('c1n1'), effective('c1n1', `${path}/other/ssh.config`), effective('c2n3', alias)]) {
     assert.match(output, /^hostname installation-alias-unavailable\.invalid$/m);
@@ -735,6 +704,72 @@ ${readiness}`, { ...selected, KUBECONFIG: ambient, CLUSTER_WORK_DIR: nativeDirec
   put(values, JSON.stringify(standalone));
   success(run(`direnv() { :; }\n${prepare}`, { ...env, SUPPLIED_CONTEXT: '', TARGET_CLUSTER: 'complete' }));
   assert.equal(JSON.parse(readFileSync(join(path, 'clusters/complete/base/kubeconfig'), 'utf8'))['current-context'], 'default');
+});
+
+test('supplied access refuses symlink destinations and in-root traversal before writes', t => {
+  const path = temporary(t);
+  const initialize = snippet('Register a supplied cluster', 'export CUSTOMER_ID=');
+  const register = snippet('Register a supplied cluster', 'SUPPLIED_PUBLIC=$(kubectl');
+  const loader = snippet('Prepare supplied native access', 'cp "$BASE_REPO/installation.envrc"');
+  const prepare = snippet('Prepare supplied native access', 'SOURCE_CONTEXT=');
+  const record = JSON.stringify({ clusters: { target: { kubeconfig: { context: 'selected' } } } });
+  const base = join(path, 'base-recipe');
+  put(join(base, 'installation.envrc'), '# reviewed fixture loader\n');
+  let index = 0;
+  for (const [script, relative] of [
+    [initialize, 'installation.yaml'], [register, 'installation.yaml'],
+    [loader, '.envrc'], [prepare, 'clusters/target/.envrc'],
+    [prepare, 'clusters/target/base/kubeconfig'],
+    [prepare, 'clusters'], [prepare, 'clusters/target'], [prepare, 'clusters/target/base'],
+    [initialize, '.'], [register, '.'], [loader, '.'], [prepare, '.'],
+  ]) {
+    for (const dangling of [false, true]) {
+      const fixture = join(path, String(index++)), work = join(fixture, 'installation');
+      const outside = join(fixture, 'outside'), link = join(work, relative);
+      mkdirSync(work, { recursive: true });
+      put(join(work, 'installation.yaml'), record);
+      const directory = ['.', 'clusters', 'clusters/target', 'clusters/target/base'].includes(relative);
+      if (!dangling) {
+        if (directory) {
+          put(join(outside, 'marker'), 'preserve');
+          if (relative === '.') put(join(outside, 'installation.yaml'), record);
+        } else put(outside, record);
+      }
+      if (relative === 'installation.yaml' || relative === '.') rmSync(link, { recursive: true });
+      mkdirSync(dirname(link), { recursive: true });
+      symlinkSync(outside, link);
+      const calls = join(fixture, 'calls');
+      const result = run(`kubectl() { printf called >> "$CALLS"; return 99; }\n${script}`, {
+        WORK_DIR: work, VALUES: join(work, 'installation.yaml'), TARGET_CLUSTER: 'target',
+        BASE_REPO: base, SUPPLIED_KUBECONFIG: '/unused', CALLS: calls,
+      });
+      assert.notEqual(result.status, 0, `${relative}, dangling=${dangling}`);
+      assert.ok(lstatSync(link).isSymbolicLink());
+      assert.equal(existsSync(calls), false, 'unsafe destination stops before native access reads');
+      if (dangling) assert.equal(existsSync(outside), false, 'no target was created outside the installation');
+      else if (directory) {
+        assert.deepEqual(readdirSync(outside).sort(), relative === '.' ? ['installation.yaml', 'marker'] : ['marker']);
+        assert.equal(readFileSync(join(outside, 'marker'), 'utf8'), 'preserve');
+      } else assert.equal(readFileSync(outside, 'utf8'), record);
+      if (relative !== 'installation.yaml' && relative !== '.') {
+        assert.equal(readFileSync(join(work, 'installation.yaml'), 'utf8'), record);
+      }
+    }
+  }
+  // An ordinary ancestor alias outside WORK_DIR is not an in-installation escape.
+  const actual = join(path, 'actual-parent'), alias = join(path, 'parent-alias');
+  mkdirSync(actual);
+  symlinkSync(actual, alias);
+  const work = join(alias, 'installation'), env = {
+    WORK_DIR: work, VALUES: join(work, 'installation.yaml'), TARGET_CLUSTER: 'target',
+    BASE_REPO: base, SUPPLIED_CONTEXT: 'selected', SUPPLIED_KUBECONFIG: '/fixture',
+  };
+  success(run(initialize, env));
+  put(env.VALUES, record);
+  success(run(loader, env));
+  success(run(`kubectl() { printf '{}'; }\ndirenv() { :; }\n${prepare}`, env));
+  assert.ok(existsSync(join(actual, 'installation/clusters/target/base/kubeconfig')));
+  assert.equal(statSync(join(actual, 'installation/clusters/target/base/kubeconfig')).mode & 0o777, 0o600);
 });
 
 test('one local or remote operational pair supports revision, recipient, decryption and day-2 acceptance', t => {

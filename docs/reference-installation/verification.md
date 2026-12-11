@@ -30,9 +30,7 @@ awk '/-----BEGIN CERTIFICATE-----/,/-----END CERTIFICATE-----/' \
 openssl crl2pkcs7 -nocrl -certfile "$TRUST_DIR/ca-bundle.pem" -outform DER >/dev/null
 ```
 
-The bundle retains every public and staging certificate but omits source comments and headings, so it can also enter the inventory's certificate-only `certificateAuthorities` handoff. Keep the downloaded source files unchanged.
-
-On resumption reuse this run's bundle. Select it in each dedicated workstation test terminal; public roots remain included for provider APIs and artifact downloads:
+Keep the downloaded source files unchanged. On resumption reuse this run's certificate-only bundle. Select it in each dedicated workstation test terminal; its public roots are required for provider APIs and artifact downloads:
 
 ```bash
 export TEST_CA_BUNDLE="$WORK_DIR/test-trust/ca-bundle.pem"
@@ -116,7 +114,7 @@ For later checks, reuse the retained client files: enter the existing client dir
 
 ## Prepare Forgejo test inputs on A
 
-Use the [test client on A](#prepare-the-verification-client-on-a). On the workstation, stream Forgejo's retained bootstrap files to A, not payload data back to the workstation. These inputs were supplied/generated once in package preparation; keep username `reference-admin` and email `reference-admin@example.invalid` from that step. Do not change the account merely to fit a probe.
+Use the [test client on A](#prepare-the-verification-client-on-a). On the workstation, stream Forgejo's retained bootstrap files to A. Keep username `reference-admin` and email `reference-admin@example.invalid` from package preparation:
 
 ```bash
 SOURCE_DIR="$WORK_DIR/clusters/cluster-2/applications/forgejo"
@@ -152,7 +150,7 @@ PAPERLESS_HOST=$(yq -er '.services.paperless.endpoints.https.hostname' "$PAPERLE
   'umask 077; mkdir -p /root/bartl-reference; cat > /root/bartl-reference/installation.env'
 ```
 
-This remote file is derived test input only. Configuration, placement, package selection and teardown always read workstation `VALUES`.
+Continue to read workstation `VALUES` for configuration, placement, package selection and teardown.
 
 ## Verify browser access
 
@@ -161,8 +159,6 @@ First [pause source captures for acceptance](#pause-source-captures-for-acceptan
 In the provider realm selected by Keycloak's declaration, create a synthetic enabled user `reference-user` with verified email `reference-user@example.invalid`, a retained password and no pending required action. Use native Keycloak administration, not consumer-side email linking. Retain the realm/user/client IDs as temporary comparison inputs; they must survive recovery.
 
 Open `https://$FORGEJO_HOST`, choose “Sign in with keycloak”, authenticate as that user and verify a distinct Forgejo `reference-user` account. Check logout and new login through the real HTTPS endpoint. Do not grant this user administration. Verify local `reference-admin` login separately. Keep comparison IDs under the exercise's ignored `evidence/` directory, without passwords or tokens.
-
-Continue with the remote test client and service fixtures below.
 
 ## Pause source captures for acceptance
 
@@ -184,7 +180,7 @@ Apply the change through [Forgejo's Apply static configuration](https://github.c
 test -z "$(kubectl --context "$KUBE_CONTEXT" -n "$NS" get "${INSTANCE}application/$INSTANCE" -o jsonpath='{.spec.backup.schedule}')"
 ```
 
-Require no executing capture/publication work, and complete this pause for both consumers before acceptance. If a precondition fails, finish the admitted operation through its package procedure before returning here. If a prior write failed, inspect its native result before deciding whether any write remains necessary. Keep these temporary schedule inputs until source acceptance is complete; restore them at [the source schedule checkpoint](#restore-source-schedules-after-acceptance). This coordinates admission, not a change to native capture or ingestion semantics.
+Require no executing capture/publication work, and complete this pause for both consumers before acceptance. If a precondition fails, finish the admitted operation through its package procedure before returning here. If a prior write failed, inspect its native result before deciding whether any write remains necessary. Keep these temporary schedule inputs until source acceptance is complete; restore them at [the source schedule checkpoint](#restore-source-schedules-after-acceptance).
 
 ## Prepare the remote test client
 
@@ -294,7 +290,7 @@ esac
 
 The authenticated checks above establish that this private route exists and works. Anonymous access must be denied; Forgejo may conceal the repository with 404 rather than return 403. A server failure is not denial evidence.
 
-If any write fails, inspect its HTTP status and actual state, then resolve the cause with the responsible operator before proceeding. A successful Git push does not prove downstream repository functions are available.
+If any write fails, inspect its HTTP status and actual state, then resolve the cause with the responsible operator before proceeding.
 
 Exit the SSH session and complete [Paperless source acceptance](#paperless-source-acceptance) below before continuing with [Lifecycle and recovery](recovery.md). Return to the relevant recovered-data checkpoints when directed there.
 
@@ -396,7 +392,7 @@ ssh -F "$CLIENT_SSH" cluster-1-node1 \
 ssh -F "$CLIENT_SSH" cluster-1-node1
 ```
 
-These are native nonrotating token commands, not new passwords for SSO-only users. On A, prepare the test client and two small PDFs using standard shell tools:
+At A's new prompt, prepare the [native API client](https://github.com/paperless-ngx/paperless-ngx/blob/c4d1b0c7325ea8782d87c64b6738ac39d313df2e/docs/api.md) and two small PDFs:
 
 ```bash
 set -euo pipefail
@@ -563,7 +559,7 @@ cmp recovered.pdf recovered-readback.pdf
 sha256sum recovered.pdf > recovered.sha256
 ```
 
-Exit to the workstation and let the recovery coordinator request the subsequent capture. Do not open ordinary access until its independent backup-readback check also passes. These commands use the [native API](https://github.com/paperless-ngx/paperless-ngx/blob/c4d1b0c7325ea8782d87c64b6738ac39d313df2e/docs/api.md), not a qualification-only application interface.
+Exit to the workstation and let the recovery coordinator request the subsequent capture. Keep ordinary access closed until its independent backup-readback check passes.
 
 ## Dispose of qualification clients and fixtures
 
