@@ -72,7 +72,7 @@ test('manual retains setup anchors and exposes the new operating entry points', 
     'select-the-operating-identity', 'verify-recipient-identities', 'working-files-and-context',
     'optional-pass-backed-public-profiles', 'use-supplied-cluster-access', 'check-the-workstation',
     'hetzner-operations', 'encrypted-pass-store', 'github-repository-administration',
-    'daily-operation', 'native-installation-ssh', 'retain-a-protected-input', 'retrieve-protected-inputs',
+    'daily-operation', 'package-operation', 'native-installation-ssh', 'retain-a-protected-input', 'retrieve-protected-inputs',
     'retrieve-installation-repositories', 'change-an-operators-access', 'operate-and-hand-over-an-installation',
     'retain-local-repositories', 'retrieve-local-repositories', 'retrieve-remote-repositories',
   ];
@@ -84,6 +84,24 @@ test('manual retains setup anchors and exposes the new operating entry points', 
   assert.match(compatibility, /operator-workstation\.md#operate-and-hand-over-an-installation/);
   assert.doesNotMatch(compatibility, /For a planned replacement upgrade/);
   assert.match(section('Operate and hand over an installation'), /For a planned replacement upgrade/);
+});
+
+test('daily interactive work is distinct from explicit package selection', () => {
+  const daily = section('Daily operation');
+  assert.match(daily, /cd "\$WORK_DIR"/);
+  assert.match(daily, /Wait for the next prompt/);
+  assert.match(daily, /kubectx\nkubens\nkubectl config get-contexts/);
+  for (const command of ['kubectl get nodes', 'kubectl get pods', 'kubectl get pods -A',
+    'kubectl --context "$TARGET_CONTEXT" get nodes', 'ssh c1n1', 'cd "$HOME"']) {
+    assert.ok(daily.includes(command), command);
+  }
+  assert.match(daily, /without guessing an active cluster/);
+  assert.match(daily, /survive installation subdirectory changes/);
+  assert.match(daily, /Each interactive terminal has its own/);
+  assert.match(daily, /without falling back to personal configuration/);
+  assert.match(daily, /restores the previous environment/);
+  assert.doesNotMatch(daily, /Deployment key:|TARGET_DEPLOYMENT|load_deployment/);
+  assert.match(section('Package operation'), /no interactive `kubectx`\/`kubens` selection is required/);
 });
 
 test('local documentation links and public manual links resolve to retained anchors', () => {
@@ -105,7 +123,7 @@ test('local documentation links and public manual links resolve to retained anch
 });
 
 test('all added Bash snippets parse without executing external operations', () => {
-  for (const heading of ['Daily operation', 'Native installation SSH', 'Retain a protected input', 'Retrieve protected inputs', 'Retrieve installation repositories', "Change an operator's access"]) {
+  for (const heading of ['Daily operation', 'Package operation', 'Native installation SSH', 'Retain a protected input', 'Retrieve protected inputs', 'Retrieve installation repositories', "Change an operator's access"]) {
     for (const script of blocks(heading)) {
       success(spawnSync('bash', ['-n'], { input: script, encoding: 'utf8' }));
     }
@@ -126,15 +144,15 @@ test('deployment selection uses inventory for ordinary and nested replacement se
   ]) {
     const target = join(work, relative);
     put(join(target, '.envrc'));
-    const result = run(blocks('Daily operation')[1] + '\npwd\n', {
+    const result = run(blocks('Package operation')[1] + '\npwd\n', {
       WORK_DIR: work, VALUES: values, TARGET_DEPLOYMENT: deployment,
     });
     success(result);
     assert.equal(result.stdout.trim(), target);
   }
-  const missing = run(blocks('Daily operation')[1], { WORK_DIR: work, VALUES: values, TARGET_DEPLOYMENT: 'absent' });
+  const missing = run(blocks('Package operation')[1], { WORK_DIR: work, VALUES: values, TARGET_DEPLOYMENT: 'absent' });
   assert.notEqual(missing.status, 0);
-  const procedure = run(blocks('Daily operation')[2], {
+  const procedure = run(blocks('Package operation')[2], {
     DEPLOYMENT: 'replacement', KUBE_CONTEXT: 'retained-context', NS: 'retained-namespace', RELEASE: 'retained-release',
     CHART_REF: 'oci://ghcr.io/bartlapp/bartl-example', PACKAGE_VERSION: '2.7.4',
   });
@@ -472,7 +490,18 @@ test('native OpenSSH aliases select only the active installation and fail closed
   const alias = join(installation, 'ssh.config');
   const configs = blocks('Native installation SSH', 'sshconfig');
   const example = '/home/operator/bartl/acme/acme-installation';
-  put(alias, configs[1].replaceAll(example, installation));
+  // Model Base's generated installation binding; the manual owns only the native Include/fallback.
+  const generated = `Match originalhost c1n1 exec "test \\"$BARTL_SSH_CONFIG\\" = \\"${installation}/ssh.config\\""
+    HostName 192.0.2.10
+    User debian
+    IdentityFile ${installation}/administrator.pub
+    IdentitiesOnly yes
+    AddKeysToAgent no
+    StrictHostKeyChecking ask
+    ProxyCommand none
+Match all
+`;
+  put(alias, generated);
   const config = join(path, 'ssh.config');
   put(config, configs[0].replaceAll(example, installation));
   const effective = (host, selected) => {
@@ -490,7 +519,7 @@ test('native OpenSSH aliases select only the active installation and fail closed
   assert.ok(selected.includes(`identityfile ${installation}/administrator.pub`));
   assert.match(selected, /^userknownhostsfile .*\/\.ssh\/known_hosts(?: |$)/m);
   assert.doesNotMatch(selected, new RegExp(`^userknownhostsfile ${installation}/`, 'm'));
-  assert.doesNotMatch(configs[1], /UserKnownHostsFile|HostKeyAlgorithms|BatchMode/);
+  assert.doesNotMatch(generated, /UserKnownHostsFile|HostKeyAlgorithms|BatchMode/);
   assert.match(section('Native installation SSH'), /first interactive connection/);
   assert.match(section('Native installation SSH'), /before running checks with `BatchMode=yes`/);
   assert.match(section('Native installation SSH'), /For every installation, SSH uses Trust on First Use \(TOFU\)/);

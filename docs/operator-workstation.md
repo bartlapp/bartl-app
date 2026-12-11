@@ -2,11 +2,100 @@
 
 # Operator manual
 
-For an existing installation, start with [daily operation](#daily-operation). For a new workstation, prepare the common tools below, then [retrieve retained repositories](#retrieve-installation-repositories) if the installation uses them, review its selectors and access configuration, and retrieve only the [protected inputs](#retrieve-protected-inputs) needed for the operation. [Operation and handover](#operate-and-hand-over-an-installation) covers the cross-application sequence; each selected package owns its executable operating procedures.
+For an existing installation, start with [daily operation](#daily-operation). Prepare a new workstation once through [Tools](#tools), [Install and configure](#install-and-configure), [operating identity](#select-the-operating-identity), [native SSH setup](#native-installation-ssh) and [workstation checks](#check-the-workstation). Retrieve retained [repositories](#retrieve-installation-repositories) and [protected inputs](#retrieve-protected-inputs) only where the installation uses them.
 
-Add only the tools needed for the selected provider, repository administration and credential storage. Supplied cluster access and protected credential files do not require Hetzner tools, a `pass` store or an installation repository. Installation records identify the actual providers and access arrangements; application packages retain their own supported deployment and recovery requirements.
+Use [package operation](#package-operation) for application-specific work and [operation and handover](#operate-and-hand-over-an-installation) for the cross-application sequence. Supplied native cluster access and credential files remain independent alternatives to a `pass` store or installation repository; providers and package READMEs own their additional prerequisites.
+
+## Daily operation
+
+Use direnv-hooked Bash with the prepared [operating identity](#select-the-operating-identity) and the installation's existing absolute `WORK_DIR`. Review selectors before first `direnv allow` and again before approving changes.
+
+```bash
+cd "$WORK_DIR"
+```
+
+Wait for the next prompt so direnv activates the installation. With [public profiles prepared](#optional-pass-backed-public-profiles), choose the interactive cluster and namespace:
+
+```bash
+kubectx
+kubens
+kubectl config get-contexts
+kubectl get nodes
+kubectl get pods
+kubectl get pods -A
+```
+
+Check the marked context and namespace; an empty namespace means `default`. Native `kubectx`/`kubens` use fzf. A new public-profile session offers contexts without guessing an active cluster; `kubectl` fails locally until selection. For independently supplied kubeconfigs, use the [native access alternative](#use-supplied-cluster-access).
+
+Public-profile context and namespace selections survive installation subdirectory changes and unchanged reloads; package selectors do not override them. To inspect another recorded context without switching:
+
+```bash
+read -r -p 'Recorded context to inspect: ' TARGET_CONTEXT
+kubectl --context "$TARGET_CONTEXT" get nodes
+kubectl --context "$TARGET_CONTEXT" get pods -A
+```
+
+Each interactive terminal has its own selection. Use separate prepared terminals for simultaneous targets. Changed installation/access inputs reset selection; re-entering the same unchanged installation can retain it. Always check the target.
+
+For a retained guest alias, use ordinary SSH after the [one-time native setup](#native-installation-ssh):
+
+```bash
+ssh c1n1
+```
+
+Use the intended VM's recorded alias (`c1n1` means cluster 1, node 1). SSH uses your authorized SSH agent independently of Kubernetes authentication. Unknown or unselected aliases fail closed, not through DNS. Run `exit` in the VM shell to return to the workstation.
+
+Missing access or denied decryption disables Kubernetes visibly, without falling back to personal configuration. Entry never provisions resources, downloads charts or issues/rotates credentials.
+
+Leave installation scope when finished:
+
+```bash
+cd "$HOME"
+```
+
+At the next prompt, direnv restores the previous environment, which need not be empty. Leaving does not erase retained files or revoke running clients' credentials.
+
+## Package operation
+
+Enter the retained installation root as in [daily operation](#daily-operation) and wait for the next prompt. Package commands use explicit deployment targets; no interactive `kubectx`/`kubens` selection is required. List deployment keys from the inventory and choose one:
+
+```bash
+yq -r '.deployments | keys | .[]' "$VALUES"
+read -r -p 'Deployment key: ' TARGET_DEPLOYMENT
+export TARGET_DEPLOYMENT
+```
+
+Resolve and enter its retained directory, including replacement targets whose deployment key differs from the instance:
+
+```bash
+TARGET_DIR=$(
+  TARGET_CLUSTER=$(yq -er '.deployments[strenv(TARGET_DEPLOYMENT)].cluster | select(. != "")' "$VALUES") || exit 1
+  TARGET_INSTANCE=$(yq -er '.deployments[strenv(TARGET_DEPLOYMENT)].instance | select(. != "")' "$VALUES") || exit 1
+  TARGET_DIR="$WORK_DIR/clusters/$TARGET_CLUSTER/applications/$TARGET_INSTANCE"
+  if [ "$TARGET_DEPLOYMENT" != "$TARGET_INSTANCE" ]; then
+    TARGET_DIR="$TARGET_DIR/deployments/$TARGET_DEPLOYMENT"
+  fi
+  test -f "$TARGET_DIR/.envrc" || exit 1
+  printf '%s\n' "$TARGET_DIR"
+) && cd "$TARGET_DIR"
+```
+
+On first use review its selector and approve it with `direnv allow`. Wait for the next prompt so the loader selects the retained cluster, deployment and package. Check the target and open the exact recorded package's README:
+
+```bash
+printf 'deployment=%s context=%s namespace=%s release=%s\n' \
+  "$DEPLOYMENT" "$KUBE_CONTEXT" "$NS" "$RELEASE"
+printf 'https://github.com/%s/blob/v%s/README.md\n' \
+  "${CHART_REF#oci://ghcr.io/}" "$PACKAGE_VERSION"
+```
+
+This URL convention applies to the Bartl packages published from `bartlapp` to GHCR. For another package source, use the procedure retained with that exact artifact. Do not select `main`, a newer release or a second version list for an existing deployment. Use the README's resumption, status, stop/start, capture, configuration, recovery or removal procedure as appropriate. Ordinary runtime control does not require downloading a chart; acquire artifacts only when its procedure requires them. For replacement, select the destination release explicitly and follow [the service sequence](#operate-and-hand-over-an-installation).
+
+Use package commands with their explicit `--context "$KUBE_CONTEXT"` and namespace targets. Confirm useful application behavior over the real access path, not just readiness. Base [working selectors](https://github.com/bartlapp/base-k3s/blob/main/README.md#reconstruct-working-selectors) own directory layout and metadata; machine administration uses the selected provider procedure and retained `base/` selector.
 
 ## Tools
+
+Prepare these tools once per workstation; select only the dependencies needed by the installation's access path.
 
 | Tool                                                     | Purpose                                                               | Requirement                                                                                  |
 | -------------------------------------------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
@@ -101,19 +190,96 @@ done
 
 These certifications stay in the operator's keyring and are non-exportable. They establish recipient identity without assigning recipients ownertrust. Use ordinary `pass` encryption and verify decryption through the installation procedure; no `--trust-model always` override is needed.
 
+## Native installation SSH
+
+OpenSSH can use the installation's root `ssh.config` directly; no wrapper, Nix configuration or particular operator's workstation is required. In the inventory-backed path Base derives this file and public identity files from explicit `sshAccess` bindings in `installation.yaml`. Host trust stays in the operator's ordinary `~/.ssh/known_hosts`, not the installation inventory or generated files. Review the inventory and generated native config, its `Match exec` commands and every referenced file before including it. An `Include` grants executable configuration trust even outside the installation's direnv scope. Do not include an unchecked glob of installation repositories or expand an optional environment variable in `Include`: OpenSSH expands it even in an inactive `Match`.
+
+In your native `~/.ssh/config`, add explicit reviewed paths, followed by the alias fallback below. Place them before generic `Host *` defaults so those defaults do not win OpenSSH's first-value selection. Replace the example absolute installation path with the actual retained `WORK_DIR`; add another explicit Include only after reviewing that installation:
+
+```sshconfig
+Include /home/operator/bartl/acme/acme-installation/ssh.config
+
+Match originalhost c*n* exec "printf '%%s' '%n' | grep -Eq '^c[0-9]+n[0-9]+$'"
+    HostName installation-alias-unavailable.invalid
+    ProxyCommand /usr/bin/false
+Match all
+```
+
+Keep the matching private SSH key in your own custody, available through your authorized agent (inspect loaded identities with `ssh-add -l`). Base owns the [generated alias bindings](https://github.com/bartlapp/base-k3s/blob/main/README.md#native-ssh-and-public-trust). Rebind absolute paths through its access preparation when moving workstation; do not weaken host-key verification. The reviewed loader selects the installation's `ssh.config`; without it, the fallback prevents `cNnM` aliases from resolving through DNS or another installation. Other hostnames retain ordinary SSH behavior.
+
+After entering the installation and waiting for direnv, inspect effective configuration before connecting:
+
+```bash
+ssh -G c1n1 | grep -E '^(hostname|user|identityfile|userknownhostsfile|stricthostkeychecking|proxycommand) '
+env -u BARTL_SSH_CONFIG ssh -G c1n1 | grep -E '^(hostname|proxycommand) '
+ssh c1n1
+```
+
+The selected alias must show its intended host, user, public identity, ordinary per-user known_hosts and `StrictHostKeyChecking ask`. The unselected check must show `installation-alias-unavailable.invalid` and `/usr/bin/false`; stop if it does not. For every installation, SSH uses Trust on First Use (TOFU): on the first interactive connection, match the selected endpoint and resource with the intended target, then accept the first presented host key at the ordinary SSH prompt. No independent console or fingerprint channel is required. TOFU does not exclude a man-in-the-middle attack on that initial connection. OpenSSH retains trust in your `~/.ssh/known_hosts`; a changed-key warning must stop the connection. Never automatically remove or reset an existing entry, disable checking or blindly accept a key. Establish this trust before running checks with `BatchMode=yes` and `StrictHostKeyChecking=yes`. This applies to Proxmox, every VM and application SSH such as Forgejo, not only the reference installation. Authentication-key and GPG identity verification remain unchanged. Do not export host keys or maintain installation-specific known_hosts copies. Alias numbering is installation-local, not a global machine identity.
+
+## Check the workstation
+
+Run the common check below, then only the additional checks applicable to the operation. Standalone package use with supplied cluster access and credentials needs neither the Hetzner nor encrypted-store check. Do not print credential values.
+
+```bash
+for tool in bash direnv jq yq kubectl helm openssl curl dig; do
+  command -v "$tool" || exit 1
+done
+yq --version
+jq --version
+helm version --short
+kubectl version --client
+openssl version
+openssl rand -hex 32 >/dev/null
+printf 'name: workstation-check\n' | yq -o=json '.' | jq -e '.name == "workstation-check"'
+printf 'synthetic-check\n' | openssl passwd -apr1 -stdin >/dev/null
+```
+
+Verify the displayed yq implementation and major version, Helm version and kubectl compatibility against the table. These checks establish executable availability and parser/hash behavior, not provider authentication.
+
+For interactive public-profile access, also check `command -v kubectx`, `command -v kubens` and `command -v fzf`, then perform [daily context selection and API checks](#daily-operation).
+
+### Hetzner operations
+
+Before creating or administering Hetzner resources:
+
+```bash
+command -v hcloud || exit 1
+hcloud version
+```
+
+### Encrypted pass store
+
+Only when retaining or retrieving credentials through `pass`:
+
+```bash
+for tool in pass gpg gpg-agent; do
+  command -v "$tool" || exit 1
+done
+```
+
+Select the authorized store and keyring as above. Verify actual decryption through the installation's access procedure; binary availability does not prove access to the private key or a working pinentry.
+
+### GitHub repository administration
+
+Only when creating or administering GitHub repositories (not for anonymous chart downloads):
+
+```bash
+gh --version
+gh api user --jq .login
+```
+
+After these checks, prepare [supplied native access](#use-supplied-cluster-access) or [retrieve retained repositories](#retrieve-installation-repositories), then verify the access required by the operation. Supplied protected files can continue directly through the selected package's access procedure.
+
+Never commit plaintext tokens or secret-bearing kubeconfigs to Git. Reviewed public access may be retained with installation configuration. Keep supplied native credential files protected with restricted permissions, and preserve independently needed inputs before any authorized disposal.
+
 ## Working files and context
 
-For an existing installation, select its actual absolute `WORK_DIR`; derive `VALUES="$WORK_DIR/installation.yaml"`. Do not reconstruct its location from customer names. For a new standalone installation, the Base recipe selects `WORK_DIR_ROOT` (default `$HOME/bartl`) and creates `$WORK_DIR_ROOT/$CUSTOMER_ID/${INSTALLATION_ID}-installation`. Neither the working directory nor a supplied credential file requires a Git repository.
+For an existing installation, use its retained absolute `WORK_DIR`; the loader derives `VALUES="$WORK_DIR/installation.yaml"`. A new standalone Base installation selects `WORK_DIR_ROOT` (default `$HOME/bartl`) and creates `$WORK_DIR_ROOT/$CUSTOMER_ID/${INSTALLATION_ID}-installation`. Neither working files nor supplied credentials require a Git repository.
 
-Package procedures create deployment selectors under `clusters/<cluster>/applications/<instance>/`. A deployment whose key differs from its instance uses that directory's `deployments/<deployment>/` subdirectory. Namespace, release and artifact selection come from `installation.yaml`, not directory names.
+Retain `installation.yaml`, reviewed root/cluster/deployment selectors and, for Base machine administration, `base/.envrc`. Preserve protected access independently of the covered failure. Base owns [selector reconstruction](https://github.com/bartlapp/base-k3s/blob/main/README.md#reconstruct-working-selectors), [loader behavior](https://github.com/bartlapp/base-k3s/blob/main/README.md#selection-reload-and-failures) and [native SSH derivation](https://github.com/bartlapp/base-k3s/blob/main/README.md#native-ssh-and-public-trust); use those procedures to prepare missing local files, not to recreate infrastructure.
 
-The root `.envrc` supplies Base's `load_cluster` and `load_deployment` functions. Cluster selectors source it and select a cluster key; deployment selectors source their cluster selector and select a deployment key. The loader checks cluster membership and directory identity and exports package metadata, including `CLUSTER_ID`, `KUBE_CONTEXT`, `DEPLOYMENT`, `INSTANCE`, `NS`, `RELEASE`, `PACKAGE`, `PACKAGE_VERSION`, `CHART_REF`, `INSTALL_DIR` and `CHART`. These explicit package targets do not overwrite the interactive current-context or namespace in public-profile mode. For an external cluster, use [supplied cluster access](#use-supplied-cluster-access); no VM or provider credentials are needed. Machine administration instead enters `base/`, whose selector calls the matching `load_hetzner` or `load_proxmox`. Proxmox scope selects the retained node, SSH configuration/host and observed VMID. Return to cluster scope for shared K3s and application work.
-
-Wait for the next shell prompt after changing directory so direnv activates the scope. Returning to cluster scope clears deployment metadata; installation scope clears package cluster selection. In public-profile mode, interactive context and namespace survive these directory changes within the installation; leaving restores the previous environment. Directory activation may create the nonsecret working configuration described below, but does not provision infrastructure, download charts or issue credentials. Other access paths prepare or restore protected files explicitly.
-
-`CHART` names the disposable unpacked cache `packages/<package>/<version>`. The package procedure acquires the exact recorded artifact explicitly for installation, replacement or static configuration work and exposes it only after download completes. Ordinary runtime control needs no chart. Rendered connection declarations are derived working files, not competing configuration. Independently available release artifacts and recovery inputs remain necessary; a local cache is not their durable custody.
-
-Retain `installation.yaml`, root/cluster/deployment selectors and, for Base machine administration, `base/.envrc`. Preserve protected access independently of the covered failure. On another workstation, retrieve these inputs through the installation's access procedure, review selectors before `direnv allow`, then resume through the package README rather than rerunning creation. Git-backed installations track selectors but exclude plaintext credentials and disposable runtime files.
+For package work, [select the retained deployment](#package-operation). `CHART` is a disposable unpacked cache at `packages/<package>/<version>`: acquire the exact recorded artifact only when the package procedure requires it. Ordinary runtime control needs no chart. Rendered connections and native access files are derived working copies, not competing configuration or durable custody. Git-backed installations track reviewed selectors but exclude plaintext credentials and disposable runtime files.
 
 ### Retain local repositories
 
@@ -125,24 +291,9 @@ Use [fresh local retrieval](#retrieve-local-repositories) to check retained comm
 
 ### Optional pass-backed public profiles
 
-Use Base's [Enable public Kubernetes profiles](https://github.com/bartlapp/base-k3s/blob/main/README.md#enable-public-kubernetes-profiles) procedure to prepare this mode. It is optional; the [supplied-kubeconfig path](#use-supplied-cluster-access) below remains independent of `pass`.
+Use Base's [Enable public Kubernetes profiles](https://github.com/bartlapp/base-k3s/blob/main/README.md#enable-public-kubernetes-profiles) once to retain public cluster access and encrypted authentication, then follow [daily operation](#daily-operation). Review the recorded server, CA and credential references before approval: they determine where credentials are sent. Base owns the access schema, generated files, authentication binding and failure behavior.
 
-For each opted-in cluster, `clusters.<id>.kubeconfig.access` retains inline public `certificateAuthorityData`, optional `namespace` and `interactiveMode` (`Never` or `IfAvailable`); its `observed.api.endpoint` and `kubeconfig.context` retain server and context. `kubeconfig.credential.passEntry` identifies encrypted `client.authentication.k8s.io/v1` ExecCredential JSON. Inline `access` and `credential.passEntry` are a required pair for pass-backed access. A context-only record is valid before bootstrap or for an independently supplied native kubeconfig.
-
-Review these access inputs before allowing the loader: the server and CA determine where credentials are sent. The loader derives only native `exec.command: pass` authentication and binds the selected store's absolute `PASSWORD_STORE_DIR`, so changing a shell's store cannot redirect existing access to a personal default. Missing inputs or store selection stop access rather than fall back. The per-terminal mutable `KUBECONFIG` contains only public connection data and exec references, never a private client key or token. It is a rebuildable working file derived from the installation's authoritative access inputs.
-
-At installation root, this mode offers all configured installation contexts with no guessed active cluster. Each terminal has its own working configuration. At the next prompt after entry, select your interactive target:
-
-```bash
-kubectx
-kubens
-kubectl config get-contexts
-kubectl get --raw=/readyz
-```
-
-`kubectx` and `kubens` use fzf for selection. Check the marked current context and namespace before operating; an empty namespace means `default`. Keep both visible in an existing Kubernetes-aware prompt if available. Package commands using `--context "$KUBE_CONTEXT" -n "$NS"` deliberately use the retained deployment target instead of that interactive choice.
-
-Selecting a context reads public configuration; namespace listing and other API operations can request authentication. The Kubernetes client invokes `pass` directly, which decrypts the ExecCredential for that client without writing its private material to the working kubeconfig. GPG may prompt through pinentry or use its existing agent cache. Do not change the keyring's cache lifetime as part of this setup. Leaving the directory or expiry of the GPG cache does not revoke credentials already held by running clients; stop those clients and use the issuer's revocation or rotation procedure when access must end.
+This mode is optional. The [supplied-kubeconfig path](#use-supplied-cluster-access) remains independent of `pass`.
 
 ## Use supplied cluster access
 
@@ -189,143 +340,6 @@ kubectl --context "$KUBE_CONTEXT" get nodes,storageclass
 ```
 
 For already prepared access, enter its retained cluster directory and run those checks; do not repeat preparation. Retain the selectors and protected access independently, then continue with the selected package's prerequisites. Its ingress must preserve real client addresses wherever application admission uses source-IP allowlists. The cluster administrator owns provisioning, provider networking and removal. No Hetzner machine selector or provider credentials are needed here.
-
-## Check the workstation
-
-Run the common check below, then only the additional checks applicable to the operation. Standalone package use with supplied cluster access and credentials needs neither the Hetzner nor encrypted-store check. Do not print credential values.
-
-```bash
-for tool in bash direnv jq yq kubectl helm openssl curl dig; do
-  command -v "$tool" || exit 1
-done
-yq --version
-jq --version
-helm version --short
-kubectl version --client
-openssl version
-openssl rand -hex 32 >/dev/null
-printf 'name: workstation-check\n' | yq -o=json '.' | jq -e '.name == "workstation-check"'
-printf 'synthetic-check\n' | openssl passwd -apr1 -stdin >/dev/null
-```
-
-Verify the displayed yq implementation and major version, Helm version and kubectl compatibility against the table. These checks establish executable availability and parser/hash behavior, not provider authentication.
-
-For interactive public-profile access, also check `command -v kubectx`, `command -v kubens` and `command -v fzf`, then perform the [context selection and API check](#optional-pass-backed-public-profiles).
-
-### Hetzner operations
-
-Before creating or administering Hetzner resources:
-
-```bash
-command -v hcloud || exit 1
-hcloud version
-```
-
-### Encrypted pass store
-
-Only when retaining or retrieving credentials through `pass`:
-
-```bash
-for tool in pass gpg gpg-agent; do
-  command -v "$tool" || exit 1
-done
-```
-
-Select the authorized store and keyring as above. Verify actual decryption through the installation's access procedure; binary availability does not prove access to the private key or a working pinentry.
-
-### GitHub repository administration
-
-Only when creating or administering GitHub repositories (not for anonymous chart downloads):
-
-```bash
-gh --version
-gh api user --jq .login
-```
-
-For supplied cluster access and protected credential files, continue directly with the selected package's access procedure. For a Git-backed installation with an encrypted store, clone both repositories and follow its access-selection and decryption procedure. Then use the read-only provider or cluster checks required by the operation. Cluster access cannot exist before its credentials have been issued. With multiple clusters, select the target explicitly; never merge with personal kubeconfigs.
-
-Application tokens and secret-bearing kubeconfigs must never enter Git in plaintext. Reviewed inline public access may be retained with installation configuration. Independently supplied native files require protected custody and restricted permissions; public-profile mode does not put private client keys or tokens in its generated working config. Ending the session does not erase retained files or revoke active clients. Preserve independently needed inputs before any authorized disposal. Credential creation, infrastructure provisioning and rotation are explicit operating steps, never side effects of directory entry.
-
-## Daily operation
-
-Use the installation's retained absolute `WORK_DIR` in a direnv-hooked Bash with the [intended operating identity](#select-the-operating-identity). Enter its root, review `.envrc` and the selectors it sources before first approval, then run `direnv allow`. Wait for the next prompt. Review changed selectors again before approving them; directory entry is not permission to provision or rotate anything.
-
-For interactive Kubernetes work, select and check the [public-profile context and namespace](#optional-pass-backed-public-profiles), or enter the retained cluster directory for [supplied cluster access](#use-supplied-cluster-access). For package work, list deployment keys from the inventory and choose one:
-
-```bash
-yq -r '.deployments | keys | .[]' "$VALUES"
-read -r -p 'Deployment key: ' TARGET_DEPLOYMENT
-export TARGET_DEPLOYMENT
-```
-
-Resolve and enter its retained directory, including replacement targets whose deployment key differs from the instance:
-
-```bash
-TARGET_DIR=$(
-  TARGET_CLUSTER=$(yq -er '.deployments[strenv(TARGET_DEPLOYMENT)].cluster | select(. != "")' "$VALUES") || exit 1
-  TARGET_INSTANCE=$(yq -er '.deployments[strenv(TARGET_DEPLOYMENT)].instance | select(. != "")' "$VALUES") || exit 1
-  TARGET_DIR="$WORK_DIR/clusters/$TARGET_CLUSTER/applications/$TARGET_INSTANCE"
-  if [ "$TARGET_DEPLOYMENT" != "$TARGET_INSTANCE" ]; then
-    TARGET_DIR="$TARGET_DIR/deployments/$TARGET_DEPLOYMENT"
-  fi
-  test -f "$TARGET_DIR/.envrc" || exit 1
-  printf '%s\n' "$TARGET_DIR"
-) && cd "$TARGET_DIR"
-```
-
-On first use review its selector and approve it with `direnv allow`. Wait for the next prompt so the loader selects the retained cluster, deployment and package. Check the target and open the exact recorded package's README:
-
-```bash
-printf 'deployment=%s context=%s namespace=%s release=%s\n' \
-  "$DEPLOYMENT" "$KUBE_CONTEXT" "$NS" "$RELEASE"
-printf 'https://github.com/%s/blob/v%s/README.md\n' \
-  "${CHART_REF#oci://ghcr.io/}" "$PACKAGE_VERSION"
-```
-
-This URL convention applies to the Bartl packages published from `bartlapp` to GHCR. For another package source, use the procedure retained with that exact artifact. Do not select `main`, a newer release or a second version list for an existing deployment. Use the README's resumption, status, stop/start, capture, configuration, recovery or removal procedure as appropriate. Ordinary runtime control does not require downloading a chart; acquire artifacts only when its procedure requires them. For replacement, select the destination release explicitly and follow [the service sequence](#operate-and-hand-over-an-installation).
-
-Use package commands with their explicit `--context "$KUBE_CONTEXT"` and namespace targets; these are independent of an interactive `kubectx`/`kubens` choice. Confirm useful application behavior over the real access path, not just readiness. Machine administration instead uses Base's selected provider procedure and the retained `base/` selector.
-
-## Native installation SSH
-
-OpenSSH can use the installation's root `ssh.config` directly; no wrapper, Nix configuration or particular operator's workstation is required. In the inventory-backed path Base derives this file and public identity files from explicit `sshAccess` bindings in `installation.yaml`. Host trust stays in the operator's ordinary `~/.ssh/known_hosts`, not the installation inventory or generated files. Review the inventory and generated native config, its `Match exec` commands and every referenced file before including it. An `Include` grants executable configuration trust even outside the installation's direnv scope. Do not include an unchecked glob of installation repositories or expand an optional environment variable in `Include`: OpenSSH expands it even in an inactive `Match`.
-
-In your native `~/.ssh/config`, add explicit reviewed paths, followed by the alias fallback below. Place them before generic `Host *` defaults so those defaults do not win OpenSSH's first-value selection. Replace the example absolute installation path with the actual retained `WORK_DIR`; add another explicit Include only after reviewing that installation:
-
-```sshconfig
-Include /home/operator/bartl/acme/acme-installation/ssh.config
-
-Match originalhost c*n* exec "printf '%%s' '%n' | grep -Eq '^c[0-9]+n[0-9]+$'"
-    HostName installation-alias-unavailable.invalid
-    ProxyCommand /usr/bin/false
-Match all
-```
-
-The installation file scopes every alias to its own absolute configuration path. This generalized example shows the native semantics; use the actual address, login and authorized public identity retained by the Base access procedure, not these illustrative values:
-
-```sshconfig
-Match originalhost c1n1 exec "test \"$BARTL_SSH_CONFIG\" = \"/home/operator/bartl/acme/acme-installation/ssh.config\""
-    HostName 192.0.2.10
-    User debian
-    IdentityFile /home/operator/bartl/acme/acme-installation/administrator.pub
-    IdentitiesOnly yes
-    AddKeysToAgent no
-    StrictHostKeyChecking ask
-    ProxyCommand none
-Match all
-```
-
-Keep the matching private SSH key in your own custody, available through your agent; `administrator.pub` is public. Rebind absolute paths through the installation's access preparation when moving workstation; do not weaken host-key verification. The reviewed root loader exports `BARTL_SSH_CONFIG="$WORK_DIR/ssh.config"` while this installation is selected. Each alias's matching `ProxyCommand none` precedes the fallback; without the selected installation, `cNnM` cannot silently resolve through DNS or another installation. `Match all` ends each conditional scope. Other hostnames retain ordinary SSH behavior.
-
-After entering the installation and waiting for direnv, inspect effective configuration before connecting:
-
-```bash
-ssh -G c1n1 | grep -E '^(hostname|user|identityfile|userknownhostsfile|stricthostkeychecking|proxycommand) '
-env -u BARTL_SSH_CONFIG ssh -G c1n1 | grep -E '^(hostname|proxycommand) '
-ssh c1n1
-```
-
-The selected alias must show its intended host, user, public identity, ordinary per-user known_hosts and `StrictHostKeyChecking ask`. The unselected check must show `installation-alias-unavailable.invalid` and `/usr/bin/false`; stop if it does not. For every installation, SSH uses Trust on First Use (TOFU): on the first interactive connection, match the selected endpoint and resource with the intended target, then accept the first presented host key at the ordinary SSH prompt. No independent console or fingerprint channel is required. TOFU does not exclude a man-in-the-middle attack on that initial connection. OpenSSH retains trust in your `~/.ssh/known_hosts`; a changed-key warning must stop the connection. Never automatically remove or reset an existing entry, disable checking or blindly accept a key. Establish this trust before running checks with `BatchMode=yes` and `StrictHostKeyChecking=yes`. This applies to Proxmox, every VM and application SSH such as Forgejo, not only the reference installation. Authentication-key and GPG identity verification remain unchanged. Do not export host keys or maintain installation-specific known_hosts copies. Alias numbering is installation-local, not a global machine identity.
 
 ## Retain a protected input
 
