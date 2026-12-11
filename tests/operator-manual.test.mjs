@@ -88,7 +88,10 @@ test('manual retains setup anchors and exposes the new operating entry points', 
 
 test('daily interactive work is distinct from explicit package selection', () => {
   const daily = section('Daily operation');
-  assert.match(daily, /cd "\$WORK_DIR"/);
+  assert.match(daily, /cd \/actual\/path\/to\/customer-installation/);
+  assert.match(daily, /ordinary Bash terminal/);
+  assert.match(daily, /Pinentry if prompted/);
+  assert.doesNotMatch(section('Select the operating identity'), /dedicated shell|KUBECONFIG=\/dev\/null|select `PASSWORD_STORE_DIR` explicitly/);
   assert.match(daily, /Wait for the next prompt/);
   assert.match(daily, /kubectx\nkubens\nkubectl config get-contexts/);
   for (const command of ['kubectl get nodes', 'kubectl get pods', 'kubectl get pods -A',

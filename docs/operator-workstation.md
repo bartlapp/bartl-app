@@ -8,13 +8,13 @@ Use [package operation](#package-operation) for application-specific work and [o
 
 ## Daily operation
 
-Use direnv-hooked Bash with the prepared [operating identity](#select-the-operating-identity) and the installation's existing absolute `WORK_DIR`. Review selectors before first `direnv allow` and again before approving changes.
+After the one-time workstation setup below, open an ordinary Bash terminal and enter the installation's actual local directory (replace the example path). Review selectors before first `direnv allow` and again before approving changes; no separate operating shell or manual access export is needed.
 
 ```bash
-cd "$WORK_DIR"
+cd /actual/path/to/customer-installation
 ```
 
-Wait for the next prompt so direnv activates the installation. With [public profiles prepared](#optional-pass-backed-public-profiles), choose the interactive cluster and namespace:
+Wait for the next prompt so direnv activates the installation. It checks the retained Kubernetes credentials; unlock your prepared GPG identity through Pinentry if prompted. With [public profiles prepared](#optional-pass-backed-public-profiles), choose the interactive cluster and namespace:
 
 ```bash
 kubectx
@@ -131,7 +131,7 @@ This command does not pin versions. Select [Helm 4.3.2](https://github.com/helm/
 
 For Git-backed operations, install Git (`brew install git`) and check `git --version`; for SSH connections, check `ssh -V`. For Hetzner resource operations, install `hcloud` (`brew install hcloud`). For a `pass` store, install `pass`, GnuPG and a usable pinentry (`brew install pass gnupg pinentry-mac` on macOS).
 
-For interactive public-profile access, install `kubectx` (which includes `kubens`) and `fzf` (`brew install kubectx fzf` on macOS). In the supported interactive Bash startup, initialize a nonsecret shell identifier before the normal direnv hook:
+For interactive public-profile access, install `kubectx` (which includes `kubens`) and `fzf` (`brew install kubectx fzf` on macOS). Configure the following once in the interactive Bash startup (`~/.bashrc`, also sourced by `~/.bash_profile` for login Bash). For pass-backed access, configure `GNUPGHOME` there to the actual authorized keyring selected below. The shell identifier must be initialized before the normal direnv hook:
 
 ```bash
 if [[ $- == *i* ]]; then
@@ -159,9 +159,9 @@ Manual repository inspection or file recovery requires native Restic on the sele
 
 ### Select the operating identity
 
-Base and the package recipes use direnv to select retained installation and deployment context, including for externally supplied clusters. Use a dedicated shell without inherited provider tokens, Helm target overrides or personal Kubernetes configuration. Select the intended cluster context and the credentials required by the operation; supplied credential files need no password-store setup. Use `KUBECONFIG=/dev/null` until installation access is selected; public-profile mode then offers contexts without guessing an active cluster. For Hetzner operations, select the intended provider token and use `HCLOUD_CONFIG=/dev/null` to avoid a personal default. Leaving a direnv scope restores the previous environment, not necessarily an empty one.
+Open an ordinary terminal after workstation setup. Base's direnv loader selects installation and deployment access, replaces personal Kubernetes/store selection and clears inherited native Helm and Hetzner target/authentication overrides. It preserves your configured GPG keyring and SSH agent. No clean-shell command or daily environment reset is required. Enter the selected machine's `base/` directory for provider administration: Base obtains that provider's recorded credential and reselects it on reload. Ordinary Kubernetes and SSH scopes do not load provider credentials. Missing provider access fails visibly without using an inherited token; leaving restores the previous environment.
 
-When using a `pass` store, select `PASSWORD_STORE_DIR` explicitly (use `/dev/null` until selection succeeds). A missing store or failed decryption must stop the operation, not select a personal default. Use your own GPG identity and explicitly select its keyring. Each authorized operator needs the recipient public keys and their own usable private key; never share private keys. On macOS, a terminal-independent prompt can be selected with `pinentry-program /usr/local/bin/pinentry-mac` in the relevant keyring's `gpg-agent.conf` (use the actual installed path, commonly `/opt/homebrew/bin/pinentry-mac` on Apple Silicon). Reload that dedicated agent after configuration changes. An execution environment with a sandbox needs access to its own keyring and agent sockets, not another operator's personal keyring.
+For a `pass` store, prepare your own GPG identity once and configure its `GNUPGHOME` in the same Bash startup. Each authorized operator needs the recipient public keys and their own usable private key; never share private keys. Directory entry selects the installation's store from `credentials.passStore`, checks decryption and refuses missing access rather than using a personal store. On macOS, configure a terminal-independent prompt with `pinentry-program` in that keyring's `gpg-agent.conf`, using the actual installed path (commonly `/opt/homebrew/bin/pinentry-mac` on Apple Silicon), then reload that dedicated agent. A sandbox needs access to its selected keyring and agent sockets, not another operator's personal keyring.
 
 If the installation uses a sibling encrypted store, read its location from `credentials.passStore` and entries from the retained `passEntry` references. Instance-specific secrets retain their identity when applications move between clusters. Operator GPG and SSH private keys remain outside installation and secret repositories. Keep application data and backups on their designated volumes and backup targets, not in workstation working directories.
 

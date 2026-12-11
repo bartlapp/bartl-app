@@ -38,6 +38,8 @@ eval "$(direnv hook bash)"
 : "${HOSTINGDE_API_KEY:?Supply the authorized zone-scoped certificate runtime credential}"
 : "${HOSTINGDE_OPERATOR_API_KEY:?Supply the separately authorized service-DNS operator credential}"
 export HCLOUD_TOKEN HOSTINGDE_API_KEY HOSTINGDE_OPERATOR_API_KEY
+export ACME_HETZNER_TOKEN="$HCLOUD_TOKEN"
+export HETZNER_CREDENTIAL='{"environment":"ACME_HETZNER_TOKEN"}'
 export CUSTOMER_ID=${CUSTOMER_ID:-acme}
 : "${HETZNER_PROJECT:?Supply the authorized Hetzner project designation}"
 export HETZNER_PROJECT
@@ -65,6 +67,8 @@ printf 'header = "Authorization: Bearer %s"\n' "$HCLOUD_TOKEN" |
 ```
 
 For a real run, review the retained installation identity and DNS root before provisioning. Existing values are authoritative. Do not regenerate identity or start another installation file when resuming an interrupted run.
+
+The reference exercise supplies its provider token through the explicitly named `ACME_HETZNER_TOKEN` input. Base records `HETZNER_CREDENTIAL` during provider registration and derives native `HCLOUD_TOKEN` only in machine scope. Preserve an existing provider binding on resumption.
 
 ## Build three independent K3s bases
 
