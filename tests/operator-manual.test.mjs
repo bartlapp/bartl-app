@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -74,7 +74,7 @@ test('manual retains setup anchors and exposes the new operating entry points', 
     'select-the-operating-identity', 'verify-recipient-identities', 'working-files-and-context',
     'optional-pass-backed-public-profiles', 'use-supplied-cluster-access', 'check-the-workstation',
     'hetzner-operations', 'encrypted-pass-store', 'github-repository-administration',
-    'daily-operation', 'package-operation', 'native-installation-ssh', 'retain-a-protected-input', 'retrieve-protected-inputs',
+    'daily-operation', 'add-a-service', 'package-operation', 'native-installation-ssh', 'retain-a-protected-input', 'retrieve-protected-inputs',
     'retrieve-installation-repositories', 'change-an-operators-access', 'operate-and-hand-over-an-installation',
     'retain-local-repositories', 'retrieve-local-repositories', 'retrieve-remote-repositories',
   ];
@@ -128,12 +128,139 @@ test('local documentation links and public manual links resolve to retained anch
 });
 
 test('all added Bash snippets parse without executing external operations', () => {
-  for (const heading of ['Daily operation', 'Package operation', 'Native installation SSH', 'Retain a protected input', 'Retrieve protected inputs', 'Retrieve installation repositories', "Change an operator's access"]) {
+  for (const heading of ['Daily operation', 'Add a service', 'Package operation', 'Native installation SSH', 'Retain a protected input', 'Retrieve protected inputs', 'Retrieve installation repositories', "Change an operator's access"]) {
     for (const script of blocks(heading)) {
       success(spawnSync('bash', ['-n'], { input: script, encoding: 'utf8' }));
     }
   }
 });
+
+test('adding a service hands package-owned creation back to retained operation', () => {
+  const add = section('Add a service');
+  assert.match(add, /existing `WORK_DIR`/);
+  assert.match(manual, /first or fifth deployment/);
+  assert.match(add, /same installation repository/);
+  assert.match(add, /independent of Git, `pass` and the company Customer Journey/);
+  assert.match(add, /Replace its example assignments with your choices once/);
+  assert.match(add, /refuse occupied deployment and service keys before writing/);
+  assert.match(add, /native stable acquisition once/);
+  assert.match(add, /matching release procedure/);
+  assert.match(add, /native `helm install`/);
+  assert.match(add, /including TLS when required/);
+  assert.match(add, /Prepare providers before consumers/);
+  assert.match(add, /real access path/);
+  assert.match(add, /same repositories/);
+  assert.match(add, /\[package operation\]\(#package-operation\)/);
+  assert.match(add, /\[supplied cluster access\]\(#use-supplied-cluster-access\)/);
+  assert.match(add, /base-k3s\/blob\/main\/README\.md/);
+  assert.doesNotMatch(add, /customer-journey\.md|bartl (add|install)|git init|pass init|git clone/);
+  assert.match(section('Package operation'), /owner's status\/retry procedure with recorded choices/);
+  assert.match(section('Package operation'), /Preserve partial resource identities and credentials/);
+  for (const [repo, fragment] of [
+    ['bartl-keycloak', 'install-a-new-deployment'],
+    ['bartl-restic', 'prerequisites-and-release'],
+    ['bartl-paperless', 'select-cluster-access-and-obtain-the-release'],
+    ['bartl-forgejo', 'supported-profile-and-release'],
+  ]) {
+    assert.ok(add.includes(`https://github.com/bartlapp/${repo}/blob/main/README.md#${fragment}`));
+  }
+  // The manual selects local access only; installation remains a package procedure.
+  assert.equal(blocks('Add a service').length, 2);
+  for (const script of blocks('Add a service')) {
+    assert.doesNotMatch(script, /helm (pull|install)|yq -i|kubectl (create|apply)|mkdir|cp /);
+  }
+});
+
+test('new-service cluster selection is local, preserves inputs and refuses missing targets', t => {
+  if (spawnSync('yq', ['--version']).status !== 0) return t.skip('Mike Farah yq v4 required');
+  const work = temporary(t);
+  const values = join(work, 'installation.yaml');
+  const inventory = JSON.stringify({
+    credentials: { passStore: 'same-secrets' },
+    clusters: { 'cluster-2': { kubeconfig: { context: 'selected-context' } }, unprepared: {} },
+    services: { existing: { hostname: 'keep.example.org' } },
+    deployments: { existing: { instance: 'existing', cluster: 'cluster-2' } },
+  });
+  put(values, inventory);
+  const target = join(work, 'clusters/cluster-2');
+  const selector = 'source_env ../../.envrc\nload_cluster "${PWD##*/}"\n';
+  put(join(target, '.envrc'), selector);
+  const store = join(work, 'same-secrets');
+  put(join(store, '.gpg-id'), 'retained-recipient\n');
+  const env = { WORK_DIR: work, VALUES: values, PASSWORD_STORE_DIR: store };
+  const script = blocks('Add a service')[1];
+  const selected = run(script + '\nprintf "%s\\n%s\\n" "$PWD" "$PASSWORD_STORE_DIR"\n', {
+    ...env, TARGET_CLUSTER: 'cluster-2', KUBE_CONTEXT: 'conflicting-context',
+  });
+  success(selected);
+  assert.equal(selected.stdout, `${target}\n${store}\n`);
+  for (const missing of ['absent', 'unprepared', '']) {
+    const result = run(script, { ...env, TARGET_CLUSTER: missing });
+    assert.notEqual(result.status, 0, missing);
+  }
+  assert.equal(readFileSync(values, 'utf8'), inventory);
+  assert.equal(readFileSync(join(target, '.envrc'), 'utf8'), selector);
+  assert.equal(readFileSync(join(store, '.gpg-id'), 'utf8'), 'retained-recipient\n');
+  assert.deepEqual(readdirSync(join(work, 'clusters')), ['cluster-2']);
+});
+
+for (const [repo, heading, key] of [
+  ['bartl-keycloak', 'Configure the installation', 'keycloak'],
+  ['bartl-restic', 'Configure a new endpoint', 'restic'],
+  ['bartl-paperless', 'Configure a new deployment', 'paperless'],
+  ['bartl-forgejo', 'Configure a new deployment', 'forgejo'],
+]) {
+  test(`${repo} literal new-instance producer refuses occupied identities before mutation`, t => {
+    if (spawnSync('yq', ['--version']).status !== 0) return t.skip('Mike Farah yq v4 required');
+    const readme = join(root, '..', repo, 'README.md');
+    if (!existsSync(readme)) return t.skip(`sibling ${repo} checkout required for cross-package recipe check`);
+    const source = readFileSync(readme, 'utf8');
+    const owner = source.split(new RegExp(`^#{2,3} ${heading}\\n`, 'm'))[1];
+    assert.ok(owner, heading);
+    // Execute the actual assignments, checks and first inventory mutation, not
+    // a separately maintained guard. Stop before selector/cache operations.
+    const producer = owner.match(/^```bash\n\{\n([\s\S]*?)^DEPLOYMENT_DIR=/m)?.[1];
+    assert.ok(producer, 'literal producer block');
+    const mutation = producer.indexOf('yq -i ');
+    assert.ok(mutation > 0);
+    for (const guard of [
+      `yq -e '.deployments[strenv(DEPLOYMENT)] == null' "$VALUES" >/dev/null`,
+      `yq -e '.services[strenv(INSTANCE)] == null' "$VALUES" >/dev/null`,
+    ]) {
+      assert.ok(producer.indexOf(guard) >= 0 && producer.indexOf(guard) < mutation, guard);
+    }
+    const work = temporary(t);
+    const values = join(work, 'installation.yaml');
+    for (const occupied of ['deployment', 'instance', 'neither']) {
+      const record = {
+        clusters: { 'cluster-9': {} },
+        services: { unrelated: { hostname: 'keep.example.org' },
+          ...(occupied === 'instance' ? { [key]: { hostname: 'occupied.example.org' } } : {}) },
+        deployments: { unrelated: { instance: 'unrelated', cluster: 'cluster-9' },
+          ...(occupied === 'deployment' ? { [key]: { instance: 'unrelated', cluster: 'cluster-9' } } : {}) },
+      };
+      const before = JSON.stringify(record);
+      put(values, before);
+      const result = run('set -euo pipefail\n' + producer, {
+        VALUES: values, CLUSTER_ID: 'cluster-9', PACKAGE_VERSION: '9.8.7',
+      });
+      if (occupied !== 'neither') {
+        assert.notEqual(result.status, 0, occupied);
+        assert.equal(readFileSync(values, 'utf8'), before, 'refusal must precede every inventory write');
+      } else {
+        success(result);
+        const parsed = run('yq -o=json "." "$VALUES"', { VALUES: values });
+        success(parsed);
+        const retained = JSON.parse(parsed.stdout);
+        assert.deepEqual(retained.services.unrelated, record.services.unrelated);
+        assert.deepEqual(retained.deployments.unrelated, record.deployments.unrelated);
+        assert.equal(retained.deployments[key].instance, key);
+        assert.equal(retained.deployments[key].cluster, 'cluster-9');
+        assert.equal(retained.packages[key].version, '9.8.7');
+      }
+    }
+  });
+}
 
 test('deployment selection uses inventory for ordinary and nested replacement selectors', t => {
   if (spawnSync('yq', ['--version']).status !== 0) return t.skip('Mike Farah yq v4 required');

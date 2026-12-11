@@ -4,7 +4,7 @@
 
 For an existing installation, start with [daily operation](#daily-operation). Prepare a new workstation once through [Tools](#tools), [Install and configure](#install-and-configure), [operating identity](#select-the-operating-identity), [native SSH setup](#native-installation-ssh) and [workstation checks](#check-the-workstation). Retrieve retained [repositories](#retrieve-installation-repositories) and [protected inputs](#retrieve-protected-inputs) only where the installation uses them.
 
-Use [package operation](#package-operation) for application-specific work and [operation and handover](#operate-and-hand-over-an-installation) for the cross-application sequence. Supplied native cluster access and credential files remain independent alternatives to a `pass` store or installation repository; providers and package READMEs own their additional prerequisites.
+Use [Add a service](#add-a-service) for a new service, whether it is the installation's first or fifth deployment. Use [package operation](#package-operation) for an existing deployment and [operation and handover](#operate-and-hand-over-an-installation) for the cross-application sequence. Supplied native cluster access and credential files remain independent alternatives to a `pass` store or installation repository; providers and package READMEs own their additional prerequisites.
 
 ## Daily operation
 
@@ -55,6 +55,50 @@ cd "$HOME"
 
 At the next prompt, direnv restores the previous environment, which need not be empty. Leaving does not erase retained files or revoke running clients' credentials.
 
+## Add a service
+
+Start with a [prepared workstation](#check-the-workstation), the existing `WORK_DIR`/`installation.yaml` and usable cluster access. Keep the same installation repository and sibling encrypted store for the [local two-repository route](#retain-local-repositories); do not initialize them again. Standalone package use with supplied protected files remains independent of Git, `pass` and the company Customer Journey.
+
+Enter the actual installation root in direnv-hooked Bash, as in [daily operation](#daily-operation), and wait for the next prompt. List its recorded clusters and choose the intended target once:
+
+```bash
+yq -r '.clusters | keys | .[]' "$VALUES"
+read -r -p 'Cluster key for the new service: ' TARGET_CLUSTER
+export TARGET_CLUSTER
+```
+
+Resolve only that recorded cluster's prepared selector; a missing cluster or selector stops locally without creating anything:
+
+```bash
+TARGET_DIR=$(
+  yq -e '.clusters[strenv(TARGET_CLUSTER)] != null' "$VALUES" >/dev/null || exit 1
+  TARGET_DIR="$WORK_DIR/clusters/$TARGET_CLUSTER"
+  test -f "$TARGET_DIR/.envrc" || exit 1
+  printf '%s\n' "$TARGET_DIR"
+) && cd "$TARGET_DIR"
+```
+
+Wait for the next prompt, then check `printf 'cluster=%s context=%s\n' "$CLUSTER_ID" "$KUBE_CONTEXT"` and `kubectl --context "$KUBE_CONTEXT" get nodes,storageclass`. Confirm the selected package's supported cluster profile, not just API access.
+
+For a missing or incompatible cluster, prepare [supplied cluster access](#use-supplied-cluster-access) or authorized new infrastructure through the public [Base installation](https://github.com/bartlapp/base-k3s/blob/main/README.md). Preserve the existing record/store and unrelated entries, skipping new-installation initialization. Return with the chosen cluster recorded and its selector/access usable.
+
+Choose the service's owning new-installation procedure:
+
+| Service   | Package entry point                                                                                                                                          |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Keycloak  | [Install a new deployment](https://github.com/bartlapp/bartl-keycloak/blob/main/README.md#install-a-new-deployment)                                          |
+| Restic    | [Prerequisites and release](https://github.com/bartlapp/bartl-restic/blob/main/README.md#prerequisites-and-release)                                          |
+| Paperless | [Select cluster access and obtain the release](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#select-cluster-access-and-obtain-the-release) |
+| Forgejo   | [Supported profile and release](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#supported-profile-and-release)                                 |
+
+Keep the selected cluster instead of copying the README's example `cd`. Use its native stable acquisition once and retain the resolved version and matching release procedure. Replace its example assignments with your choices once; its new-instance checks refuse occupied deployment and service keys before writing. The package records configuration, artifact and deployment choices in the same inventory and creates the selector.
+
+For the local two-repository route, retain required protected inputs through [Retain a protected input](#retain-a-protected-input) as they are supplied or issued, before their first use. Reuse the installation's existing inventory bindings and encrypted store.
+
+Follow that release procedure through declared dependencies, including TLS when required, native `helm install` and useful acceptance through the real access path. Prepare providers before consumers: if a selected Bartl provider is missing, repeat Add a service for it first, then continue the consumer through its retained package inputs. Compatible external dependencies need no additional Bartl service.
+
+Return with retained configuration/selectors, independently usable protected inputs and useful application behavior. For the local two-repository route, [review and commit changes in those same repositories](#retain-local-repositories) and read back newly required protected entries through their retained references without printing credentials. No fresh-clone acceptance is repeated for each addition. Continue with [package operation](#package-operation); successor retrieval belongs to [handover](#operate-and-hand-over-an-installation).
+
 ## Package operation
 
 Enter the retained installation root as in [daily operation](#daily-operation) and wait for the next prompt. Package commands use explicit deployment targets; no interactive `kubectx`/`kubens` selection is required. List deployment keys from the inventory and choose one:
@@ -90,6 +134,8 @@ printf 'https://github.com/%s/blob/v%s/README.md\n' \
 ```
 
 This URL convention applies to the Bartl packages published from `bartlapp` to GHCR. For another package source, use the procedure retained with that exact artifact. Do not select `main`, a newer release or a second version list for an existing deployment. Use the README's resumption, status, stop/start, capture, configuration, recovery or removal procedure as appropriate. Ordinary runtime control does not require downloading a chart; acquire artifacts only when its procedure requires them. For replacement, select the destination release explicitly and follow [the service sequence](#operate-and-hand-over-an-installation).
+
+After interruption, use the owner's status/retry procedure with recorded choices. Preserve partial resource identities and credentials until reconciliation or authorized disposal; do not rebootstrap or replace a target to hide uncertain progress. The [state and execution boundary](application-contract.md#state-and-execution) distinguishes an operation failure from damaged application state.
 
 Use package commands with their explicit `--context "$KUBE_CONTEXT"` and namespace targets. Confirm useful application behavior over the real access path, not just readiness. Base [working selectors](https://github.com/bartlapp/base-k3s/blob/main/README.md#reconstruct-working-selectors) own directory layout and metadata; machine administration uses the selected provider procedure and retained `base/` selector.
 
