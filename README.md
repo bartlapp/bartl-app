@@ -10,7 +10,7 @@ Source of [bartl.app](https://bartl.app), with English documentation and English
 - [Installation schema](schemas/installation.schema.json): versioned shared resource structure; [resource and ownership rules](docs/how-to-bartlize.md#versioned-resource-contract) define its operating boundary.
 - [Operator manual](docs/operator-workstation.md): workstation setup, daily native commands, adding a service and finding its selected package procedure.
 - [Installation access](docs/installation-access.md): supplied-cluster registration, protected inputs, retained repositories and operator access changes.
-- [Reference installation walkthrough](docs/reference-installation/README.md): build three independent bases, install Restic, Keycloak, Paperless and Forgejo, exercise replacement/recovery and remove the lab using your own inputs.
+- [Reference profiles and qualification](docs/reference-installation/README.md): single-service and composed configurations, explicit test objectives and version-bound evidence; installation and operation use the ordinary package procedures.
 
 Application repositories own their supported configurations, operator instructions, design and release evidence. Historical experiments do not govern current implementation.
 

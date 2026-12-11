@@ -293,198 +293,6 @@ test('service operation enters the retained directory and follows activation ins
   assert.doesNotMatch(service, /TARGET_DEPLOYMENT|TARGET_DIR|yq |printf |read -r|load_deployment/);
 });
 
-test('reference base verification targets recorded contexts despite a conflicting current context', t => {
-  if (spawnSync('yq', ['--version']).status !== 0) return t.skip('Mike Farah yq v4 required');
-  const path = temporary(t);
-  const bin = join(path, 'bin');
-  const values = join(path, 'installation.yaml');
-  const log = join(path, 'kubectl.log');
-  mkdirSync(bin);
-  const contexts = { 'cluster-1': 'recorded-a', 'cluster-2': 'recorded-b', 'cluster-3': 'recorded-c' };
-  const inventory = { clusters: Object.fromEntries(Object.entries(contexts).map(([id, context]) => [id, { kubeconfig: { context } }])) };
-  put(values, JSON.stringify(inventory));
-  writeFileSync(join(bin, 'direnv'), `#!/bin/bash
-[ "$1" = exec ] || exit 2
-export FIXTURE_CLUSTER="\${2##*/}"
-shift 2
-exec "$@"
-`, { mode: 0o700 });
-  writeFileSync(join(bin, 'kubectl'), `#!/bin/bash
-target="$CURRENT_CONTEXT"
-if [ "$1" = --context ]; then target="$2"; fi
-printf '%s\\t' "$FIXTURE_CLUSTER" "$CURRENT_CONTEXT" "$target" "$@" >> "$KUBECTL_LOG"
-printf '\\n' >> "$KUBECTL_LOG"
-`, { mode: 0o700 });
-  const reference = readFileSync(join(root, 'docs/reference-installation/README.md'), 'utf8');
-  const base = reference.split('## Build three independent K3s bases\n')[1].split('\n## ')[0];
-  const script = [...base.matchAll(/```bash\n([\s\S]*?)```/g)][1][1];
-  const env = {
-    PATH: `${bin}:${process.env.PATH}`, WORK_DIR: path, VALUES: values,
-    CURRENT_CONTEXT: contexts['cluster-3'], KUBECTL_LOG: log,
-  };
-  const calls = () => readFileSync(log, 'utf8').split('\n').filter(Boolean).map(line => line.split('\t').slice(0, -1));
-  const expected = Object.entries(contexts).flatMap(([cluster, context]) => [
-    [cluster, contexts['cluster-3'], context, '--context', context, 'get', 'nodes,storageclass'],
-    [cluster, contexts['cluster-3'], context, '--context', context, 'get', 'namespace', 'kube-system', '-o', 'jsonpath={.metadata.uid}{"\\n"}'],
-  ]);
-  expected.push(['cluster-3', contexts['cluster-3'], contexts['cluster-3'], '--context', contexts['cluster-3'], 'get', 'namespaces,pvc', '--all-namespaces']);
-  success(run(script, env));
-  assert.deepEqual(calls(), expected);
-  for (const [index, cluster] of Object.keys(contexts).entries()) {
-    for (const missing of [undefined, '']) {
-      const incomplete = structuredClone(inventory);
-      incomplete.clusters[cluster].kubeconfig.context = missing;
-      put(values, JSON.stringify(incomplete));
-      put(log);
-      assert.notEqual(run(script, env).status, 0, `${cluster}: missing context must stop verification`);
-      assert.deepEqual(calls(), expected.slice(0, index * 2));
-    }
-  }
-  // Exercise the final C lookup independently: it must not reuse the loop's context.
-  put(log);
-  assert.notEqual(run(script.split('\ndone\n')[1], { ...env, context: contexts['cluster-3'] }).status, 0);
-  assert.deepEqual(calls(), []);
-});
-
-test('reference literal workstation helper binds A/B/C access and resolves exactly one DNS zone', t => {
-  if (spawnSync('yq', ['--version']).status !== 0) return t.skip('Mike Farah yq v4 required');
-  const path = temporary(t);
-  const bin = join(path, 'bin');
-  const values = join(path, 'installation.yaml');
-  const log = join(path, 'kubectl.log');
-  mkdirSync(bin);
-  mkdirSync(join(path, 'operations'));
-  mkdirSync(join(path, 'evidence'));
-  const contexts = { 'cluster-1': 'recorded-a', 'cluster-2': 'recorded-b', 'cluster-3': 'recorded-c' };
-  const inventory = {
-    clusters: Object.fromEntries(Object.entries(contexts).map(([id, context], index) => [
-      id, { kubeconfig: { context }, nodes: { [`vm-${index + 1}`]: { role: 'server' } } },
-    ])),
-    vms: Object.fromEntries([1, 2, 3].map(index => [`vm-${index}`, { observed: { primaryIPv4: { address: `192.0.2.${index}` } } }])),
-    dns: { root: 'example.invalid' },
-    providers: { hetzner: { type: 'hetzner' }, hostingde: { type: 'hostingde', scope: { zone: 'delegated.example.invalid' } } },
-  };
-  put(values, JSON.stringify(inventory));
-  put(join(bin, 'direnv'), `#!/bin/bash
-[ "$1" = exec ] || exit 2
-export KUBECONFIG="\${FIXTURE_ACCESS_FILE:-$FIXTURE_ACCESS/\${2##*/}.yaml}"
-shift 2
-exec "$@"
-`);
-  put(join(bin, 'curl'), '#!/bin/bash\nprintf 192.0.2.10\n');
-  put(join(bin, 'pass'), '#!/bin/bash\nexit 99\n');
-  put(join(bin, 'kubectl'), `#!/bin/bash
-[ "$1" = --kubeconfig ] && [ -f "$2" ] || exit 2
-config="$2"
-shift 2
-[ "$1" = --context ] && [ -n "$2" ] || exit 3
-context="$2"
-shift 2
-CONTEXT="$context" yq -e '.contexts[] | select(.name == strenv(CONTEXT))' "$config" >/dev/null || exit 4
-printf '%s\\t' "$config" "$context" "$CURRENT_CONTEXT" "$@" >> "$KUBECTL_LOG"
-printf '\\n' >> "$KUBECTL_LOG"
-printf '%s\\n' '{"metadata":{"generation":7},"status":{"observedGeneration":7,"conditions":[{"type":"Ready","status":"True","observedGeneration":7}]},"items":[{"spec":{"podCIDR":"10.42.0.0/24"}}]}'
-`);
-  for (const command of ['direnv', 'curl', 'pass', 'kubectl']) {
-    success(spawnSync('chmod', ['700', join(bin, command)], { encoding: 'utf8' }));
-  }
-  const chapter = name => readFileSync(join(root, `docs/reference-installation/${name}.md`), 'utf8');
-  const reference = chapter('README');
-  const preparation = reference.split('## Prepare workstation commands\n')[1].match(/```bash\n([\s\S]*?)```/)[1];
-  const conditionCall = chapter('applications').match(/^current_condition .*$/m)[0];
-  const serviceCall = chapter('forgejo').match(/^kubectl --kubeconfig .*$/m)[0];
-  const recovery = chapter('recovery');
-  const nodeCall = recovery.match(/^C_POD_CIDR=\$\(kubectl[\s\S]*?\n[^\n]*\n/m)[0];
-  const pvcCall = recovery.match(/^kubectl --kubeconfig .* > .*$/m)[0];
-  // Every direct consumer must bind the matching recorded context, including
-  // calls inside loops and package-source/target acceptance blocks.
-  for (const name of ['README', 'applications', 'forgejo', 'recovery', 'verification']) {
-    for (const match of chapter(name).matchAll(/kubectl --kubeconfig "\$(K[ABC])"([^\n]*)/g)) {
-      assert.match(match[2], new RegExp(` --context "\\$${{ KA: 'A', KB: 'B', KC: 'C' }[match[1]]}_CONTEXT"`));
-    }
-  }
-  const calls = () => readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map(line => line.split('\t'));
-  for (const mode of ['public-exec', 'supplied']) {
-    const access = join(path, mode);
-    const config = selected => JSON.stringify({
-      apiVersion: 'v1', kind: 'Config', 'current-context': 'interactive-other',
-      contexts: selected.map(context => ({ name: context, context: { cluster: context, user: context } })),
-      clusters: selected.map(context => ({ name: context, cluster: { server: `https://${context}.invalid` } })),
-      users: selected.map(context => ({ name: context, user: mode === 'public-exec'
-        ? { exec: { apiVersion: 'client.authentication.k8s.io/v1', command: 'pass', args: ['show', `access/${context}`], interactiveMode: 'Never' } }
-        : { token: 'synthetic-supplied-token' } })),
-    });
-    const shared = mode === 'public-exec' ? join(access, 'shell-public.yaml') : '';
-    if (shared) put(shared, config(Object.values(contexts)));
-    else for (const [cluster, context] of Object.entries(contexts)) put(join(access, `${cluster}.yaml`), config([context]));
-    const selectedFile = cluster => shared || join(access, `${cluster}.yaml`);
-    const env = {
-      PATH: `${bin}:${process.env.PATH}`, WORK_DIR: path, VALUES: values,
-      CURRENT_CONTEXT: 'interactive-other', KUBECONFIG: '/absent/interactive-kubeconfig',
-      FIXTURE_ACCESS: access, FIXTURE_ACCESS_FILE: shared, KUBECTL_LOG: log,
-    };
-    put(log);
-    success(run(`set -euo pipefail\n${preparation}\n${conditionCall}\n${serviceCall}\n${nodeCall}\n${pvcCall}`, env));
-    assert.deepEqual(calls().map(parts => parts.slice(0, 3)), [
-      [selectedFile('cluster-1'), contexts['cluster-1'], 'interactive-other'],
-      [selectedFile('cluster-2'), contexts['cluster-2'], 'interactive-other'],
-      [selectedFile('cluster-3'), contexts['cluster-3'], 'interactive-other'],
-      [selectedFile('cluster-3'), contexts['cluster-3'], 'interactive-other'],
-    ]);
-    assert.equal(statSync(join(path, 'evidence/forgejo-before-reinstall-pvc.json')).isFile(), true);
-    // Execute the complete literal helper, not a copied zone expression. Other
-    // providers must neither supply a zone nor multiply the fallback root.
-    const zoneCases = [
-      ['no selector, two providers', { root: 'example.invalid' }, inventory.providers, 'example.invalid'],
-      ['selected operator provider', { root: 'example.invalid', provider: 'hostingde' }, inventory.providers, 'delegated.example.invalid'],
-      ['selected existing provider without zone', { root: 'example.invalid', provider: 'hetzner' }, inventory.providers, 'example.invalid'],
-      ['selected existing provider with null zone', { root: 'example.invalid', provider: 'hostingde' }, { ...inventory.providers, hostingde: { scope: { zone: null } } }, 'example.invalid'],
-      ['selected zone without fallback root', { provider: 'hostingde' }, inventory.providers, 'delegated.example.invalid'],
-      ['unresolved selected provider', { root: 'example.invalid', provider: 'missing' }, inventory.providers],
-      ['null selected provider', { root: 'example.invalid', provider: null }, inventory.providers],
-      ['empty selected provider', { root: 'example.invalid', provider: '' }, inventory.providers],
-      ['nonstring selected provider', { root: 'example.invalid', provider: ['hostingde'] }, inventory.providers],
-      ['invalid selected provider entry', { root: 'example.invalid', provider: 'hostingde' }, { hostingde: null }],
-      ['missing root without selector', {}, inventory.providers],
-      ['missing selected zone and root', { provider: 'hetzner' }, inventory.providers],
-      ...[null, '', false, 17, [], {}, 'bad zone', 'bad\nzone', 'bad..zone', '-bad.zone'].map(zone => [
-        `malformed root ${JSON.stringify(zone)}`, { root: zone }, inventory.providers,
-      ]),
-      ...['', false, 17, [], {}, 'bad zone', 'bad\nzone', 'bad..zone'].map(zone => [
-        `malformed selected zone ${JSON.stringify(zone)}`, { root: 'example.invalid', provider: 'hostingde' },
-        { ...inventory.providers, hostingde: { scope: { zone } } },
-      ]),
-    ];
-    for (const [label, dns, providers, expected] of zoneCases) {
-      put(values, JSON.stringify({ ...inventory, dns, providers }));
-      put(log);
-      const result = run(`set -euo pipefail\n${preparation}\nprintf '%s\\n' "$DNS_ZONE"\n`, env);
-      if (expected === undefined) assert.notEqual(result.status, 0, label);
-      else {
-        success(result);
-        assert.equal(result.stdout, `${expected}\n`, label);
-      }
-      assert.deepEqual(calls(), [], label);
-    }
-    put(values, JSON.stringify(inventory));
-    for (const cluster of Object.keys(contexts)) {
-      assert.throws(() => statSync(join(path, 'clusters', cluster, 'base/kubeconfig')), /ENOENT/);
-      for (const missing of [undefined, '']) {
-        const incomplete = structuredClone(inventory);
-        incomplete.clusters[cluster].kubeconfig.context = missing;
-        put(values, JSON.stringify(incomplete));
-        put(log);
-        assert.notEqual(run(`set -euo pipefail\n${preparation}\n${conditionCall}`, env).status, 0);
-        assert.deepEqual(calls(), []);
-      }
-    }
-    put(values, JSON.stringify(inventory));
-    put(log);
-    assert.notEqual(run(`set -euo pipefail\n${preparation}\ncurrent_condition "$KA" "" backup resticapplication/backup-restic Ready`, env).status, 0);
-    assert.deepEqual(calls(), []);
-  }
-});
-
 test('literal reference trust bundling preserves every certificate and supplies certificate-only inventory trust', t => {
   const path = temporary(t);
   const trust = join(path, 'test-trust');
@@ -500,8 +308,8 @@ test('literal reference trust bundling preserves every certificate and supplies 
     ...Object.fromEntries(['x1', 'x2', 'ye', 'yr'].map((name, index) => [`${name}.pem`, certificates[index + 2]])),
   };
   for (const [name, content] of Object.entries(sources)) put(join(trust, name), content);
-  const reference = readFileSync(join(root, 'docs/reference-installation/README.md'), 'utf8');
-  const preparation = reference.split('### Prepare test client trust\n')[1].match(/```bash\n([\s\S]*?)```/)[1];
+  const reference = readFileSync(join(root, 'docs/reference-installation/verification.md'), 'utf8');
+  const preparation = reference.split('## Prepare test client trust\n')[1].match(/```bash\n([\s\S]*?)```/)[1];
   const bundling = preparation.slice(preparation.indexOf("awk '/-----BEGIN CERTIFICATE-----/"));
   assert.ok(bundling.startsWith('awk '));
   success(run(`set -euo pipefail\n${bundling}`, { TRUST_DIR: trust }));
@@ -669,12 +477,11 @@ Match all
 });
 
 test('Forgejo reference bootstraps ordinary SSH trust before batch checks without key exports', t => {
-  const forgejo = readFileSync(join(root, 'docs/reference-installation/forgejo.md'), 'utf8');
   const verification = readFileSync(join(root, 'docs/reference-installation/verification.md'), 'utf8');
-  assert.match(forgejo, /Operator manual's global TOFU procedure/);
+  assert.match(verification, /Operator manual's global TOFU procedure/);
   assert.match(verification, /accept the first presented host key/);
-  assert.doesNotMatch(forgejo + verification, /cat \/data\/data\/ssh\/forgejo\.ed25519\.pub|authenticated cluster observation/);
-  assert.doesNotMatch(forgejo + verification, /UserKnownHostsFile|forgejo-host-key\.pub|host-key\.pub|> known_hosts/);
+  assert.doesNotMatch(verification, /cat \/data\/data\/ssh\/forgejo\.ed25519\.pub|authenticated cluster observation/);
+  assert.doesNotMatch(verification, /UserKnownHostsFile|forgejo-host-key\.pub|host-key\.pub|> known_hosts/);
   assert.match(verification, /BatchMode=yes -o StrictHostKeyChecking=yes/);
   const bootstrap = verification.match(/env -u GIT_SSH_COMMAND git -c core\.sshCommand=.*\\\n  ls-remote .*$/m)?.[0];
   assert.ok(bootstrap);

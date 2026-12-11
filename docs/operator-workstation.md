@@ -149,7 +149,7 @@ export PATH="$(brew --prefix openssl@3)/bin:$PATH"
 
 ### Verification and recovery clients
 
-Install native Restic only on a host selected for manual repository inspection or file recovery. The reference walkthrough [prepares that client on A](reference-installation/applications.md#prepare-the-verification-client-on-a), not on the workstation; application capture/reconstruction uses the packages.
+Install native Restic only on a host selected for manual repository inspection or file recovery. The reference qualification [prepares that client on A](reference-installation/verification.md#prepare-the-verification-client-on-a), not on the workstation; application capture/reconstruction uses the packages.
 
 ### Select the operating identity
 
