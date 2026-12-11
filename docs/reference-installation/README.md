@@ -1,16 +1,16 @@
 # Example installation profiles
 
-These are choices for two examples, not another installation procedure. Create a service through the public [Add a service](../operator-workstation.md#add-a-service) path and the selected package's matching release README. Keep the existing `WORK_DIR` and `VALUES`; package creation owns service, deployment and package records. Never pre-create those entries or rerun creation to resume.
+Install the selected profile through [Add a service](../operator-workstation.md#add-a-service), using each package's matching release instructions. Keep the existing `WORK_DIR` and `VALUES`.
 
 ## Independent single service
 
-Choose one package, one prepared cluster and its declared dependencies. Use its native defaults, protected inputs and useful-behavior checks. Keycloak, Forgejo and Paperless do not require the other Bartl applications. Backup is optional; Forgejo and Paperless can additionally select external OIDC through their direct-input path. A Restic endpoint needs a selected repository and a native client only for manual repository acceptance. Neither A/B/C nor the qualification fixtures below are prerequisites.
+Choose one package, one prepared cluster and its declared dependencies. Use its native defaults, protected inputs and useful-behavior checks. Keycloak, Forgejo and Paperless do not require the other Bartl applications. Backup is optional; Forgejo and Paperless can additionally select external OIDC through their direct-input path. A Restic endpoint needs a selected repository and a native client only for manual repository acceptance.
 
-Enter through [Add a service](../operator-workstation.md#add-a-service), finish package acceptance, then [work with the service](../operator-workstation.md#work-with-a-service). A first service and an additional service follow that same path. For ordinary replacement use the package's recovery procedure with the actual retained inputs, not this qualification sequence.
+Finish package acceptance, then [work with the service](../operator-workstation.md#work-with-a-service). For replacement, follow the selected package's recovery procedure with the retained inputs.
 
 ## Composed services
 
-Choose this example to exercise Restic-backed Keycloak, Forgejo and Paperless together. A/B/C denote independent single-node clusters, never three nodes joined into one cluster:
+This profile combines Restic-backed Keycloak, Forgejo and Paperless across independent single-node clusters:
 
 | Placement | Cluster / machine    | Role                                                             |
 | --------- | -------------------- | ---------------------------------------------------------------- |
@@ -18,9 +18,9 @@ Choose this example to exercise Restic-backed Keycloak, Forgejo and Paperless to
 | B         | `cluster-2` / `vm-2` | Keycloak, Forgejo and Paperless                                  |
 | C         | `cluster-3` / `vm-3` | Independent empty target, needed only for recovery qualification |
 
-Prepare access and the supported cluster profile through [Base](https://github.com/bartlapp/base-k3s/blob/main/README.md) or [supplied cluster access](../installation-access.md#use-supplied-cluster-access). The complete reference selection includes Debian 13 amd64, independent single-node K3s, Hetzner in `hel1`, CPX32 on A and CPX42 on B/C, and a publicly delegated hosting.de zone. Check chart requests, claims, capture staging and node headroom against selected releases. Confirm resource authorization, spending limit, lifetime and data disposition before provisioning; this document grants none and supplies no default approval.
+Prepare access and the supported cluster profile through [Base](https://github.com/bartlapp/base-k3s/blob/main/README.md) or [supplied cluster access](../installation-access.md#use-supplied-cluster-access). The complete reference selection includes Debian 13 amd64, independent single-node K3s, Hetzner in `hel1`, CPX32 on A and CPX42 on B/C, and a publicly delegated hosting.de zone. Check chart requests, claims, capture staging and node headroom against selected releases. Confirm resource authorization, spending limit, lifetime and data disposition before provisioning.
 
-For ordinary composed creation, C is unnecessary. Use **Add a service** for each row below, providers before consumers: Restic, Keycloak, then Paperless and Forgejo. Keep selected cluster access when entering each package README. Use the package's release acquisition once and continue with its exact-version instructions; `main` links below locate owners, not immutable evidence. Use native defaults; identical source/target releases establish recovery, not an upgrade.
+Install providers before consumers: Restic, Keycloak, then Paperless and Forgejo. Keep selected cluster access when entering each package README. Acquire each release once and continue with its exact-version instructions. Recovery qualification uses identical source and target releases.
 
 | Package / new-service owner                                                                                               | Cluster | `DEPLOYMENT` / `INSTANCE` / initial `PACKAGE` | `NS` / `RELEASE`             | Special choices                                                                                                                   |
 | ------------------------------------------------------------------------------------------------------------------------- | ------- | --------------------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
@@ -29,7 +29,7 @@ For ordinary composed creation, C is unnecessary. Use **Add a service** for each
 | [Paperless](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#select-cluster-access-and-obtain-the-release) | B       | `paperless`                                   | `paperless` / `paperless`    | Keycloak OIDC and A's dedicated `paperless` repository; storage/database/broker/staging `10Gi/5Gi/1Gi/20Gi`                       |
 | [Forgejo](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#supported-profile-and-release)                    | B       | `forgejo`                                     | `forgejo` / `forgejo`        | Keycloak OIDC and A's dedicated `forgejo` repository; state/staging `20Gi` each; SSH `NodePort`, `30222`, same HTTPS/SSH hostname |
 
-Supply choices at the owning README's named input, not before its creation block: creation initializes an empty service entry. After creation and before rendering, select the profile's static fields through the package configuration interface. For full qualification, all three applications use `backup.schedule="*/5 * * * *"`, `backup.timeZone=Europe/Berlin`; these observable schedules are not production defaults. Keep runtime stop/start/replicas in the application CR, not inventory/chart values.
+Supply choices at the owning README's named input, after its creation block initializes the service entry and before rendering. For full qualification, all three applications use `backup.schedule="*/5 * * * *"`, `backup.timeZone=Europe/Berlin`.
 
 At each consumer's backup-input checkpoint, pause that terminal. In a separate Restic terminal [resume the retained deployment](https://github.com/bartlapp/bartl-restic/blob/main/README.md#resume-an-existing-deployment) and [Connect an application](https://github.com/bartlapp/bartl-restic/blob/main/README.md#connect-an-application) with `REPOSITORY=<consumer>` and `CONSUMER_DIR=$WORK_DIR/clusters/cluster-2/applications/<consumer>`. Return to the paused consumer with its scoped `repository/` files. For Paperless and Forgejo, choose their **composed Restic** block with `RESTIC_DEPLOYMENT=restic`, `RESTIC_CONNECTIONS=$WORK_DIR/clusters/cluster-1/applications/restic/restic-connections.yaml`, and `REPOSITORY_NAME=paperless` or `forgejo`.
 For Keycloak, preserve the [composed configuration interface](https://github.com/bartlapp/bartl-keycloak/blob/main/README.md#helm-inputs-and-connections): after creation, before rendering, select `services.keycloak.backup.endpoint=restic` and `resolved.backup.bindings.keycloak={endpoint: restic, repository: <declared URL>}`. Read that URL from `backup.providers.restic.repositories.keycloak.repository` in A's `restic-connections.yaml`. At **External backup inputs** supply the retained `repository/` files but skip the alternative direct `backup.repository` assignment. Never additionally set a direct URL on those composed bindings. Native Restic admission initializes new histories; do not run `restic init`.
@@ -42,17 +42,17 @@ Finish every package's native acceptance and protected-input retention before [s
 
 ## Test TLS profile
 
-The full synthetic qualification selects [Let's Encrypt staging](https://letsencrypt.org/docs/staging-environment/), not production trust. At each cluster's Base [DNS-01 issuer preparation](https://github.com/bartlapp/base-k3s/blob/main/docs/k3s.md#prepare-dns-01-issuance), select `ACME_SERVER=https://acme-staging-v02.api.letsencrypt.org/directory` and the retained DNS suffix. Complete the hosting.de webhook/credential/RBAC/issuer procedure. The runtime key is zone-scoped and separate from service-record administration. Prepare A/B before their applications and C only before reconstruction.
+The full synthetic qualification uses [Let's Encrypt staging](https://letsencrypt.org/docs/staging-environment/). At each cluster's Base [DNS-01 issuer preparation](https://github.com/bartlapp/base-k3s/blob/main/docs/k3s.md#prepare-dns-01-issuance), select `ACME_SERVER=https://acme-staging-v02.api.letsencrypt.org/directory` and the retained DNS suffix. Complete the hosting.de webhook/credential/RBAC/issuer procedure. The runtime key is zone-scoped and separate from service-record administration. Prepare A/B before their applications and C only before reconstruction.
 
-At each package's Certificate handoff, return with a Ready Certificate and declared namespace-local Secret. Use Base's [renewal and endpoint-adoption check](https://github.com/bartlapp/base-k3s/blob/main/docs/k3s.md#check-renewal-and-endpoint-adoption) for issuance/renewal acceptance. DNS-01 needs no public application-port opening. Never copy a predecessor certificate or bypass certificate/hostname verification. The pinned historical evidence does not establish current hosting.de issuance/renewal qualification; this edit performs no live qualification.
+At each package's Certificate handoff, return with a Ready Certificate and declared namespace-local Secret. Use Base's [renewal and endpoint-adoption check](https://github.com/bartlapp/base-k3s/blob/main/docs/k3s.md#check-renewal-and-endpoint-adoption) for issuance/renewal acceptance. DNS-01 needs no public application-port opening. Verify certificate chains and hostnames on every client.
 
 ### Prepare test client trust
 
-Before staging endpoint acceptance, follow [isolated test trust](verification.md#prepare-test-client-trust). Supply the resulting complete `TEST_CA_BUNDLE` through Restic's existing `protected/ca.crt`/repository `ca.crt` handoff, Paperless's **Custom client CA trust** input before configuration rendering, and Forgejo's **Custom client CA trust** input including its `SSL_CERT_FILE` marker before configuration Secret creation. Workstation, A and isolated browser trust are separate clients. Ordinary production creation uses the package's normal trust and does not require these staging fixtures.
+Before staging endpoint acceptance, follow [isolated test trust](verification.md#prepare-test-client-trust). Supply the resulting complete `TEST_CA_BUNDLE` through Restic's existing `protected/ca.crt`/repository `ca.crt` handoff, Paperless's **Custom client CA trust** input before configuration rendering, and Forgejo's **Custom client CA trust** input including its `SSL_CERT_FILE` marker before configuration Secret creation. Workstation, A and isolated browser trust are separate clients.
 
 ## Selected test objectives
 
-The complete reference selection includes the **full reference qualification** below. Keep every case unless a new scope is explicitly agreed; execution still requires the resource and interruption authorization above. These tests are separate from ordinary creation and ordinary recovery:
+The full reference qualification covers the following cases. During B→C recovery, A and the provider remain available.
 
 | Case                                      | Evidence purpose / owner                                                                                                                                                                                                                                   |
 | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -66,7 +66,7 @@ The complete reference selection includes the **full reference qualification** b
 | New work and independent backup readback  | [Forgejo](recovery.md#read-new-work-from-the-subsequent-backup-on-a), [Paperless](recovery.md#read-paperless-new-work-from-the-subsequent-backup), Keycloak native acceptance: new writes occur in the selected subsequent points, not merely live storage |
 | Dependency-first activation and schedules | [Activation](recovery.md#open-the-dependency-before-its-consumer): useful ordinary access and actual new successful scheduled captures for all three applications                                                                                          |
 
-Keep test receipts, operation pauses and fixture comparisons in protected local working files, not installation inventory. Inventory retains configuration, selected artifacts, access bindings and current observations; it is not logs or workflow state. Package loaders own context/status/native operations. [Verification](verification.md) retains only explicitly consumed test fixtures and endpoint exports.
+Keep test receipts and fixture comparisons in protected local working files. [Verification](verification.md) provides the test fixtures and endpoint exports.
 
 ## Cleanup
 
@@ -76,12 +76,4 @@ Remove only inspected run-owned service DNS records and Certificate resources; k
 
 ## Qualification
 
-Historical evidence is preserved at [revision `bc66f89fa0522c2e36a89a2b4351cd5a5ada9f6c`](https://github.com/bartlapp/bartl-app/tree/bc66f89fa0522c2e36a89a2b4351cd5a5ada9f6c/docs/reference-installation), not rewritten as evidence for these profiles:
-
-- [November 29 stable composition](https://github.com/bartlapp/bartl-app/blob/bc66f89fa0522c2e36a89a2b4351cd5a5ada9f6c/docs/reference-installation/README.md#november-29-stable-composition): complete synthetic planned B→C retirement, including lifecycle, retained reinstalls, content readback and schedules; same-release reconstruction, not upgrade evidence.
-- [Selected prerelease baseline](https://github.com/bartlapp/bartl-app/blob/bc66f89fa0522c2e36a89a2b4351cd5a5ada9f6c/docs/reference-installation/README.md#selected-prerelease-baseline): artifact-acquisition checks and the then-observed stable-delivery blocker, not runtime qualification.
-- [November 25–26 staging profile](https://github.com/bartlapp/bartl-app/blob/bc66f89fa0522c2e36a89a2b4351cd5a5ada9f6c/docs/reference-installation/README.md#november-2526-staging-profile): corrective-repeat staging composition, including the recorded native transitions; not an uninterrupted execution/RTO measurement.
-- [Prior production-CA run](https://github.com/bartlapp/bartl-app/blob/bc66f89fa0522c2e36a89a2b4351cd5a5ada9f6c/docs/reference-installation/README.md#prior-production-ca-run): planned recovery with production certificates, not staging-trust evidence.
-- [Historical version evidence](https://github.com/bartlapp/bartl-app/blob/bc66f89fa0522c2e36a89a2b4351cd5a5ada9f6c/docs/reference-installation/README.md#historical-version-evidence): earlier source-only result and Keycloak 0.7.0 session-reset failure; target acceptance/consumer reconstruction/activation were not reached. Earlier artifact identities retain their original scope.
-
-These records do not qualify the edited procedure, later artifacts or hosting.de replacement. A and the provider remained available; provider-loss recovery, automatic failover, interrupted activation, returning-source injection and production capacity/RTO are not established. Package standalone/native-transition evidence remains with its original release records. No live qualification has been performed by this documentation change.
+[Historical qualification results and artifact versions](https://github.com/bartlapp/bartl-app/blob/bc66f89fa0522c2e36a89a2b4351cd5a5ada9f6c/docs/reference-installation/README.md#qualification).

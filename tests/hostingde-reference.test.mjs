@@ -19,8 +19,6 @@ test('profiles choose inputs and enter the ordinary public owners without a para
   assert.match(reference, /## Independent single service/);
   assert.match(reference, /## Composed services/);
   assert.match(reference, /operator-workstation\.md#add-a-service/);
-  assert.match(reference, /matching release README/);
-  assert.match(reference, /Never pre-create those entries/);
   assert.equal(blocks(reference).length, 0, 'profile choices must not become an installer');
   for (const [repo, anchor] of [
     ['restic', 'prerequisites-and-release'], ['keycloak', 'install-a-new-deployment'],
@@ -32,16 +30,13 @@ test('profiles choose inputs and enter the ordinary public owners without a para
   assert.doesNotMatch(Object.values(chapters).join('\n'), /\]\((?:applications|forgejo)\.md/);
 });
 
-test('composed placement and unique selected inputs remain explicit without implied resource approval', () => {
+test('composed placement and unique selected inputs remain explicit', () => {
   for (const input of ['cluster-1', 'cluster-2', 'cluster-3', 'vm-1', 'vm-2', 'vm-3',
     'keycloak-blue', '30222', '25Gi', '10Gi/5Gi/1Gi/20Gi', 'reference-admin@example.invalid',
     'KC_DEPLOYMENT=keycloak', 'REPOSITORY_NAME=paperless', 'CONSUMER_DIR=', 'Europe/Berlin']) {
     assert.ok(reference.includes(input), input);
   }
-  assert.match(reference, /C is unnecessary/);
   assert.match(reference, /needed only for recovery qualification/);
-  assert.match(reference, /this document grants none and supplies no default approval/);
-  assert.match(reference, /not production defaults/);
   assert.match(reference, /resolved\.backup\.bindings\.keycloak=\{endpoint: restic, repository:/);
   assert.match(reference, /Never additionally set a direct URL on those composed bindings/);
 });
@@ -51,7 +46,6 @@ test('hosting.de stays the selected native DNS interface, separate from runtime 
   assert.match(reference, /separately authorized service-DNS administration, never the cert-manager runtime key/);
   assert.match(reference, /provider-neutral \*\*Prepare DNS\*\* verification\/retention block/);
   assert.match(reference, /verified `operations\.dns\[KC_HOST\]` binding/);
-  assert.match(reference, /does not establish current hosting\.de issuance\/renewal qualification/);
   assert.match(reference, /base-k3s\/blob\/main\/docs\/k3s\.md#check-renewal-and-endpoint-adoption/);
   assert.match(recovery, /change \*\*only its address to C\*\*, preserving its current TTL and record identity/);
   assert.match(recovery, /If it already points to C, skip mutation/);
@@ -115,17 +109,10 @@ test('only explicitly consumed qualification clients, identity comparisons and a
   assert.doesNotMatch(verification + recovery, /--insecure|--no-check-certificate|--ignore-certificate-errors/);
 });
 
-test('historical scopes remain pinned, without requalifying the edited profiles', () => {
+test('historical results link to the preserved evidence revision', () => {
   const historical = reference.split('## Qualification\n')[1];
   const revision = 'bc66f89fa0522c2e36a89a2b4351cd5a5ada9f6c';
-  for (const anchor of ['november-29-stable-composition', 'selected-prerelease-baseline',
-    'november-2526-staging-profile', 'prior-production-ca-run', 'historical-version-evidence']) {
-    assert.ok(historical.includes(`/blob/${revision}/docs/reference-installation/README.md#${anchor}`), anchor);
-  }
-  assert.match(historical, /0\.7\.0 session-reset failure/);
-  assert.match(historical, /target acceptance\/consumer reconstruction\/activation were not reached/);
-  assert.match(historical, /No live qualification has been performed by this documentation change/);
-  assert.match(historical, /provider-loss recovery, automatic failover, interrupted activation, returning-source injection/);
+  assert.ok(historical.includes(`/blob/${revision}/docs/reference-installation/README.md#qualification`));
 });
 
 test('reference qualification shell blocks parse without executing live operations', () => {
