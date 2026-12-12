@@ -225,7 +225,7 @@ Run the [validator](../README.md#validate-an-installation-record); invalid owner
 
 ### Generate a genuinely new secret
 
-Only for a new credential, after declaring and validating its binding above. Recovered history always uses its retained encryption key. Read the selected entry from the binding, not a directory convention. Generate 32 random bytes as 64 hex characters directly into native `pass` encryption, without a plaintext file or trailing newline:
+Only for a new credential, after declaring and validating its binding above. Recovered history always uses its retained encryption key. Read the selected entry from the binding, not a directory convention. `SECRET_FORMAT` defaults to `hex` (64 lowercase hex characters); callers requiring unpadded base64url select `base64url` (43 characters). Both encode exactly 32 random bytes, without a plaintext file or trailing newline:
 
 ```bash
 set +x
@@ -237,15 +237,51 @@ test ! -e "$PASSWORD_STORE_DIR/$ENTRY.gpg" && test ! -L "$PASSWORD_STORE_DIR/$EN
 # Check explicitly: native pass may accept overwrite prompts on piped input.
 (
   unset NEW_SECRET
-  NEW_SECRET=$(openssl rand -hex 32) || exit 1
+  case "${SECRET_FORMAT:-hex}" in
+    hex)
+      NEW_SECRET=$(openssl rand -hex 32) || exit 1
+      [[ "$NEW_SECRET" =~ ^[0-9a-f]{64}$ ]] || exit 1
+      ;;
+    base64url)
+      NEW_SECRET=$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n') || exit 1
+      [[ "$NEW_SECRET" =~ ^[A-Za-z0-9_-]{43}$ ]] || exit 1
+      ;;
+    *) exit 1 ;;
+  esac
   trap 'unset NEW_SECRET' EXIT
-  [[ "$NEW_SECRET" =~ ^[0-9a-f]{64}$ ]] || exit 1
   printf '%s' "$NEW_SECRET" | pass insert --multiline "$ENTRY" > /dev/null
   pass show "$ENTRY" | cmp -s <(printf '%s' "$NEW_SECRET") -
 )
 ```
 
 Failed generation or decryption blocks use. Retain the encrypted entry and binding before [retrieving the selected input](#retrieve-protected-inputs) into its declared working file. Do not retry by overwriting an existing entry; retrieve it or resolve the conflicting selection. Do not generate deterministic usernames, certificates or externally supplied values.
+
+### Retain a supplied secret
+
+Use the already declared and validated `INPUT_ID` binding for a value returned by a native provider command, such as Keycloak's actual OIDC client secret. The calling package preselects the same six `INPUT_*` binding variables, skips the generic selection prompts, and binds before fetching. With tracing disabled, **unset `INPUT_VALUE` before assignment** to remove any inherited export attribute, then assign the provider result to the unexported shell variable. Do not generate a substitute, export the value, pass it as an external command argument, print it or require a persistent plaintext staging file. Shell variables cannot retain NUL bytes; command substitution strips trailing newlines, so the provider's extraction command must return the credential string, not an arbitrary binary file.
+
+After the caller sets `INPUT_VALUE`, run:
+
+```bash
+set +x
+set -euo pipefail
+test "${INPUT_VALUE+x}" = x && test -n "$INPUT_VALUE"
+export -n INPUT_VALUE
+ENTRY=$(INPUT="$INPUT_ID" yq -er '.protectedInputs[strenv(INPUT)].credential.passEntry' "$VALUES")
+STORE=$(yq -er '.credentials.passStore' "$VALUES")
+test "$PASSWORD_STORE_DIR" = "$(dirname "$WORK_DIR")/$STORE"
+test ! -L "$PASSWORD_STORE_DIR/$ENTRY.gpg"
+if [ -e "$PASSWORD_STORE_DIR/$ENTRY.gpg" ]; then
+  # Existing custody must match; failed decryption or mismatch never rotates it.
+  pass show "$ENTRY" | cmp -s <(printf '%s' "$INPUT_VALUE") -
+else
+  printf '%s' "$INPUT_VALUE" | pass insert --multiline "$ENTRY" > /dev/null
+  pass show "$ENTRY" | cmp -s <(printf '%s' "$INPUT_VALUE") -
+fi
+unset INPUT_VALUE
+```
+
+Unset `INPUT_VALUE` after a failed attempt too, before resolving the failure. Only successful exact readback permits [retrieval](#retrieve-protected-inputs) into the consumer's declared runtime working file. File import below and standalone operation without `pass` remain separate supported paths.
 
 ### Import an existing protected file
 
