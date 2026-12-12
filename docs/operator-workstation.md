@@ -110,6 +110,7 @@ Install only the dependencies needed by the selected access path.
 | kubectl                                                  | Prepare access files and operate Kubernetes                           | Within one minor version of the target API server                                                              |
 | kubectx, kubens and fzf                                  | Select interactive Kubernetes context and namespace                   | For interactive public-profile access; native selectors with fuzzy selection                                   |
 | Helm                                                     | Install and operate application packages                              | Helm 4.x, minimum supported version 4.3.0; select 4.3.2 for new workstation installations                      |
+| [cmctl](https://cert-manager.io/docs/reference/cmctl/)   | Administer cert-manager and request certificate renewal               | For cert-manager administration and deliberate renewal tests, including the full ACME reference qualification  |
 | OpenSSL / LibreSSL                                       | Generate credentials and inspect certificates                         | `rand -hex`, `x509` and `crl2pkcs7`                                                                            |
 | hcloud                                                   | Hetzner project operations                                            | Only when creating or administering Hetzner resources                                                          |
 | curl and dig                                             | HTTPS client calls and DNS checks                                     | Common package procedures; DNS administration uses the selected provider's interface                           |
@@ -125,6 +126,8 @@ brew install bash direnv yq jq kubernetes-cli
 This command does not pin versions. Select [Helm 4.3.2](https://github.com/helm/helm/releases/tag/v4.3.2) and a [kubectl version compatible with the target cluster](https://kubernetes.io/docs/tasks/tools/) explicitly. macOS supplies SSH, curl, dig and LibreSSL. On Linux, use distribution packages where they meet the requirements, otherwise use official release binaries.
 
 For Git-backed operations, install Git (`brew install git`) and check `git --version`; for SSH connections, check `ssh -V`. For Hetzner resource operations, install `hcloud` (`brew install hcloud`). For a `pass` store, install `pass`, GnuPG and a usable pinentry (`brew install pass gnupg pinentry-mac` on macOS).
+
+For cert-manager administration and renewal tests, install `cmctl` once through the workstation's existing package management (`brew install cmctl` on Homebrew), then run the [client checks](#cert-manager-administration-and-renewal-tests). On a declaratively managed workstation, add it to that configuration rather than a separate Bartl tools directory. Ordinary automatic renewal is performed by cert-manager in the cluster and does not require this workstation client.
 
 For interactive public-profile access, install `kubectx` (which includes `kubens`) and `fzf` (`brew install kubectx fzf` on macOS). Configure the following once in the interactive Bash startup (`~/.bashrc`, also sourced by `~/.bash_profile` for login Bash). For pass-backed access, configure `GNUPGHOME` there to the actual authorized keyring selected below. The shell identifier must be initialized before the normal direnv hook:
 
@@ -268,6 +271,18 @@ printf 'name: workstation-check\n' | yq -o=json '.' | jq -e '.name == "workstati
 Verify the displayed yq implementation and major version, Helm version and kubectl compatibility against the tool requirements.
 
 For interactive public-profile access, also check `command -v kubectx`, `command -v kubens` and `command -v fzf`, then perform [daily context selection and API checks](#daily-operation).
+
+#### cert-manager administration and renewal tests
+
+Before a qualification run that includes certificate renewal, or before using cert-manager's administrative CLI:
+
+```bash
+command -v cmctl || exit 1
+cmctl version --client
+cmctl renew --help
+```
+
+These checks do not contact a cluster or request renewal.
 
 #### Hetzner operations
 
