@@ -52,6 +52,11 @@ function passFixture(t) {
   mkdirSync(store);
   mkdirSync(bin);
   writeFileSync(join(bin, 'pass'), `#!/bin/bash
+if [ "$1" = insert ]; then
+  mkdir -p "$PASSWORD_STORE_DIR/$(dirname "$3")"
+  cat > "$PASSWORD_STORE_DIR/$3.gpg"
+  exit 0
+fi
 [ "$1" = show ] || exit 2
 if [ "$2" = "$FAIL_ENTRY" ]; then
   printf 'synthetic partial plaintext'
@@ -325,17 +330,20 @@ test('reference runs reuse workstation trust without modifying it and refuse mis
 
 test('binding producer preserves matching inventory and refuses conflicts or unknown owners', t => {
   const path = temporary(t);
-  const values = join(path, 'installation.yaml');
-  const file = join(path, 'protected/password');
+  const work = join(path, 'installation');
+  const store = join(path, 'store');
+  mkdirSync(store);
+  const values = join(work, 'installation.yaml');
+  const file = join(work, 'protected/password');
   put(file, 'synthetic secret');
   const binding = { owner: { kind: 'service', id: 'keycloak' }, purpose: 'Administrator password',
     credential: { passEntry: 'chosen/admin' }, destination: { file: 'protected/password' } };
-  const script = blocks('Retain a protected input')[0];
+  const script = blocks('Retain a protected input').slice(0, 2).join('\n');
   const execute = (owner = 'keycloak') => spawnSync('bash', ['-c', script], {
-    env: { ...process.env, WORK_DIR: path, VALUES: values }, encoding: 'utf8',
+    env: { ...process.env, WORK_DIR: work, VALUES: values, PASSWORD_STORE_DIR: store }, encoding: 'utf8',
     input: ['admin', 'service', owner, 'Administrator password', 'chosen/admin', file, ''].join('\n'),
   });
-  const initial = { services: { keycloak: {} }, unrelated: 'preserve' };
+  const initial = { credentials: { passStore: 'store' }, services: { keycloak: {} }, unrelated: 'preserve' };
   put(values, JSON.stringify(initial));
   success(execute());
   const readInventory = () => {
@@ -344,11 +352,28 @@ test('binding producer preserves matching inventory and refuses conflicts or unk
     return JSON.parse(result.stdout);
   };
   assert.deepEqual(readInventory(), { ...initial, protectedInputs: { admin: binding } });
+  const repeated = spawnSync('bash', ['-c', `${script}\n${script}`], {
+    env: { ...process.env, WORK_DIR: work, VALUES: values, PASSWORD_STORE_DIR: store }, encoding: 'utf8',
+    input: [
+      'admin', 'service', 'keycloak', 'Administrator password', 'chosen/admin', file,
+      'second', 'service', 'keycloak', 'Another purpose', 'chosen/second', join(work, 'protected/second'), '',
+    ].join('\n'),
+  });
+  success(repeated);
+  assert.equal(readInventory().protectedInputs.second.credential.passEntry, 'chosen/second');
+  assert.equal(readInventory().protectedInputs.admin.credential.passEntry, 'chosen/admin');
   const retained = { ...initial, protectedInputs: { admin: { ...binding,
     consumers: [{ kind: 'service', id: 'keycloak' }] } } };
   put(values, JSON.stringify(retained));
   success(execute());
   assert.deepEqual(readInventory(), retained);
+  rmSync(file);
+  success(execute());
+  assert.deepEqual(readInventory(), retained, 'binding can precede its plaintext working copy');
+  rmSync(dirname(file), { recursive: true });
+  symlinkSync(join(path, 'outside'), dirname(file));
+  assert.notEqual(execute().status, 0, 'symlinked parent is refused');
+  rmSync(dirname(file));
   const before = readFileSync(values, 'utf8');
   assert.notEqual(execute('missing').status, 0);
   assert.equal(readFileSync(values, 'utf8'), before);
@@ -356,6 +381,87 @@ test('binding producer preserves matching inventory and refuses conflicts or unk
   put(values, JSON.stringify(retained));
   assert.notEqual(execute().status, 0);
   assert.deepEqual(readInventory(), retained);
+});
+
+test('new secret custody refuses native overwrite, verifies decryption and retrieves exact bytes', t => {
+  const { path, store, env } = passFixture(t);
+  const work = join(path, 'installation');
+  const values = join(work, 'installation.yaml');
+  const file = join(work, 'protected/password');
+  put(values, JSON.stringify({ credentials: { passStore: 'store' },
+    protectedInputs: { chosen: { credential: { passEntry: 'explicit/secret' },
+      destination: { file: 'protected/password' } } } }));
+  const bin = join(path, 'bin');
+  put(join(bin, 'openssl'), '#!/bin/bash\nif [ -n "${BAD_RANDOM:-}" ]; then printf "%s" "$BAD_RANDOM"; else printf "%064d\\n" 7; fi\nexit "${FAIL_GENERATOR:-0}"\n');
+  put(join(bin, 'pass'), `#!/bin/bash
+if [ "$1" = insert ]; then
+  # Deliberately overwrites if called, like native pass with non-TTY stdin.
+  mkdir -p "$PASSWORD_STORE_DIR/$(dirname "$3")"
+  cat > "$PASSWORD_STORE_DIR/$3.gpg"
+  exit "\${FAIL_INSERT:-0}"
+fi
+[ "$1" = show ] || exit 2
+if [ -n "\${MISMATCH:-}" ]; then printf 'wrong retained bytes'; else cat "$PASSWORD_STORE_DIR/$2.gpg"; fi
+exit "\${FAIL_DECRYPT:-0}"
+`);
+  run('chmod 700 "$BIN/openssl" "$BIN/pass"', { BIN: bin });
+  const selected = { ...env, WORK_DIR: work, VALUES: values, INPUT_ID: 'chosen' };
+  const generate = blocks('Generate a genuinely new secret')[0];
+  const created = run(generate, selected);
+  success(created);
+  assert.equal(created.stdout, '');
+  const bytes = readFileSync(join(store, 'explicit/secret.gpg'));
+  assert.equal(bytes.length, 64);
+  assert.match(bytes.toString(), /^[0-9a-f]{64}$/);
+  assert.notEqual(run(generate, selected).status, 0);
+  assert.deepEqual(readFileSync(join(store, 'explicit/secret.gpg')), bytes);
+  const retrieve = blocks('Retrieve protected inputs')[3];
+  success(run(retrieve, { ...selected, ENTRY: 'explicit/secret', FILE: file }));
+  assert.deepEqual(readFileSync(file), bytes);
+  assert.equal(statSync(file).mode & 0o777, 0o600);
+  rmSync(join(store, 'explicit/secret.gpg'));
+  assert.notEqual(run(generate, { ...selected, FAIL_GENERATOR: '1' }).status, 0);
+  assert.equal(existsSync(join(store, 'explicit/secret.gpg')), false, 'failed producer never calls pass');
+  for (const bad of ['short', 'f'.repeat(63), 'g'.repeat(64), `${'f'.repeat(64)}extra`]) {
+    assert.notEqual(run(generate, { ...selected, BAD_RANDOM: bad }).status, 0);
+    assert.equal(existsSync(join(store, 'explicit/secret.gpg')), false, 'malformed producer output never reaches pass');
+  }
+  assert.notEqual(run(generate, { ...selected, FAIL_INSERT: '1' }).status, 0);
+  rmSync(join(store, 'explicit/secret.gpg'));
+  const failed = run(generate, { ...selected, FAIL_DECRYPT: '1' });
+  assert.notEqual(failed.status, 0);
+  assert.equal(failed.stdout, '');
+  rmSync(join(store, 'explicit/secret.gpg'));
+  assert.notEqual(run(generate, { ...selected, MISMATCH: '1' }).status, 0);
+  rmSync(join(store, 'explicit/secret.gpg'));
+  symlinkSync(join(path, 'absent'), join(store, 'explicit/secret.gpg'));
+  assert.notEqual(run(generate, selected).status, 0);
+  assert.notEqual(run(generate, { ...selected, PASSWORD_STORE_DIR: path }).status, 0);
+});
+
+test('supplied input import keeps exact bytes and refuses differing custody or failed decryption', t => {
+  const { path, store, env } = passFixture(t);
+  const work = join(path, 'installation');
+  const values = join(work, 'installation.yaml');
+  const file = join(work, 'supplied/password');
+  put(file, 'externally supplied bytes without newline');
+  put(values, JSON.stringify({ credentials: { passStore: 'store' },
+    protectedInputs: { supplied: { credential: { passEntry: 'external/chosen' },
+      destination: { file: 'supplied/password' } } } }));
+  const selected = { ...env, VALUES: values, WORK_DIR: work, INPUT_ID: 'supplied' };
+  const script = blocks('Import an existing protected file')[0];
+  const first = run(script, selected);
+  success(first);
+  assert.equal(first.stdout, '');
+  const encrypted = join(store, 'external/chosen.gpg');
+  assert.deepEqual(readFileSync(encrypted), readFileSync(file));
+  success(run(script, selected));
+  const before = readFileSync(encrypted);
+  put(file, 'different externally supplied value');
+  assert.notEqual(run(script, selected).status, 0);
+  assert.deepEqual(readFileSync(encrypted), before);
+  put(file, before);
+  assert.notEqual(run(script, { ...selected, FAIL_ENTRY: 'external/chosen' }).status, 0);
 });
 
 test('file retrieval is private, silent, refuses overwrites and cleans partial decryption', t => {
@@ -371,6 +477,9 @@ test('file retrieval is private, silent, refuses overwrites and cleans partial d
   assert.equal(result.stdout, '');
   assert.equal(readFileSync(file, 'utf8'), 'synthetic credential\n');
   assert.equal(statSync(file).mode & 0o777, 0o600);
+  const reused = run(script, selected);
+  success(reused);
+  assert.equal(reused.stdout, '', 'matching working copy is verified and reused silently');
   put(join(store, 'credentials/admin.gpg'), 'different synthetic value');
   assert.notEqual(run(script, selected).status, 0);
   assert.equal(readFileSync(file, 'utf8'), 'synthetic credential\n');
@@ -381,6 +490,91 @@ test('file retrieval is private, silent, refuses overwrites and cleans partial d
   assert.deepEqual(readdirSync(dirname(file)), []);
   symlinkSync(join(path, 'absent'), file);
   assert.notEqual(run(script, selected).status, 0);
+});
+
+test('complete-set retrieval verifies existing repository inputs and reconstructs only absent inputs', t => {
+  const { path, store, env } = passFixture(t);
+  const work = join(path, 'installation');
+  const values = join(work, 'installation.yaml');
+  const protectedInputs = {};
+  const names = ['alpha-password', 'alpha-rest-password', 'beta-password', 'beta-rest-password'];
+  for (const name of names) {
+    protectedInputs[name] = { owner: { kind: 'service', id: 'backup' }, purpose: name,
+      credential: { passEntry: `explicit/${name}` }, destination: { file: `protected/${name}` } };
+    put(join(store, `explicit/${name}.gpg`), `retained-${name}`);
+    if (name.startsWith('alpha-')) put(join(work, `protected/${name}`), `retained-${name}`);
+  }
+  put(values, JSON.stringify({ credentials: { passStore: 'store' }, protectedInputs }));
+  const complete = blocks('Retrieve protected inputs')[0];
+  const resolveSource = blocks('Retrieve protected inputs')[2];
+  const retrieve = blocks('Retrieve protected inputs')[3];
+  const script = `REQUIRED_INPUTS=(${names.join(' ')})\n${complete}\nfor INPUT in "\${REQUIRED_INPUTS[@]}"; do\n${resolveSource}\n${retrieve}\ndone`;
+  const selected = { ...env, VALUES: values, WORK_DIR: work };
+  const result = run(script, selected);
+  success(result);
+  assert.equal(result.stdout, '');
+  for (const name of names) assert.equal(readFileSync(join(work, `protected/${name}`), 'utf8'), `retained-${name}`);
+  success(run(script, selected), 'a resumed operation reuses the whole verified set');
+  put(join(work, 'protected/alpha-rest-password'), 'unapproved replacement');
+  assert.notEqual(run(script, selected).status, 0, 'differing existing credentials block use');
+});
+
+test('Restic bindings validate through creation, destination replacement and subsequent transport rotation', t => {
+  const { path, store, env } = passFixture(t);
+  const work = join(path, 'installation');
+  const values = join(work, 'installation.yaml');
+  const source = join(work, 'clusters/first/applications/backup');
+  const target = join(work, 'clusters/second/applications/backup/deployments/replacement');
+  mkdirSync(source, { recursive: true });
+  mkdirSync(target, { recursive: true });
+  put(values, JSON.stringify({ schemaVersion: 1, customer: 'acme', installation: 'production',
+    credentials: { passStore: 'store' }, services: { backup: { repositories: [{ name: 'alpha' }] }, app: {} } }));
+  const restic = readFileSync(join(root, '..', 'bartl-restic/README.md'), 'utf8');
+  const packageBlock = (heading, marker) => {
+    const text = restic.split(`### ${heading}\n`)[1]?.split('\n### ')[0];
+    const matches = [...(text ?? '').matchAll(/```bash\n([\s\S]*?)```/g)].map(m => m[1]).filter(s => s.includes(marker));
+    assert.equal(matches.length, 1, `${heading}: one executable block containing ${marker}`);
+    return matches[0];
+  };
+  const select = packageBlock('Prepare repository inputs', 'INPUT_ID=');
+  const bind = blocks('Retain a protected input')[1];
+  const selected = { ...env, WORK_DIR: work, VALUES: values, INSTANCE: 'backup', REPOSITORY: 'alpha', INSTALL_DIR: source };
+  for (const key of ['password', 'restPassword']) {
+    success(run(`${select}\nINPUT_ENTRY="explicit/$INPUT_SUFFIX"\n${bind}`, { ...selected, INPUT_KEY: key }));
+  }
+  const readRecord = () => {
+    const result = run('yq -o=json \'.\' "$VALUES"', { VALUES: values });
+    success(result);
+    return JSON.parse(result.stdout);
+  };
+  const validate = () => assert.deepEqual(validateInstallation(readRecord()), { valid: true, errors: [] });
+  validate();
+  let record = readRecord();
+  assert.deepEqual(Object.keys(record.protectedInputs).sort(), ['backup-alpha-password', 'backup-alpha-rest-password']);
+  const transport = record.protectedInputs['backup-alpha-rest-password'];
+  assert.ok(transport.destination.file.endsWith('/restPassword'), 'native filename keeps its required case');
+  transport.consumers = [{ kind: 'service', id: 'app' }];
+  put(values, JSON.stringify(record));
+  const before = structuredClone(record.protectedInputs);
+  const rebind = packageBlock('Retarget retained input destinations', 'INPUT_DESTINATION=');
+  success(run(rebind, { ...selected, INSTALL_DIR: target }));
+  validate();
+  record = readRecord();
+  for (const [id, input] of Object.entries(record.protectedInputs)) {
+    assert.deepEqual({ ...input, destination: before[id].destination }, before[id], 'rebind preserves encrypted source, owner and consumers');
+    assert.ok(input.destination.file.startsWith(`${target.slice(work.length + 1)}/`));
+  }
+  const rotate = packageBlock('Change a transport password', 'PREVIOUS_ENTRY=');
+  success(spawnSync('bash', ['-c', `${select}\n${rotate}\n${bind}`], {
+    env: { ...process.env, ...selected, INSTALL_DIR: target, INPUT_KEY: 'restPassword' },
+    encoding: 'utf8', input: 'explicit/rotated-transport\n',
+  }));
+  validate();
+  record = readRecord();
+  assert.equal(record.protectedInputs['backup-alpha-rest-password'].credential.passEntry, 'explicit/rotated-transport');
+  assert.deepEqual(record.protectedInputs['backup-alpha-rest-password'].consumers, transport.consumers);
+  assert.equal(record.protectedInputs['backup-alpha-password'].credential.passEntry, 'explicit/password');
+  assert.equal(readdirSync(store).length, 0, 'selection, replacement rebinding and rotation reference changes never generate credentials');
 });
 
 test('required operation bindings fail missing inputs before retrieval, without directory discovery', t => {

@@ -162,9 +162,9 @@ For standalone operation without Git/`pass`, retain the supplied record, reviewe
 
 ## Retain a protected input
 
-Run the package's input-preparation procedure, stopping before resource changes use those inputs. Retain its required files below; provider/cluster credentials stay at their canonical owners and public CA bundles belong in `certificateAuthorities`.
+Declare the package's complete required input set before preparing credentials or changing resources. Provider/cluster credentials stay at their canonical owners and public CA bundles belong in `certificateAuthorities`. Bind genuinely new secrets before generating them; import externally supplied files without replacing their values.
 
-In the installation's direnv-hooked Bash, choose the binding, existing owner, purpose, pass entry and existing file. First confirm approved recipients and usable decryption with the [selected store/keyring](operator-workstation.md#select-the-operating-identity):
+In the installation's direnv-hooked Bash, select the binding, existing owner, purpose, explicit pass entry and absolute working-file destination. The file may be absent. First confirm approved recipients and usable decryption with the [selected store/keyring](operator-workstation.md#select-the-operating-identity). For each input selected directly here, run the following selection block afresh. If the calling package supplies all six `INPUT_*` variables, skip this selection block and continue with binding validation below:
 
 ```bash
 set +x
@@ -174,7 +174,14 @@ read -r -p 'Owner kind (provider, vm, cluster, service, deployment): ' INPUT_OWN
 read -r -p 'Existing owner ID: ' INPUT_OWNER_ID
 read -r -p 'Purpose: ' INPUT_PURPOSE
 read -r -p 'Pass entry (without .gpg): ' INPUT_ENTRY
-read -r -p 'Existing protected file (absolute path): ' INPUT_FILE
+read -r -p 'Protected working file (absolute path, may be absent): ' INPUT_FILE
+```
+
+Validate the selected binding and retain it before generating or importing its credential:
+
+```bash
+set +x
+set -euo pipefail
 test -n "$INPUT_ID" && test -n "$INPUT_PURPOSE" && test -n "$INPUT_ENTRY" || exit 1
 OWNER_SECTION=$(jq -nr --arg kind "$INPUT_OWNER_KIND" \
   '{provider:"providers",vm:"vms",cluster:"clusters",service:"services",deployment:"deployments"}[$kind] // empty')
@@ -182,7 +189,24 @@ test -n "$OWNER_SECTION"
 yq -o=json '.' "$VALUES" | jq -e --arg section "$OWNER_SECTION" \
   --arg id "$INPUT_OWNER_ID" '.[$section] | has($id)' >/dev/null
 case "$INPUT_FILE" in "$WORK_DIR"/*) ;; *) exit 1 ;; esac
-test -f "$INPUT_FILE" && test ! -L "$INPUT_FILE" || exit 1
+case "/${INPUT_FILE#"$WORK_DIR"/}/" in */../*|*/./*|*//*) exit 1 ;; esac
+case "$INPUT_ENTRY" in /*|*/|*.gpg|'') exit 1 ;; esac
+case "/$INPUT_ENTRY/" in */../*|*/./*|*//*) exit 1 ;; esac
+test ! -L "$INPUT_FILE"
+if [ -e "$INPUT_FILE" ]; then test -f "$INPUT_FILE"; fi
+PARENT=$(dirname "$INPUT_FILE")
+while [ "$PARENT" != "$WORK_DIR" ]; do
+  test "$PARENT" != / && test ! -L "$PARENT" || exit 1
+  PARENT=$(dirname "$PARENT")
+done
+STORE=$(yq -er '.credentials.passStore' "$VALUES")
+test "$PASSWORD_STORE_DIR" = "$(dirname "$WORK_DIR")/$STORE"
+test -d "$PASSWORD_STORE_DIR" && test ! -L "$PASSWORD_STORE_DIR" || exit 1
+PARENT=$(dirname "$PASSWORD_STORE_DIR/$INPUT_ENTRY")
+while [ "$PARENT" != "$PASSWORD_STORE_DIR" ]; do
+  test "$PARENT" != / && test ! -L "$PARENT" || exit 1
+  PARENT=$(dirname "$PARENT")
+done
 export INPUT_ID INPUT_BINDING
 INPUT_BINDING=$(jq -nc --arg kind "$INPUT_OWNER_KIND" --arg id "$INPUT_OWNER_ID" \
   --arg purpose "$INPUT_PURPOSE" --arg entry "$INPUT_ENTRY" \
@@ -198,6 +222,32 @@ unset INPUT_BINDING
 ```
 
 Run the [validator](../README.md#validate-an-installation-record); invalid owners, paths or references block retention/use. Add `consumers` only for actual additional users. Repeat for the package's required inputs, not every file in a directory.
+
+### Generate a genuinely new secret
+
+Only for a new credential, after declaring and validating its binding above. Recovered history always uses its retained encryption key. Read the selected entry from the binding, not a directory convention. Generate 32 random bytes as 64 hex characters directly into native `pass` encryption, without a plaintext file or trailing newline:
+
+```bash
+set +x
+set -euo pipefail
+ENTRY=$(INPUT="$INPUT_ID" yq -er '.protectedInputs[strenv(INPUT)].credential.passEntry' "$VALUES")
+STORE=$(yq -er '.credentials.passStore' "$VALUES")
+test "$PASSWORD_STORE_DIR" = "$(dirname "$WORK_DIR")/$STORE"
+test ! -e "$PASSWORD_STORE_DIR/$ENTRY.gpg" && test ! -L "$PASSWORD_STORE_DIR/$ENTRY.gpg" || exit 1
+# Check explicitly: native pass may accept overwrite prompts on piped input.
+(
+  unset NEW_SECRET
+  NEW_SECRET=$(openssl rand -hex 32) || exit 1
+  trap 'unset NEW_SECRET' EXIT
+  [[ "$NEW_SECRET" =~ ^[0-9a-f]{64}$ ]] || exit 1
+  printf '%s' "$NEW_SECRET" | pass insert --multiline "$ENTRY" > /dev/null
+  pass show "$ENTRY" | cmp -s <(printf '%s' "$NEW_SECRET") -
+)
+```
+
+Failed generation or decryption blocks use. Retain the encrypted entry and binding before [retrieving the selected input](#retrieve-protected-inputs) into its declared working file. Do not retry by overwriting an existing entry; retrieve it or resolve the conflicting selection. Do not generate deterministic usernames, certificates or externally supplied values.
+
+### Import an existing protected file
 
 For a file-destination binding whose protected working file already exists:
 
@@ -237,7 +287,9 @@ Run the [read-only validator](../README.md#validate-an-installation-record) for 
 ```bash
 set +x
 set -euo pipefail
-REQUIRED_INPUTS=(keycloak-admin-username keycloak-admin-password)
+if ! declare -p REQUIRED_INPUTS >/dev/null 2>&1; then
+  REQUIRED_INPUTS=(keycloak-admin-username keycloak-admin-password)
+fi
 test "${#REQUIRED_INPUTS[@]}" -gt 0
 for INPUT in "${REQUIRED_INPUTS[@]}"; do
   export INPUT
@@ -260,7 +312,7 @@ For each required file binding, select its name as `INPUT` and read its recorded
 
 ```bash
 set -euo pipefail
-export INPUT=keycloak-admin-password
+export INPUT="${INPUT:-keycloak-admin-password}"
 ENTRY=$(yq -er '.protectedInputs[strenv(INPUT)].credential.passEntry' "$VALUES")
 RELATIVE_FILE=$(yq -er '.protectedInputs[strenv(INPUT)].destination.file' "$VALUES")
 STORE=$(yq -er '.credentials.passStore' "$VALUES")
@@ -274,15 +326,21 @@ while [ "$PARENT" != "$WORK_DIR" ]; do
 done
 ```
 
-Run this Bash block; it refuses an existing file, directory or symlink and publishes only a completed decryption:
+Run this Bash block. It verifies and reuses an existing regular file only when it matches the retained bytes, refuses directories/symlinks and publishes only a completed decryption for a missing working file:
 
 ```bash
 (
   set +x
+  set -euo pipefail
   umask 077
   test -n "$PASSWORD_STORE_DIR" && test -d "$PASSWORD_STORE_DIR" || exit 1
   test -n "$ENTRY" && test -n "$FILE" || exit 1
-  test ! -e "$FILE" && test ! -L "$FILE" || exit 1
+  test ! -L "$FILE" || exit 1
+  if [ -e "$FILE" ]; then
+    test -f "$FILE" || exit 1
+    PASSWORD_STORE_DIR="$PASSWORD_STORE_DIR" pass show "$ENTRY" | cmp -s "$FILE" - || exit 1
+    exit 0
+  fi
   mkdir -p "$(dirname "$FILE")" || exit 1
   TEMP_FILE=$(mktemp "$FILE.partial.XXXXXX") || exit 1
   trap 'rm -f "$TEMP_FILE"' EXIT
@@ -309,7 +367,7 @@ unset SECRET_VALUE
 
 Unset the destination variable after use. Bindings without destinations are administrator/recovery inputs consumed through their owning interface, not guessed working files. For file/environment credential references or standalone operation, obtain the package's declared protected inputs from their custodian rather than assuming `pass`.
 
-Continue only on success. Failed decryption leaves no partial target; existing copies need an explicit replacement/disposal decision. Verify required files through the package without printing them; leaving direnv does not delete them.
+Continue only on success. Failed decryption leaves no partial target; differing existing copies need an explicit replacement/disposal decision. Verify required files through the package without printing them; leaving direnv does not delete them.
 
 In [public-profile mode](#optional-pass-backed-public-profiles), Kubernetes invokes `pass` directly: do not decrypt ExecCredential entries into kubeconfig files. Base derives public CA trust files without secret retrieval; SSH uses ordinary known_hosts through [native setup](operator-workstation.md#native-installation-ssh).
 
