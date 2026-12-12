@@ -13,11 +13,14 @@ const recovery = read('recovery');
 const chapters = { README: reference, verification, recovery };
 const blocks = text => [...text.matchAll(/```bash\n([\s\S]*?)```/g)].map(match => match[1]);
 
-test('profiles choose inputs and enter the ordinary public owners without a parallel installer', () => {
-  assert.match(reference, /## Independent single service/);
+test('one ACME installation uses the ordinary package owners and two local repositories', () => {
+  assert.match(reference, /^# ACME reference installation$/m);
+  assert.doesNotMatch(reference, /## Independent single service|use-supplied-cluster-access/);
+  for (const input of ['customer=acme', 'installation=acme', 'dns.root=acme.fke.systems',
+    'acme-installation', 'credentials.passStore=acme-secrets']) assert.ok(reference.includes(input), input);
   assert.match(reference, /## Composed services/);
   assert.match(reference, /operator-workstation\.md#add-a-service/);
-  assert.equal(blocks(reference).length, 0, 'profile choices must not become an installer');
+  assert.equal(blocks(reference).length, 0, 'reference selection must not become a parallel installer');
   for (const [repo, anchor] of [
     ['restic', 'prerequisites-and-release'], ['keycloak', 'install-a-new-deployment'],
     ['paperless', 'select-cluster-access-and-obtain-the-release'], ['forgejo', 'supported-profile-and-release'],
@@ -34,7 +37,6 @@ test('composed placement and unique selected inputs remain explicit', () => {
     'restic', 'keycloak', 'paperless', 'forgejo', 'hosting.de']) {
     assert.ok(reference.includes(input), input);
   }
-  assert.match(reference, /needed only for recovery qualification/);
   assert.match(reference, /backup\.schedule="\*\/5 \* \* \* \*"/);
   assert.doesNotMatch(reference, /30222/);
 });

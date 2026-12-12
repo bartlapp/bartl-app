@@ -1,20 +1,16 @@
-# Reference profiles
+# ACME reference installation
 
-Install through [Add a service](../operator-workstation.md#add-a-service) using each package's matching release instructions. Use [Base](https://github.com/bartlapp/base-k3s/blob/main/README.md) for missing clusters or [register supplied cluster access](../installation-access.md#use-supplied-cluster-access).
-
-## Independent single service
-
-One selected package on one compatible cluster, with its declared external dependencies. Acceptance uses that package's useful-behavior checks.
+Use `customer=acme`, `installation=acme` and `dns.root=acme.fke.systems`. The installation has two [local sibling Git repositories](../installation-access.md#retain-local-repositories): `acme-installation` and the encrypted store `acme-secrets`, selected by `credentials.passStore=acme-secrets`. Provision the clusters below through [Base](https://github.com/bartlapp/base-k3s/blob/main/README.md), then install the services through [Add a service](../operator-workstation.md#add-a-service) using each package's matching release instructions.
 
 ## Composed services
 
 Install Restic, then Keycloak, then Paperless and Forgejo.
 
-| Placement | Cluster / machine    | Role                                                             | Host  |
-| --------- | -------------------- | ---------------------------------------------------------------- | ----- |
-| A         | `cluster-1` / `vm-1` | Restic and the synthetic test client                             | CPX32 |
-| B         | `cluster-2` / `vm-2` | Keycloak, Forgejo and Paperless                                  | CPX42 |
-| C         | `cluster-3` / `vm-3` | Independent empty target, needed only for recovery qualification | CPX42 |
+| Placement | Cluster / machine    | Role                                 | Host  |
+| --------- | -------------------- | ------------------------------------ | ----- |
+| A         | `cluster-1` / `vm-1` | Restic and the synthetic test client | CPX32 |
+| B         | `cluster-2` / `vm-2` | Keycloak, Forgejo and Paperless      | CPX42 |
+| C         | `cluster-3` / `vm-3` | Independent empty recovery target    | CPX42 |
 
 Each cluster is single-node K3s on Debian 13 amd64, hosted at Hetzner in `hel1`. Prepare A/B for service installation and C for reconstruction.
 
@@ -25,17 +21,17 @@ Each cluster is single-node K3s on Debian 13 amd64, hosted at Hetzner in `hel1`.
 | [Paperless](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#select-cluster-access-and-obtain-the-release) | B       | `paperless`                                   | `paperless` / `paperless`    | Keycloak OIDC; composed Restic repository `paperless`                      |
 | [Forgejo](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#supported-profile-and-release)                    | B       | `forgejo`                                     | `forgejo` / `forgejo`        | Keycloak OIDC; composed Restic repository `forgejo`                        |
 
-Select storage capacities through the owning package procedures. All three applications use `backup.schedule="*/5 * * * *"` and `backup.timeZone=Europe/Berlin`.
+Use the storage capacity values in the owning package procedures. All three applications use `backup.schedule="*/5 * * * *"` and `backup.timeZone=Europe/Berlin`.
 
 | Network input         | Selection                                                                                       |
 | --------------------- | ----------------------------------------------------------------------------------------------- |
-| DNS                   | Publicly delegated hosting.de zone; new service A records use TTL `300` seconds                 |
+| DNS                   | hosting.de zone `acme.fke.systems`; new service A records use TTL `300` seconds                 |
 | Source HTTPS routes   | Restic to A's ingress; Keycloak, Paperless and Forgejo to B's ingress                           |
 | Forgejo SSH admission | A only, using the hostname and port declared by Forgejo; VM SSH administration remains separate |
 
 ## Test TLS profile
 
-Use [Base DNS-01 issuance](https://github.com/bartlapp/base-k3s/blob/main/docs/k3s.md#prepare-dns-01-issuance) with `ACME_SERVER=https://acme-staging-v02.api.letsencrypt.org/directory` and the selected DNS suffix.
+Use [Base DNS-01 issuance](https://github.com/bartlapp/base-k3s/blob/main/docs/k3s.md#prepare-dns-01-issuance) with `ACME_SERVER=https://acme-staging-v02.api.letsencrypt.org/directory` and `DNS_SUFFIX=acme.fke.systems`.
 
 ### Prepare test client trust
 
@@ -63,6 +59,8 @@ Complete each package's runtime and HTTPS acceptance. Run Forgejo's Git acceptan
 ## Cleanup
 
 After all backup checks, remove reachable consumers first, then Keycloak, then Restic through their matching package procedures. B remains off until disposal. Then [dispose of the qualification clients and fixtures](verification.md#dispose-of-qualification-clients-and-fixtures) and remove the clusters through [Base removal](https://github.com/bartlapp/base-k3s/blob/main/README.md#remove-the-selected-cluster).
+
+After verifying that the installation's resources and service DNS records are removed, delete both run-owned sibling repositories: `acme-installation` at `WORK_DIR` and its encrypted `acme-secrets` store, including copies made for retrieval checks. Resolve their exact paths from `WORK_DIR` and `credentials.passStore` before deleting either repository. Save any retained nonsecret qualification results outside them first, then verify both repository paths are absent. Shared operator keys, provider access and the DNS zone remain.
 
 ## Qualification
 

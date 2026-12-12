@@ -10,7 +10,7 @@ Source of [bartl.app](https://bartl.app), with English documentation and English
 - [Installation schema](schemas/installation.schema.json): versioned shared resource structure; [resource and ownership rules](docs/how-to-bartlize.md#versioned-resource-contract) define its operating boundary.
 - [Operator manual](docs/operator-workstation.md): workstation setup, daily native commands, adding a service and finding its selected package procedure.
 - [Installation access](docs/installation-access.md): supplied-cluster registration, protected inputs, retained repositories and operator access changes.
-- [Reference profiles and qualification](docs/reference-installation/README.md): single-service and composed configurations, explicit test objectives and version-bound evidence; installation and operation use the ordinary package procedures.
+- [ACME reference installation and qualification](docs/reference-installation/README.md): one defined service composition, its qualification checks and complete teardown.
 
 Application repositories own their supported configurations, operator instructions, design and release evidence. Historical experiments do not govern current implementation.
 

@@ -592,6 +592,6 @@ After the final readback and scheduled-capture checks, retain only the artifact 
 
 1. Close the run-owned browser, SSH sessions, dedicated test shells and port forwards. Remove its isolated browser profile through the browser's profile procedure, preserving any supplied reusable template and the ordinary browser/OS trust stores.
 2. Before removing A, delete its scoped test credentials, client keys, fixture files and plaintext restore trees under `/root/bartl-reference`.
-3. On the workstation, remove run-owned `test-trust/` and temporary comparison/receipt files under `evidence/`, plus the package-local test schedule and status files named in these checks. Preserve installation configuration, protected inputs and any retained qualification results.
+3. On the workstation, remove run-owned `test-trust/` and temporary comparison/receipt files under `evidence/`, plus the package-local test schedule and status files named in these checks. Keep configuration and protected inputs until resource removal is verified; the final [installation cleanup](README.md#cleanup) then deletes both sibling repositories.
 
 Return to [installation cleanup](README.md#cleanup).
