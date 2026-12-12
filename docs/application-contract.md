@@ -6,6 +6,8 @@ This contract defines application behavior, independently usable procedures and 
 
 ## Operating standard
 
+This section is the authoritative definition of Bartl's operating standard ("Raised Bar"). Other documents link here rather than maintain separate definitions or summaries.
+
 **Minimum necessary Bartl involvement across the complete operating path.** Apply this standard to existing requirements and mechanisms as well as proposed ones, in this order:
 
 1. Does the supported operating scope require this outcome or obligation at all?
@@ -17,7 +19,15 @@ Apply this scrutiny recursively through implementation, charts, scripts and link
 
 Judge the complete path, not one component or its line count. Moving complexity between components, configuration, documentation and operator obligations is not simplification; neither is shifting necessary application-internal coordination onto the administrator. Preserve required protection and useful behavior, resolve uncertain native behavior before removing safeguards, and justify the remaining mechanism in the package design.
 
+Use the selected package's defaults unless the supported operating or qualification scope requires a concrete deviation. Explain necessary deviations at the owning configuration or procedure; package-owned overrides of upstream defaults require the same justification.
+
+Prepare required workstation tools and identities once; ordinary operation uses the prepared environment and native interfaces. Select genuine operator choices once, derive the remaining values and read retained choices when resuming.
+
+Every sentence and command in technical documentation must supply a required input, a necessary action, a verifiable expectation or a decision-relevant condition.
+
 **Greenfield scope.** Bartl has no existing customer installations requiring backward compatibility. Every new installation and replacement uses one current installation model. Do not introduce legacy layouts, compatibility branches, migration or adoption of earlier installation/controller state for hypothetical users. Supporting a different scope requires an explicit decision; existing code or documentation does not establish that requirement. Resuming the current model and reconstructing supported application data from backup do not require a second installation model.
+
+When this standard changes, review the affected implementations, procedures and checks for consistency. Qualification evidence remains bound to the assessed revisions, scope and standard; it does not certify later changes.
 
 ## Application contract and qualification
 

@@ -6,13 +6,11 @@ Turn the application-specific work a competent administrator would perform using
 
 The [application contract](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md) defines the behavior. This guide explains how to implement it, without prescribing Kubernetes or a shared runtime.
 
-Start with the contract's [operating standard](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#operating-standard): minimum necessary Bartl involvement across the complete operating path. Developers then follow the procedure below and the selected implementation's interface. Administrators start with the [Operator manual](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-workstation.md) and their selected package README. Shared procedures live in the `bartlapp` repositories and their referenced upstream documentation; actual installation values and protected inputs stay separate from shared source.
+Apply the contract's [Operating standard ("Raised Bar")](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#operating-standard) through the development procedure below and the selected implementation's interface. Administrators start with the [Operator manual](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-workstation.md) and their selected package README. Shared procedures live in the `bartlapp` repositories and their referenced upstream documentation; actual installation values and protected inputs stay separate from shared source.
 
 ## Start with one supported configuration
 
-Apply the contract's [greenfield scope](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#operating-standard): use the current installation model, not speculative compatibility paths for earlier installation layouts.
-
-Name the release, persistence, dependencies, target requirements and supported source backup/data versions. Support reconstruction and replacement on an independent target through the same reconstruction procedure used for disaster recovery. This does not require compatibility updates for old deployment resources, CRs or controller state, and it does not prohibit native migration of existing application data. Whether data is already present or restored, run the same native startup and data-upgrade procedure for the selected release. Establish the useful behavior that must survive reconstruction, covered failures, permitted interruption and data loss, and the dependencies and operating effort the team can accept. Choose the smallest native procedure meeting those limits, counting implementation, operation and maintenance. Start with a configuration someone needs, not a speculative compatibility matrix.
+Name the release, persistence, dependencies, target requirements and supported source backup/data versions. Support reconstruction and replacement on an independent target through the same reconstruction procedure used for disaster recovery. Whether data is already present or restored, run the same native startup and data-upgrade procedure for the selected release. Establish the useful behavior that must survive reconstruction, covered failures, permitted interruption and data loss, and the dependencies and operating effort the team can accept.
 
 Separate owned mutable state, derived or disposable state, immutable software and target configuration. Identify external keys and dependencies needed for recovery.
 
@@ -36,9 +34,9 @@ Review the first complete path before extending it.
 
 ## Deliver a usable package
 
-Write a direct operator walkthrough for a competent administrator. Organize each procedure around one operator task and its starting conditions, with visible native commands in execution order and the useful result to check. Keep ordinary operation separate from first-time preparation, migration and repair. Present exceptions where they apply, without making their machinery part of the normal path. Keep implementation explanations only where they change an operator's choice, action or interpretation of the result. Keep consequential safeguards; do not turn the recipe into a defensive provisioning program or hide it behind a management wrapper.
+Write a direct operator walkthrough for a competent administrator. Organize each procedure around one operator task and its starting conditions, with visible native commands in execution order and the useful result to check. Keep ordinary operation separate from first-time preparation, migration and repair. Present exceptions where they apply.
 
-Select genuine operator choices once, derive the remaining values and read retained choices when resuming. Creation is not a repair path. Name the shell and working directory, including remote-shell exits and prompt boundaries needed for context activation. Preserve unrelated installation entries.
+Name the shell and working directory, including remote-shell exits and prompt boundaries needed for context activation. Preserve unrelated installation entries. Use retained inputs when resuming rather than repeating creation.
 
 Each operation has one owning procedure. Link shared prerequisites rather than duplicate them. A handoff names its entry point, required inputs, expected outputs and continuation; the operator must not assemble fragments from unrelated sections. Package recipes remain usable without the company Customer Journey. Release, installation identity, effective configuration and protected-input references must suffice to invoke the ordinary interface.
 
