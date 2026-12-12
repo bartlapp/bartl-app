@@ -148,7 +148,22 @@ export PATH="$(brew --prefix openssl@3)/bin:$PATH"
 
 ### Verification and recovery clients
 
-Install native Restic on the host selected for manual repository inspection or file recovery; the reference qualification [uses A](reference-installation/verification.md#prepare-the-verification-client-on-a).
+Install native clients once on the operator workstation for the selected package's repository acceptance and the reference qualification's [additional fixtures and comparisons](reference-installation/verification.md#prepare-workstation-fixture-inputs). A remains the reference backup host, not a second root client.
+
+Install only the clients needed by the selected operation; the full reference uses all tools below. Use Bash 5 or later for the reference's arrays and uppercase expansion; macOS's system Bash 3.2 is insufficient. Use Restic 0.19.1, Git with Git LFS 3.x, SQLite 3 with read-only CLI support and PostgreSQL 17 client tools (`pg_restore` must read the selected Paperless dump version). Obtain native macOS arm64 distributions on Apple Silicon, not Linux amd64 binaries. On macOS, install missing tools:
+
+```bash
+brew install bash restic git git-lfs sqlite libpq@17
+export PATH="$(brew --prefix libpq@17)/bin:$(brew --prefix sqlite)/bin:$PATH"
+bash --version
+restic version
+git --version
+git lfs version
+sqlite3 --version
+pg_restore --version
+```
+
+Homebrew does not pin these versions; use an official matching distribution when its current formula differs from the selected compatible version. Start the prepared Bash explicitly (`/opt/homebrew/bin/bash` on Apple Silicon), with the normal direnv hook. Use `git lfs install --local` only in run-owned clones, not a global Git configuration change. The reference uses portable `shasum -a 256` and `base64 | tr -d '\n'`, available on macOS and Linux, rather than GNU-only command flags. A needs only its existing SSH and curl for credential-free negative probes; no Restic, Git fixtures or credential staging is required there.
 
 ### Staging TLS test clients
 

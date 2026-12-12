@@ -20,7 +20,7 @@ In each package terminal retain its own source/target variables through the owni
 
 `SOURCE_DIR` is the row's absolute source directory. Replacement package names are unused fallback keys only: preserve the owner's resolved matching existing key if the artifact already matches. Resolve the target once before interruption and check declared source-data compatibility. Keep native defaults; same release means recovery, not upgrade. Do not pre-create entries or replay creation on resumption. Restic stays at `clusters/cluster-1/applications/restic`, with its existing package, claims and credentials.
 
-Set these absolute paths in each workstation terminal that runs the receipt-transfer blocks below:
+In the dedicated workstation test terminal, first rerun [workstation fixture inputs](verification.md#prepare-workstation-fixture-inputs). Keep this terminal separate from package terminals; fixture commands below run here unless a package terminal is named. Set the following coordination paths on resumption:
 
 ```bash
 export RESTIC_DIR="$WORK_DIR/clusters/cluster-1/applications/restic"
@@ -30,7 +30,7 @@ export PL_SOURCE_DIR="$WORK_DIR/clusters/cluster-2/applications/paperless"
 export KC_TARGET_DIR="$WORK_DIR/clusters/cluster-3/applications/keycloak/deployments/keycloak-replacement"
 export FJ_TARGET_DIR="$WORK_DIR/clusters/cluster-3/applications/forgejo/deployments/forgejo-replacement"
 export PL_TARGET_DIR="$WORK_DIR/clusters/cluster-3/applications/paperless/deployments/paperless-replacement"
-CLIENT_SSH="$WORK_DIR/clusters/cluster-1/base/ssh.config"
+export REFERENCE_DIR="$WORK_DIR/evidence/reference"
 FORGEJO_SOURCE_CONNECTIONS="$FJ_SOURCE_DIR/forgejo-connections.yaml"
 FORGEJO_SSH_HOST=$(yq -er '.services.forgejo.endpoints.ssh.hostname' "$FORGEJO_SOURCE_CONNECTIONS")
 FORGEJO_SSH_PORT=$(yq -er '.services.forgejo.endpoints.ssh.port' "$FORGEJO_SOURCE_CONNECTIONS")
@@ -44,51 +44,53 @@ Complete these lifecycle checks before target preparation. Retain their initial 
 
 1. In each resumed source package, execute its capture procedure: [Keycloak Capture a backup](https://github.com/bartlapp/bartl-keycloak/blob/main/README.md#capture-a-backup), [Forgejo Capture and retry publication](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#capture-and-retry-publication), [Paperless Capture, publication and retry](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#capture-publication-and-retry). Return after this request's successful complete publication. Copy each full native `backup-result.json` to `evidence/<package>-source-backup.json` before the next capture overwrites it.
 2. Save and pause all three actual schedules through each package's configuration interface; Keycloak uses its `operations.deployments.keycloak.backupSuspend` input, Forgejo/Paperless their service `backup.schedule` fields. Finish all admitted capture/publication work. Keep schedules paused through the Restic reinstall.
-3. In the resumed Restic terminal run only the stop half of [Stop and start](https://github.com/bartlapp/bartl-restic/blob/main/README.md#stop-and-start). Return with current-generation Stopped, drained serving/lifecycle/copy work; A and its client remain running. Restart each source's **application component**, not its database/broker: [Keycloak Restart Keycloak](https://github.com/bartlapp/bartl-keycloak/blob/main/README.md#restart-keycloak), [Forgejo Restart](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#restart), [Paperless Restart an independent component](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#restart-an-independent-component). Require retained realm/user/client IDs, native login, Forgejo HTTP/SSH reads and [Paperless retained-data checks](verification.md#paperless-retained-data-checks) while backup access is unavailable. Neither initialization nor restoration is acceptable. Then complete Restic's start half; require Ready, trusted HTTPS and authenticated access to all three histories.
+3. In the resumed Restic terminal run only the stop half of [Stop and start](https://github.com/bartlapp/bartl-restic/blob/main/README.md#stop-and-start). Return with current-generation Stopped, drained serving/lifecycle/copy work; A remains running. Restart each source's **application component**, not its database/broker: [Keycloak Restart Keycloak](https://github.com/bartlapp/bartl-keycloak/blob/main/README.md#restart-keycloak), [Forgejo Restart](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#restart), [Paperless Restart an independent component](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#restart-an-independent-component). Require retained realm/user/client IDs, native login, Forgejo HTTP/SSH reads and [Paperless retained-data checks](verification.md#paperless-retained-data-checks) while backup access is unavailable. Neither initialization nor restoration is acceptable. Then complete Restic's start half; require Ready, trusted HTTPS and authenticated access to all three histories.
 4. Exercise persistent stop/start through [Keycloak](https://github.com/bartlapp/bartl-keycloak/blob/main/README.md#persistently-stop-and-start-keycloak), [Forgejo](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#stop-and-start) and [Paperless](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#stop-start-and-restart). Stop consumers before Keycloak; start Keycloak before consumers. Return with current-generation Stopped/Ready, drained work and unchanged useful data/identity. Do not scale generated workloads to implement persistent stop.
-5. Record Restic's claim UID through its package inspection and each repository's native identity using the test block below. Execute [Supported uninstall](https://github.com/bartlapp/bartl-restic/blob/main/README.md#supported-uninstall) followed by [Reinstall retained state](https://github.com/bartlapp/bartl-restic/blob/main/README.md#reinstall-retained-state). Keep the controller alive through finalization; retain the same claim, TLS, credentials and repository keys, without endpoint creation. Return with Ready and unchanged claim/repository identities. On A restore each saved source point with its append-only credentials and CA, and repeat [repository writer/reader round trips](verification.md#verify-a-repository-from-a) with retained inputs.
+5. Record Restic's claim UID through its package inspection and each repository's native identity using the test block below. Execute [Supported uninstall](https://github.com/bartlapp/bartl-restic/blob/main/README.md#supported-uninstall) followed by [Reinstall retained state](https://github.com/bartlapp/bartl-restic/blob/main/README.md#reinstall-retained-state). Keep the controller alive through finalization; retain the same claim, TLS, credentials and repository keys, without endpoint creation. Return with Ready and unchanged claim/repository identities. On the workstation restore each saved source point with its append-only credentials and CA, and repeat [repository writer/reader round trips](verification.md#verify-a-repository) with retained inputs.
 6. Restore the saved schedules through the same owner configuration procedures and observe a new successful scheduled capture for each source. This proves admission resumed, not merely that the schedule field was restored. Keep pending work drained before target preparation.
 
 ### Restic repository identity comparison
 
-Before uninstall, enter A with `ssh -F "$CLIENT_SSH" cluster-1-node1` and record each repository identity:
+Before uninstall, record each repository identity from the workstation:
 
 ```bash
 set -euo pipefail
 umask 077
-mkdir -p /root/bartl-reference/restic-reinstall
+mkdir -p "$REFERENCE_DIR/restic-reinstall"
 for repository in keycloak paperless forgejo; do (
-  source "/root/bartl-reference/repositories/$repository/client/client.env"
+  REPOSITORY_URL=$(REPOSITORY="$repository" yq -er '.backup.providers.restic.repositories[strenv(REPOSITORY)].repository' "$RESTIC_DIR/restic-connections.yaml")
+  REPOSITORY_INPUTS="$RESTIC_DIR/protected/repositories/$repository"
+  for key in password username restPassword; do test -s "$REPOSITORY_INPUTS/$key"; done
   export RESTIC_REPOSITORY="$REPOSITORY_URL" RESTIC_PASSWORD_FILE="$REPOSITORY_INPUTS/password"
   export RESTIC_REST_USERNAME="$(cat "$REPOSITORY_INPUTS/username")" RESTIC_REST_PASSWORD="$(cat "$REPOSITORY_INPUTS/restPassword")"
-  test ! -e "/root/bartl-reference/restic-reinstall/$repository-id"
-  restic --cacert "$REPOSITORY_INPUTS/ca.crt" cat config | jq -er .id \
-    > "/root/bartl-reference/restic-reinstall/$repository-id"
+  test ! -e "$REFERENCE_DIR/restic-reinstall/$repository-id"
+  restic --cacert "$RESTIC_DIR/protected/ca.crt" cat config | jq -er .id \
+    > "$REFERENCE_DIR/restic-reinstall/$repository-id"
 ); done
-exit
 ```
 
-Keep these pre-operation identities; do not overwrite them with post-operation observations. After the owning reinstall has completed, enter A again and compare before creating new endpoint-test points:
+Keep these pre-operation identities; do not overwrite them with post-operation observations. After the owning reinstall has completed, compare on the workstation before creating new endpoint-test points:
 
 ```bash
 set -euo pipefail
 for repository in keycloak paperless forgejo; do (
-  source "/root/bartl-reference/repositories/$repository/client/client.env"
+  REPOSITORY_URL=$(REPOSITORY="$repository" yq -er '.backup.providers.restic.repositories[strenv(REPOSITORY)].repository' "$RESTIC_DIR/restic-connections.yaml")
+  REPOSITORY_INPUTS="$RESTIC_DIR/protected/repositories/$repository"
+  for key in password username restPassword; do test -s "$REPOSITORY_INPUTS/$key"; done
   export RESTIC_REPOSITORY="$REPOSITORY_URL" RESTIC_PASSWORD_FILE="$REPOSITORY_INPUTS/password"
   export RESTIC_REST_USERNAME="$(cat "$REPOSITORY_INPUTS/username")" RESTIC_REST_PASSWORD="$(cat "$REPOSITORY_INPUTS/restPassword")"
-  restic --cacert "$REPOSITORY_INPUTS/ca.crt" cat config |
-    jq -e --arg expected "$(cat "/root/bartl-reference/restic-reinstall/$repository-id")" '.id == $expected'
+  restic --cacert "$RESTIC_DIR/protected/ca.crt" cat config |
+    jq -e --arg expected "$(cat "$REFERENCE_DIR/restic-reinstall/$repository-id")" '.id == $expected'
 ); done
-exit
 ```
 
-For saved-point restore select each source receipt's **full** point through native Restic on A, restore to a fresh protected test directory with `--verify`, and require successful content readback. Read the package-specific receipt fields: Keycloak `.snapshotID`; Forgejo `.status.backup.snapshot`; Paperless `.status.backup.snapshotID` plus repository identity.
+For saved-point restore select each source receipt's **full** point through native Restic on the workstation, restore to a fresh protected test directory with `--verify`, and require successful content readback. Read the package-specific receipt fields: Keycloak `.snapshotID`; Forgejo `.status.backup.snapshot`; Paperless `.status.backup.snapshotID` plus repository identity.
 
 ## Prepare the Keycloak target without changing the source
 
 Execute Keycloak [RECOVERY step 1](https://github.com/bartlapp/bartl-keycloak/blob/main/RECOVERY.md#1-retain-source-inputs-and-choose-the-target) with the table's source/target choices. Retain the independent recovery administrator and repository inputs. Acquire Forgejo/Paperless replacement artifacts through their respective replacement entry sections now, before interruption; target creation waits for retirement. Retain resolved versions and acquisition staging in their own shells.
 
-Prepare C's Base profile, isolated staging issuer and [client trust](README.md#test-tls-profile) without application state. Require a distinct cluster identity, empty application claims and independent access; source API access must not be needed after B is off. Restrict C's HTTP/HTTPS to the actual administrator, A and C public IPv4 addresses, and the declared `$FORGEJO_SSH_PORT` to A alone. Preserve VM administrator SSH/API access. Use K3s ServiceLB for Forgejo's default SSH Service, with its host port free. Inspect live ownership, all firewall attachments, IPv6 and alternate routes before changing provider rules.
+Prepare C's Base profile, isolated staging issuer and [client trust](README.md#test-tls-profile) without application state. Require a distinct cluster identity, empty application claims and independent access; source API access must not be needed after B is off. Restrict C's HTTP/HTTPS to the actual administrator, A and C public IPv4 addresses, and the declared `$FORGEJO_SSH_PORT` to the verified workstation/administrator IPv4 `/32` alone. Preserve VM administrator SSH/API access. Use K3s ServiceLB for Forgejo's default SSH Service, with its host port free. Inspect live ownership, all firewall attachments, IPv6 and alternate routes before changing provider rules.
 
 Keycloak's restricted ingress must initially admit the administrator/browser, C's actual public IPv4 and C's allocated pod subnet (read `spec.podCIDR` using C's selected loader context), but not A. Same-node consumer OIDC traffic in this dedicated K3s profile can retain pod addresses. A shared/untrusted pod network needs a separately selected narrower policy, not admission of every pod by assumption. Verify actual ingress-observed sources and native node egress. A and the administrator must have different verified public addresses. Do not widen review CIDRs for a same-host browser; use an isolated browser at the actual administrator source.
 
@@ -116,63 +118,49 @@ Require exact-point reconstruction, current-generation Ready, independent claim 
 
 ### Independent denial tests
 
-From the workstation, open A with the verified administrator IPv4 passed to this test shell:
-
-```bash
-ssh -F "$WORK_DIR/clusters/cluster-1/base/ssh.config" -t cluster-1-node1 \
-  "env ADMIN_IP='${ADMIN_IP:?Verified administrator IPv4 required}' bash"
-```
-
-At the new prompt on A, load the already exported test endpoints:
+From the workstation test terminal, use A only as an independent credential-free HTTPS denial probe. Stream the public trust bundle to each curl process without creating remote files:
 
 ```bash
 set -euo pipefail
-source /root/bartl-reference/installation.env
 : "${ADMIN_IP:?Supply the verified administrator IPv4}"
 for url in "$KC_ISSUER/account/" "https://$KC_HOST/admin/master/console/"; do
-  test "$(curl --silent --show-error -o /dev/null -w '%{http_code}' "$url")" = 403
-  test "$(curl --silent --show-error -o /dev/null -w '%{http_code}' \
-    -H "X-Forwarded-For: $ADMIN_IP" "$url")" = 403
+  test "$(ssh -F "$WORK_DIR/ssh.config" cluster-1-node1 \
+    "curl --cacert /dev/stdin --silent --show-error -o /dev/null -w '%{http_code}' '$url'" < "$TEST_CA_BUNDLE")" = 403
+  test "$(ssh -F "$WORK_DIR/ssh.config" cluster-1-node1 \
+    "curl --cacert /dev/stdin --silent --show-error -o /dev/null -w '%{http_code}' -H 'X-Forwarded-For: $ADMIN_IP' '$url'" < "$TEST_CA_BUNDLE")" = 403
 done
 ```
 
-Run only after A reaches C at the provider boundary and is excluded at the application allowlist; TCP failure or a server error is not this denial oracle. Run `exit` to return to the workstation before admitting A through Keycloak's package procedure. After explicit admission, repeat from A with expected successful useful access, then return to the workstation.
+Require successful trusted account/administration access from the allowed workstation before testing denial from A. Run only after A reaches C at the provider boundary and is excluded at the application allowlist; TCP failure or a server error is not this denial oracle. Remain on the workstation before admitting A through Keycloak's package procedure. After explicit admission, repeat the HTTPS discovery read from A with streamed public trust and require successful access, then remove that temporary A allowance. C/public/pod and workstation access remain unchanged; A is not an OIDC consumer.
 
 ## Recover Paperless before Forgejo
 
-In the retained Paperless source shell continue [Prepare the independent target](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#prepare-the-independent-target) with the table's C choices, selected target artifact and native default. Supply original Paperless key/OIDC inputs and A's retained repository credentials, not new keys. At DNS use [Move a consumer hostname](#move-a-consumer-hostname); finish the package's Certificate handoff and [Reconstruct, review and activate](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#reconstruct-review-and-activate) through independent claims and current-generation Ready. Initially set its `REVIEW_CIDR` to the verified administrator `/32`; ordinary ingress remains disabled.
+In the retained Paperless source shell continue [Prepare the independent target](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#prepare-the-independent-target) with the table's C choices, selected target artifact and native default. Supply original Paperless key/OIDC inputs and the independently retained repository credentials, not new keys. At DNS use [Move a consumer hostname](#move-a-consumer-hostname); finish the package's Certificate handoff and [Reconstruct, review and activate](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#reconstruct-review-and-activate) through independent claims and current-generation Ready. Initially set its `REVIEW_CIDR` to the verified administrator `/32`; ordinary ingress remains disabled.
 
-Require the exact final receipt's full `.status.backup.snapshotID`/repository identity, declared native version and independent claims. Before admitting A, open its test shell from the workstation:
-
-```bash
-ssh -F "$WORK_DIR/clusters/cluster-1/base/ssh.config" -t cluster-1-node1 \
-  "env ADMIN_IP='${ADMIN_IP:?Verified administrator IPv4 required}' bash"
-```
-
-Run the following at A's new prompt:
+Require the exact final receipt's full `.status.backup.snapshotID`/repository identity, declared native version and independent claims. Before admitting A, run credential-free probes from the workstation through A, with public CA input streamed per request:
 
 ```bash
 set -euo pipefail
-source /root/bartl-reference/installation.env
 : "${ADMIN_IP:?Supply the verified administrator IPv4}"
 for header in ordinary forged; do
   if [ "$header" = forged ]; then
-    code=$(curl --silent --show-error -o /dev/null -w '%{http_code}' \
-      -H "X-Forwarded-For: $ADMIN_IP" "https://$PAPERLESS_HOST")
+    code=$(ssh -F "$WORK_DIR/ssh.config" cluster-1-node1 \
+      "curl --cacert /dev/stdin --silent --show-error -o /dev/null -w '%{http_code}' -H 'X-Forwarded-For: $ADMIN_IP' 'https://$PAPERLESS_HOST'" < "$TEST_CA_BUNDLE")
   else
-    code=$(curl --silent --show-error -o /dev/null -w '%{http_code}' "https://$PAPERLESS_HOST")
+    code=$(ssh -F "$WORK_DIR/ssh.config" cluster-1-node1 \
+      "curl --cacert /dev/stdin --silent --show-error -o /dev/null -w '%{http_code}' 'https://$PAPERLESS_HOST'" < "$TEST_CA_BUNDLE")
   fi
   test "$code" = 403
 done
 ```
 
-After both pass, run `exit` to return to the workstation. Add only A's verified `/32` to Paperless's package-described review Middleware source ranges and require successful trusted HTTPS. Keep provider restrictions. Use the existing Paperless tokens, not regenerated ones. Run [retained-data checks](verification.md#paperless-retained-data-checks), fresh browser OIDC, identical user IDs/grants/search/original bytes, and the package's records review. This synthetic run assumes no unrecorded post-backup business/authority decisions; confirm that assumption rather than applying it to real records.
+Require successful trusted HTTPS from the allowed workstation as the positive control. After both denials pass, remain on the workstation. Add only A's verified `/32` to Paperless's package-described review Middleware source ranges and require successful trusted HTTPS from the same credential-free A probe, then remove the temporary A review allowance. Keep workstation review access and provider restrictions. Use the existing Paperless tokens, not regenerated ones. Run [retained-data checks](verification.md#paperless-retained-data-checks), fresh browser OIDC, identical user IDs/grants/search/original bytes, and the package's records review. This synthetic run assumes no unrecorded post-backup business/authority decisions; confirm that assumption rather than applying it to real records.
 
 Run [Paperless new work](verification.md#paperless-new-work-after-recovery), then the package's subsequent capture. Copy full target `backup-result.json` to `evidence/paperless-recovered-backup.json` and complete [independent readback](#read-paperless-new-work-from-the-subsequent-backup). **Stop before ordinary activation**, with ingress disabled, review restricted and schedules suspended.
 
 ## Recover Forgejo while all applications remain restricted
 
-In the Forgejo source shell continue [Prepare the replacement](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#prepare-the-replacement) with the table's C choices and previously resolved artifact. Keep original `SOURCE_DIR`, source hostname, schedule file and target acquisition variables. The owner prepares independent claims, retained identity/configuration/client-CA and repository Secrets; do not regenerate keys/bootstrap users or register another OIDC source. Use its normal ingress route: C's already restricted provider firewall supplies the acceptance boundary, including the **A-only Git SSH** route. VM administrator SSH/API access is independent and remains unchanged.
+In the Forgejo source shell continue [Prepare the replacement](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#prepare-the-replacement) with the table's C choices and previously resolved artifact. Keep original `SOURCE_DIR`, source hostname, schedule file and target acquisition variables. The owner prepares independent claims, retained identity/configuration/client-CA and repository Secrets; do not regenerate keys/bootstrap users or register another OIDC source. Use its normal ingress route: C's already restricted provider firewall supplies the acceptance boundary, including the **workstation-only Git SSH** route. VM administrator SSH/API access is independent and remains unchanged.
 
 At the owner's target declaration checkpoint, before DNS, installation or endpoint acceptance, read the advertised target endpoints and compare them with the retained source declaration:
 
@@ -190,23 +178,16 @@ test "$TARGET_FORGEJO_SSH_HOST" = "$FORGEJO_SSH_HOST"
 test "$TARGET_FORGEJO_SSH_PORT" = "$FORGEJO_SSH_PORT"
 ```
 
-Require identical endpoints and keep A's original exports for the retained `known_hosts` check. At DNS use [Move a consumer hostname](#move-a-consumer-hostname) for each declared hostname. Complete the owner's certificate preparation, installation and [Reconstruct and accept](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#reconstruct-and-accept) sequence. Require the exact final `.status.backup.snapshot` from `evidence/forgejo-final-backup.json`, current-generation Ready, declared native version and independent PVCs. After installation, verify ServiceLB's actual SSH address, serving endpoints and A-only admission, then complete HTTPS/SSH acceptance with retained host identity. **Stop before Activate the replacement.**
+Require identical endpoints and keep the workstation's retained source declarations for the retained `known_hosts` check. At DNS use [Move a consumer hostname](#move-a-consumer-hostname) for each declared hostname. Complete the owner's certificate preparation, installation and [Reconstruct and accept](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#reconstruct-and-accept) sequence. Require the exact final `.status.backup.snapshot` from `evidence/forgejo-final-backup.json`, current-generation Ready, declared native version and independent PVCs. After installation, verify ServiceLB's actual SSH address, serving endpoints and workstation-only admission, then complete HTTPS/SSH acceptance with retained host identity. **Stop before Activate the replacement.**
 
-Before useful-data checks, pause A's requests and test the provider boundary: verify both `$TARGET_FORGEJO_HOST` and `$TARGET_FORGEJO_SSH_HOST` resolve to C; require TCP reachability from A to `$TARGET_FORGEJO_HOST` on `80`/`443` and to `$TARGET_FORGEJO_SSH_HOST` on `$TARGET_FORGEJO_SSH_PORT`. Temporarily remove A alone from C's corresponding native provider rules, require connection **timeouts** at each of those same host/port pairs; restore exactly its prior admission and require reachability again. Retain administrator and needed C HTTP/HTTPS admission and independent VM administrator SSH/API access throughout; do not add the administrator to Git SSH. Retain native rule observations locally. Do not treat NXDOMAIN, TLS errors, refusal or server errors as a firewall-denial result. Inspect current rules before resuming an interrupted transition; do not blindly replay a partially completed rule change.
+Before useful-data checks, pause workstation writers and test the provider boundary. Verify both declared target hostnames resolve to C. Require TCP reachability from the workstation to Forgejo HTTP/HTTPS and the declared Git SSH port. Temporarily remove only the workstation/administrator source from those application-port rules, require connection timeouts at each same host/port pair, restore exactly its prior admission and require reachability again. Preserve independent VM administrator SSH/API access and needed A/C HTTP/HTTPS paths throughout; use the independent provider API for restoration. Do not remove administration rules, broaden SSH admission or mistake DNS, TLS, refusal or server errors for a firewall timeout. Retain native rule observations locally. Inspect current rules before resuming an interrupted transition; do not blindly replay a partially completed rule change.
 
-Run [all recovered-data checks](verification.md#verify-the-same-data-after-recovery) with fresh working copies and browser state: HTTP/SSH read/write, LFS, issue/PR/attachment/package/release content, read-only collaboration, anonymous denial and fresh OIDC. Compare Keycloak IDs and permit real C server-side OIDC without broadening ordinary access. The synthetic recovered write must precede the acceptance backup. After those checks return to the workstation, open A for the distinct subsequent-point fixtures:
-
-```bash
-ssh -F "$WORK_DIR/clusters/cluster-1/base/ssh.config" cluster-1-node1
-```
-
-Run at A's new prompt:
+Run [all recovered-data checks](verification.md#verify-the-same-data-after-recovery) with fresh working copies and browser state: HTTP/SSH read/write, LFS, issue/PR/attachment/package/release content, read-only collaboration, anonymous denial and fresh OIDC. Compare Keycloak IDs and permit real C server-side OIDC without broadening ordinary access. The synthetic recovered write must precede the acceptance backup. After those checks, resume workstation Forgejo fixture access for the distinct subsequent-point fixtures:
 
 ```bash
 set -euo pipefail
 set +x
-cd /root/bartl-reference/forgejo
-source client.env
+cd "$REFERENCE_DIR/forgejo"
 command -v sqlite3
 RECOVERY_MARKER="reference-recovered-$(openssl rand -hex 16)"
 printf '%s\n' "$RECOVERY_MARKER" > recovery-marker
@@ -225,10 +206,9 @@ forgejo_api "$FORGEJO_URL/api/packages/$FORGEJO_OWNER/generic/reference-recovere
 cmp recovery-package.txt recovery-package-readback.txt
 forgejo_api "$FORGEJO_URL/api/v1/packages/$FORGEJO_OWNER/generic/reference-recovered/1.0.0" \
   > recovery-package-record.json
-exit
 ```
 
-Back on the workstation, complete Forgejo's owning acceptance capture and preserve full target `backup-result.json` as `evidence/forgejo-recovered-backup.json`. Retain the issue/package records, unique marker and expected bytes on A; the archive readback below consumes them, including after retained reinstall.
+In the package terminal, complete Forgejo's owning acceptance capture and preserve full target `backup-result.json` as `evidence/forgejo-recovered-backup.json`. Retain the issue/package records, unique marker and expected bytes on the workstation; the archive readback below consumes them, including after retained reinstall.
 
 ## Reinstall Forgejo with retained state
 
@@ -240,19 +220,12 @@ kubectl --context "$KUBE_CONTEXT" -n "$NS" get pvc -o json > "$WORK_DIR/evidence
 
 Require no pending publication, confirmed current-generation stop/drain, CR deletion/finalization with controller alive, then Helm uninstall. Retain both claims, TLS, identity/configuration and repository Secrets. Follow the package's reinstall sequence, including creation of the new CR with explicit start intent, and install with the same recorded native version and inputs; do not recreate claims or credentials.
 
-Require current-generation Ready, unchanged PVC UIDs, retained identity/content and fresh useful HTTP/SSH/OIDC access. Repeat the target declaration comparison above before testing, retaining the same A-only Git SSH restriction and ordinary `known_hosts` entry; do not accept a replacement key. Repeat the first HTTP clone/content/API block of [recovered-data checks](verification.md#verify-the-same-data-after-recovery) with `reinstalled-http` instead of `recovered-http`; that block has no server mutation. In a fresh browser verify OIDC and read-only collaboration again. Exit that A session to the workstation, then open a fresh test session for new SSH work:
-
-```bash
-ssh -F "$WORK_DIR/clusters/cluster-1/base/ssh.config" cluster-1-node1
-```
-
-Run at A's new prompt:
+Require current-generation Ready, unchanged PVC UIDs, retained identity/content and fresh useful HTTP/SSH/OIDC access. Repeat the target declaration comparison above before testing, retaining the same workstation-only Git SSH restriction and ordinary `known_hosts` entry; do not accept a replacement key. Repeat the first HTTP clone/content/API block of [recovered-data checks](verification.md#verify-the-same-data-after-recovery) with `reinstalled-http` instead of `recovered-http`; that block has no server mutation. In a fresh browser verify OIDC and read-only collaboration again. In the workstation test terminal resume Forgejo fixture access for new SSH work:
 
 ```bash
 set -euo pipefail
 set +x
-cd /root/bartl-reference/forgejo
-source client.env
+cd "$REFERENCE_DIR/forgejo"
 GIT_LFS_SKIP_SMUDGE=1 git clone \
   "ssh://git@$FORGEJO_SSH_HOST:$FORGEJO_SSH_PORT/$FORGEJO_OWNER/reference.git" reinstalled-ssh
 cd reinstalled-ssh
@@ -268,83 +241,73 @@ git merge-base --is-ancestor "$(cat ../reinstalled-head)" origin/main
 git show origin/main:reinstalled.txt
 ```
 
-Exit to the workstation and use [Capture and retry publication](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#capture-and-retry-publication) to publish another complete point. Then retain its receipt:
+Return to the package terminal and use [Capture and retry publication](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#capture-and-retry-publication) to publish another complete point. Then retain its receipt:
 
 ```bash
 kubectl --context "$KUBE_CONTEXT" -n "$NS" get pvc -o json |
   jq -e --slurpfile before "$WORK_DIR/evidence/forgejo-before-reinstall-pvc.json" \
     '([.items[].metadata.uid]|sort) == ([$before[0].items[].metadata.uid]|sort)'
-cp "$FJ_TARGET_DIR/backup-result.json" "$WORK_DIR/evidence/forgejo-reinstalled-backup.json"
+cp "$INSTALL_DIR/backup-result.json" "$WORK_DIR/evidence/forgejo-reinstalled-backup.json"
 ```
 
-## Read new work from the subsequent backup on A
+## Read new work from the subsequent backup
 
-This acceptance reads the exact post-reinstall point, not the live PVC or a client clone. Keep A available. On the workstation transfer only scoped Forgejo reader inputs and the sanitized native receipt to the test client:
-
-```bash
-CLIENT_SSH="$WORK_DIR/clusters/cluster-1/base/ssh.config"
-REPOSITORY_INPUTS="$RESTIC_DIR/protected/repositories/forgejo"
-ssh -F "$CLIENT_SSH" cluster-1-node1 'umask 077; mkdir -p /root/bartl-reference/repositories/forgejo/reader'
-ssh -F "$CLIENT_SSH" cluster-1-node1 'cat > /root/bartl-reference/repositories/forgejo/reader/password' < "$REPOSITORY_INPUTS/password"
-ssh -F "$CLIENT_SSH" cluster-1-node1 'cat > /root/bartl-reference/repositories/forgejo/reader/restPassword' < "$REPOSITORY_INPUTS/restPassword"
-ssh -F "$CLIENT_SSH" cluster-1-node1 'cat > /root/bartl-reference/repositories/forgejo/reader/username' < "$REPOSITORY_INPUTS/username"
-ssh -F "$CLIENT_SSH" cluster-1-node1 'cat > /root/bartl-reference/forgejo-reinstalled-backup.json' < "$WORK_DIR/evidence/forgejo-reinstalled-backup.json"
-ssh -F "$CLIENT_SSH" cluster-1-node1
-```
-
-On A, use the independently checksummed native Restic client and its verified HTTPS endpoint. Check the selected Forgejo package's [capture layout](https://github.com/bartlapp/bartl-forgejo/blob/main/cmd/worker/files.go): format 1, `capture/manifest.json`, `members[].path`/`sha256`, and owned state at `capture/state/`.
+This acceptance reads the exact post-reinstall point on the workstation, not the live PVC or a client clone. Resume workstation fixture inputs and retrieve missing Restic working credentials through their retained bindings, as at [repository verification](verification.md#verify-a-repository). Keep A available as the backend. Use the prepared native Restic client and verified HTTPS endpoint. Check the selected Forgejo package's [capture layout](https://github.com/bartlapp/bartl-forgejo/blob/main/cmd/worker/files.go): format 1, `capture/manifest.json`, `members[].path`/`sha256`, and owned state at `capture/state/`.
 
 ```bash
 set -euo pipefail
 set +x
-cd /root/bartl-reference
+cd "$REFERENCE_DIR"
 umask 077
-SNAPSHOT=$(jq -er '.status.backup | select(.success == true) | .snapshot | select(test("^[a-f0-9]{64}$"))' forgejo-reinstalled-backup.json)
-source installation.env
-export RESTIC_REPOSITORY="rest:https://$BACKUP_HOST/forgejo/"
-export RESTIC_PASSWORD_FILE=/root/bartl-reference/repositories/forgejo/reader/password
-export RESTIC_REST_USERNAME="$(cat repositories/forgejo/reader/username)"
-export RESTIC_REST_PASSWORD="$(cat repositories/forgejo/reader/restPassword)"
-test ! -e /root/bartl-reference/reinstalled-restore
-./restic restore "$SNAPSHOT" --target /root/bartl-reference/reinstalled-restore --verify
-FORGEJO_OWNER=$(jq -er '.owner.login | select(type == "string" and length > 0)' /root/bartl-reference/forgejo/repository.json)
+SNAPSHOT=$(jq -er '.status.backup | select(.success == true) | .snapshot | select(test("^[a-f0-9]{64}$"))' "$WORK_DIR/evidence/forgejo-reinstalled-backup.json")
+RESTIC_REPOSITORY="$(yq -er '.backup.providers.restic.repositories.forgejo.repository' "$RESTIC_DIR/restic-connections.yaml")"
+export RESTIC_REPOSITORY
+REPOSITORY_INPUTS="$RESTIC_DIR/protected/repositories/forgejo"
+for key in password username restPassword; do test -s "$REPOSITORY_INPUTS/$key"; done
+test -s "$RESTIC_DIR/protected/ca.crt"
+export RESTIC_CACERT="$RESTIC_DIR/protected/ca.crt"
+export RESTIC_PASSWORD_FILE="$REPOSITORY_INPUTS/password"
+export RESTIC_REST_USERNAME="$(cat "$REPOSITORY_INPUTS/username")"
+export RESTIC_REST_PASSWORD="$(cat "$REPOSITORY_INPUTS/restPassword")"
+test ! -e "$REFERENCE_DIR/reinstalled-restore"
+restic restore "$SNAPSHOT" --target "$REFERENCE_DIR/reinstalled-restore" --verify
+FORGEJO_OWNER=$(jq -er '.owner.login | select(type == "string" and length > 0)' "$REFERENCE_DIR/forgejo/repository.json")
 REPOSITORY_OWNER=$(printf '%s' "$FORGEJO_OWNER" | tr '[:upper:]' '[:lower:]')
-repo="/root/bartl-reference/reinstalled-restore/capture/state/data/repositories/$REPOSITORY_OWNER/reference.git"
+repo="$REFERENCE_DIR/reinstalled-restore/capture/state/data/repositories/$REPOSITORY_OWNER/reference.git"
 actual=$(git --git-dir="$repo" show main:recovered.txt)
 test "$actual" = 'New write on recovered C'
 test "$(git --git-dir="$repo" show main:reinstalled.txt)" = 'New write after retained reinstall'
-cd /root/bartl-reference/reinstalled-restore/capture
+cd "$REFERENCE_DIR/reinstalled-restore/capture"
 jq -e '.format == 1 and .instance == "forgejo" and
   (.installation | length > 0) and (.operation | length > 0) and (.members | length > 0)' manifest.json
 jq -e --slurpfile state state/.bartl/state.json \
   '.installation == $state[0].installation and .instance == $state[0].instance and
    .version == $state[0].version' manifest.json
 jq -r '.members[] | select(.sha256 != null) | "\(.sha256)  state/\(.path)"' \
-  manifest.json > /root/bartl-reference/reinstalled-members.sha256
-sha256sum --check /root/bartl-reference/reinstalled-members.sha256
+  manifest.json > "$REFERENCE_DIR/reinstalled-members.sha256"
+shasum -a 256 --check "$REFERENCE_DIR/reinstalled-members.sha256"
 test "$(sqlite3 -readonly state/data/forgejo.db 'PRAGMA integrity_check;')" = ok
-sqlite3 -readonly state/data/forgejo.db .dump > /root/bartl-reference/reinstalled-database.sql
-RECOVERY_MARKER=$(cat /root/bartl-reference/forgejo/recovery-marker)
+sqlite3 -readonly state/data/forgejo.db .dump > "$REFERENCE_DIR/reinstalled-database.sql"
+RECOVERY_MARKER=$(cat "$REFERENCE_DIR/forgejo/recovery-marker")
 jq -Rse --arg body "$RECOVERY_MARKER-issue-content" 'contains($body)' \
-  /root/bartl-reference/reinstalled-database.sql
-PACKAGE_SHA=$(sha256sum /root/bartl-reference/forgejo/recovery-package.txt | cut -d ' ' -f 1)
+  "$REFERENCE_DIR/reinstalled-database.sql"
+PACKAGE_SHA=$(shasum -a 256 "$REFERENCE_DIR/forgejo/recovery-package.txt" | cut -d ' ' -f 1)
 PACKAGE_MEMBER=$(jq -er --arg hash "$PACKAGE_SHA" \
   '[.members[] | select(.sha256 == $hash) | .path] | select(length == 1) | .[0]' manifest.json)
-cmp /root/bartl-reference/forgejo/recovery-package.txt "state/$PACKAGE_MEMBER"
-exit
+cmp "$REFERENCE_DIR/forgejo/recovery-package.txt" "state/$PACKAGE_MEMBER"
 ```
 
 Require every file checksum, native SQLite integrity check, unique post-recovery issue body, exact package blob bytes and Git readback to pass. Keep the native capture metadata, point identity and acceptance results. Remove the plaintext database export and restored tree under the lab's authorized data-disposition procedure.
 
-Preserve selected point identities and remove plaintext reader inputs when no longer needed. After the readback passes, continue with **Open the dependency before its consumer** below.
+Preserve selected point identities. Remove only disposable readback files when no longer needed; do not delete the package working inputs or encrypted custody entries. After the readback passes, continue with **Open the dependency before its consumer** below.
 
 ## Open the dependency before its consumer
 
 Only after all restricted acceptance, retained reinstall and subsequent-backup readback checks pass:
 
 1. In the Keycloak target shell execute [RECOVERY step 6, Open service](https://github.com/bartlapp/bartl-keycloak/blob/main/RECOVERY.md#6-open-service). Return with maintenance removed and its approved schedule restored; keep the provider restriction until successful.
-2. At the native provider interface restore C's agreed ordinary HTTP/HTTPS admission, retaining **A-only Forgejo Git SSH** and unchanged independent VM administrator SSH/API access. These web ports are shared: this exposes Forgejo HTTP too, so both consumers' restricted acceptance/readback must already have passed; Paperless still has its restricted review route. Require ordinary Keycloak access.
-3. In the Forgejo target shell execute [Activate the replacement](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#activate-the-replacement), with the original source directory from the table so the owner's saved schedule is restored. Retain this exercise's A-only Git SSH provider admission rather than interpreting removal of acceptance restrictions as authority to widen it.
+2. At the native provider interface restore C's agreed ordinary HTTP/HTTPS admission, retaining **workstation-only Forgejo Git SSH** and unchanged independent VM administrator SSH/API access. These web ports are shared: this exposes Forgejo HTTP too, so both consumers' restricted acceptance/readback must already have passed; Paperless still has its restricted review route. Require ordinary Keycloak access.
+3. In the Forgejo target shell execute [Activate the replacement](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#activate-the-replacement), with the original source directory from the table so the owner's saved schedule is restored. Retain this exercise's workstation-only Git SSH provider admission rather than interpreting removal of acceptance restrictions as authority to widen it.
 4. In the Paperless target shell execute only the remaining final activation block of [Reconstruct, review and activate](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#reconstruct-review-and-activate), with its original source directory: remove the review route, enable ordinary ingress and restore the retained schedule.
 
 Require current-generation Ready, ordinary fresh native/OIDC login and retained data/permissions for all applications. Through their native package status commands, verify a genuinely new successful **scheduled** capture for all three, distinct from the manual acceptance receipts. A populated schedule field or old successful point is not this oracle. Keep B off and source intent stopped. Continue with [cleanup](README.md#cleanup).
@@ -357,64 +320,50 @@ Wait for hosting.de's pending zone update to finish. Require the exact intended 
 
 ## Read Paperless new work from the subsequent backup
 
-After Paperless's post-recovery capture and before ordinary activation, transfer only the native receipt and scoped reader inputs from the workstation to A:
-
-```bash
-CLIENT_SSH="$WORK_DIR/clusters/cluster-1/base/ssh.config"
-REPOSITORY_INPUTS="$RESTIC_DIR/protected/repositories/paperless"
-ssh -F "$CLIENT_SSH" cluster-1-node1 'umask 077; mkdir -p /root/bartl-reference/repositories/paperless/reader'
-ssh -F "$CLIENT_SSH" cluster-1-node1 \
-  'cat > /root/bartl-reference/repositories/paperless/reader/password' < "$REPOSITORY_INPUTS/password"
-ssh -F "$CLIENT_SSH" cluster-1-node1 \
-  'cat > /root/bartl-reference/repositories/paperless/reader/restPassword' < "$REPOSITORY_INPUTS/restPassword"
-ssh -F "$CLIENT_SSH" cluster-1-node1 \
-  'cat > /root/bartl-reference/repositories/paperless/reader/username' < "$REPOSITORY_INPUTS/username"
-ssh -F "$CLIENT_SSH" cluster-1-node1 \
-  'cat > /root/bartl-reference/paperless-recovered-backup.json' < "$WORK_DIR/evidence/paperless-recovered-backup.json"
-ssh -F "$CLIENT_SSH" cluster-1-node1
-```
-
-On A, use the selected native point, not the live application volume:
+After Paperless's post-recovery capture and before ordinary activation, resume workstation fixture inputs and retrieve missing Restic working credentials through their retained bindings as at [repository verification](verification.md#verify-a-repository). Read the selected native point, not the live application volume:
 
 ```bash
 set -euo pipefail
 set +x
-cd /root/bartl-reference
-source installation.env
+cd "$REFERENCE_DIR"
 umask 077
-export RESTIC_REPOSITORY="rest:https://$BACKUP_HOST/paperless/"
-export RESTIC_PASSWORD_FILE=/root/bartl-reference/repositories/paperless/reader/password
-export RESTIC_REST_USERNAME="$(cat repositories/paperless/reader/username)"
-export RESTIC_REST_PASSWORD="$(cat repositories/paperless/reader/restPassword)"
+RESTIC_REPOSITORY="$(yq -er '.backup.providers.restic.repositories.paperless.repository' "$RESTIC_DIR/restic-connections.yaml")"
+export RESTIC_REPOSITORY
+REPOSITORY_INPUTS="$RESTIC_DIR/protected/repositories/paperless"
+for key in password username restPassword; do test -s "$REPOSITORY_INPUTS/$key"; done
+test -s "$RESTIC_DIR/protected/ca.crt"
+export RESTIC_CACERT="$RESTIC_DIR/protected/ca.crt"
+export RESTIC_PASSWORD_FILE="$REPOSITORY_INPUTS/password"
+export RESTIC_REST_USERNAME="$(cat "$REPOSITORY_INPUTS/username")"
+export RESTIC_REST_PASSWORD="$(cat "$REPOSITORY_INPUTS/restPassword")"
 SNAPSHOT=$(jq -er '.status.backup | select(.phase=="Published") |
-  .snapshotID | select(test("^[a-f0-9]{64}$"))' paperless-recovered-backup.json)
-test "$(./restic cat config | jq -er .id)" = \
-  "$(jq -er '.status.backup.repositoryID' paperless-recovered-backup.json)"
-./restic cat snapshot "$SNAPSHOT" > paperless-snapshot.json
+  .snapshotID | select(test("^[a-f0-9]{64}$"))' "$WORK_DIR/evidence/paperless-recovered-backup.json")
+test "$(restic cat config | jq -er .id)" = \
+  "$(jq -er '.status.backup.repositoryID' "$WORK_DIR/evidence/paperless-recovered-backup.json")"
+restic cat snapshot "$SNAPSHOT" > paperless-snapshot.json
 CAPTURE_PATH=$(jq -er '.paths | select(length==1) | .[0] |
   select(test("^/staging/captures/[a-zA-Z0-9-]{1,100}$"))' paperless-snapshot.json)
 test ! -e paperless-readback
-./restic restore "$SNAPSHOT" --target /root/bartl-reference/paperless-readback --verify
-cd "/root/bartl-reference/paperless-readback$CAPTURE_PATH"
+restic restore "$SNAPSHOT" --target "$REFERENCE_DIR/paperless-readback" --verify
+cd "$REFERENCE_DIR/paperless-readback$CAPTURE_PATH"
 jq -e --arg installation "$INSTALLATION_ID" '.format==2 and
   .identity.installation==$installation and .identity.instance=="paperless" and
   .files["database.dump"].bytes > 0' bartl-manifest.json
 jq -r '.files | to_entries[] | "\(.value.sha256)  \(.key)"' bartl-manifest.json \
-  > /root/bartl-reference/paperless-members.sha256
-sha256sum --check /root/bartl-reference/paperless-members.sha256
+  > "$REFERENCE_DIR/paperless-members.sha256"
+shasum -a 256 --check "$REFERENCE_DIR/paperless-members.sha256"
 for name in baseline recovered; do
-  expected=$(sha256sum "/root/bartl-reference/paperless/$name.pdf" | cut -d ' ' -f 1)
+  expected=$(shasum -a 256 "$REFERENCE_DIR/paperless/$name.pdf" | cut -d ' ' -f 1)
   jq -r --arg hash "$expected" '.files | to_entries[] |
     select(.value.sha256==$hash) | .key' bartl-manifest.json \
-    > /root/bartl-reference/paperless-matching-members
-  test -s /root/bartl-reference/paperless-matching-members
+    > "$REFERENCE_DIR/paperless-matching-members"
+  test -s "$REFERENCE_DIR/paperless-matching-members"
   while IFS= read -r member; do
-    cmp "/root/bartl-reference/paperless/$name.pdf" "$member"
-  done < /root/bartl-reference/paperless-matching-members
+    cmp "$REFERENCE_DIR/paperless/$name.pdf" "$member"
+  done < "$REFERENCE_DIR/paperless-matching-members"
 done
-pg_restore --data-only --file=/root/bartl-reference/paperless-database.sql database.dump
-jq -Rse 'contains("Synthetic Recovered")' /root/bartl-reference/paperless-database.sql
-exit
+pg_restore --data-only --file="$REFERENCE_DIR/paperless-database.sql" database.dump
+jq -Rse 'contains("Synthetic Recovered")' "$REFERENCE_DIR/paperless-database.sql"
 ```
 
 Require manifest hashes, both original PDFs and the new document's title in the native database dump to pass, using Paperless's [native capture layout](https://github.com/bartlapp/bartl-paperless/blob/main/runtime/native.py). Remove the plaintext dump and restore tree under the run's data-disposition decision, then return to the Paperless checkpoint.

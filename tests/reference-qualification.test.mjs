@@ -79,9 +79,9 @@ test('qualification chapters link their lifecycle, target-preparation and accept
 });
 
 test('only explicitly consumed qualification clients, identity comparisons and archive oracles remain', () => {
-  assert.match(verification, /## Prepare the verification client on A/);
-  assert.match(verification, /f415415624dcc452f2a02b8c33641791a8c6d6d3b65bbb3543fcf9a25151585c/);
-  assert.match(verification, /## Verify a repository from A/);
+  assert.match(verification, /## Prepare workstation fixture inputs/);
+  assert.match(verification, /## Verify a repository/);
+  assert.doesNotMatch(verification + recovery, /\/root\/bartl-reference|client\.env|installation\.env|apt-get|linux_amd64/);
   assert.match(recovery, /cat config \| jq -er \.id/);
   assert.match(recovery, /forgejo-reinstalled-backup\.json/);
   assert.match(recovery, /git --git-dir="\$repo" show main:reinstalled\.txt/);
@@ -93,6 +93,78 @@ test('only explicitly consumed qualification clients, identity comparisons and a
   assert.match(recovery, /pg_restore --data-only/);
   assert.match(verification, /BatchMode=yes -o StrictHostKeyChecking=yes/);
   assert.doesNotMatch(verification + recovery, /--insecure|--no-check-certificate|--ignore-certificate-errors/);
+});
+
+test('repository clients consume existing package working inputs without credential copies or remote setup', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'reference repository '));
+  try {
+    const inputs = join(dir, 'protected/repositories/keycloak');
+    mkdirSync(inputs, { recursive: true });
+    const original = { password: 'retained-encryption', restPassword: 'retained-transport', username: 'declared-user' };
+    for (const [name, value] of Object.entries(original)) writeFileSync(join(inputs, name), value);
+    writeFileSync(join(dir, 'protected/ca.crt'), 'public-ca');
+    writeFileSync(join(dir, 'restic-connections.yaml'), JSON.stringify({ backup: { providers: {
+      alternate: { repositories: {
+        keycloak: { repository: 'rest:https://selected.example.test/custom/' },
+        paperless: { repository: 'rest:https://selected.example.test/paperless-custom/' },
+      } },
+    } } }));
+    const script = blocks(verification).find(script => script.includes('REPOSITORY_URL=$(yq'));
+    assert.ok(script);
+    const harness = 'set -euo pipefail\n' + script + '\nprintf \'%s|%s\' "$REPOSITORY_URL" "$REPOSITORY_INPUTS"';
+    const env = { ...process.env, INSTALL_DIR: dir, INSTANCE: 'alternate' };
+    delete env.REPOSITORY;
+    const result = spawnSync('bash', ['-c', harness], { env, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, 'rest:https://selected.example.test/custom/|' + inputs);
+    for (const [name, value] of Object.entries(original)) assert.equal(readFileSync(join(inputs, name), 'utf8'), value);
+    const paperlessInputs = join(dir, 'protected/repositories/paperless');
+    mkdirSync(paperlessInputs, { recursive: true });
+    for (const [name, value] of Object.entries(original)) writeFileSync(join(paperlessInputs, name), `paperless-${value}`);
+    const selected = spawnSync('bash', ['-c', harness], {
+      env: { ...env, REPOSITORY: 'paperless' }, encoding: 'utf8',
+    });
+    assert.equal(selected.status, 0, selected.stderr);
+    assert.equal(selected.stdout, 'rest:https://selected.example.test/paperless-custom/|' + paperlessInputs);
+    for (const [name, value] of Object.entries(original)) {
+      assert.equal(readFileSync(join(paperlessInputs, name), 'utf8'), `paperless-${value}`);
+      assert.equal(readFileSync(join(inputs, name), 'utf8'), value);
+    }
+    for (const name of Object.keys(original)) {
+      rmSync(join(inputs, name));
+      assert.notEqual(spawnSync('bash', ['-c', harness], { env, encoding: 'utf8' }).status, 0, name);
+      writeFileSync(join(inputs, name), original[name]);
+    }
+    assert.doesNotMatch(script, /ssh|pass (?:generate|insert)|cat >|client\.env/);
+    assert.equal(readFileSync(join(inputs, 'ca.crt'), 'utf8'), 'public-ca');
+    rmSync(join(dir, 'protected/ca.crt'));
+    assert.notEqual(spawnSync('bash', ['-c', harness], { env, encoding: 'utf8' }).status, 0);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('post-reinstall receipt handoff uses only the resumed package terminal inputs', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'reference receipt '));
+  try {
+    const installDir = join(dir, 'package');
+    const evidence = join(dir, 'evidence');
+    mkdirSync(installDir);
+    mkdirSync(evidence);
+    const inventory = JSON.stringify({ items: [{ metadata: { uid: 'retained-claim' } }] });
+    const receipt = '{"status":{"backup":{"snapshot":"exact-published-point"}}}\n';
+    writeFileSync(join(evidence, 'forgejo-before-reinstall-pvc.json'), inventory);
+    writeFileSync(join(installDir, 'backup-result.json'), receipt);
+    const script = blocks(recovery).find(script => script.includes('cp ') && script.includes('forgejo-reinstalled-backup.json'));
+    assert.ok(script);
+    const env = { ...process.env, WORK_DIR: dir, INSTALL_DIR: installDir,
+      KUBE_CONTEXT: 'selected-package-context', NS: 'selected-package-namespace', PVC_INVENTORY: inventory };
+    delete env.FJ_TARGET_DIR;
+    const result = spawnSync('bash', ['-c',
+      'set -euo pipefail\nkubectl() { printf \'%s\' "$PVC_INVENTORY"; }\n' + script],
+    { env, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(readFileSync(join(evidence, 'forgejo-reinstalled-backup.json'), 'utf8'), receipt);
+    assert.equal(readFileSync(join(installDir, 'backup-result.json'), 'utf8'), receipt);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('historical results link to the preserved evidence revision', () => {
@@ -110,7 +182,7 @@ test('reference qualification shell blocks parse without executing live operatio
   }
 });
 
-test('A endpoint exports retain distinct declared HTTPS and nondefault SSH endpoints and fail closed', () => {
+test('Workstation declaration reads retain distinct declared HTTPS and nondefault SSH endpoints and fail closed', () => {
   const dir = mkdtempSync(join(tmpdir(), 'reference-endpoints-'));
   try {
     const declarations = [
@@ -129,27 +201,24 @@ test('A endpoint exports retain distinct declared HTTPS and nondefault SSH endpo
       } }));
     }
     const values = join(dir, 'installation.yaml');
-    const exported = join(dir, 'exported.env');
+    const home = join(dir, 'home');
+    mkdirSync(join(home, '.local/share/bartl/test-trust'), { recursive: true });
+    writeFileSync(join(home, '.local/share/bartl/test-trust/ca-bundle.pem'), 'public test CA');
     writeFileSync(values, JSON.stringify({ installation: 'reference' }));
-    const script = blocks(verification).find(script => script.startsWith('RESTIC_CONNECTIONS='));
+    const script = blocks(verification).find(script => script.includes('export REFERENCE_DIR='));
     assert.ok(script);
-    const harness = 'set -euo pipefail\nssh() { cat > "$EXPORTED"; }\n' + script;
-    const env = { ...process.env, WORK_DIR: dir, VALUES: values, EXPORTED: exported };
+    const harness = script + '\nprintf \'%s|%s|%s\' "$FORGEJO_HOST" "$FORGEJO_SSH_HOST" "$FORGEJO_SSH_PORT"';
+    const env = { ...process.env, HOME: home, WORK_DIR: dir, VALUES: values };
     const result = spawnSync('bash', ['-c', harness], { env, encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
-    const loaded = spawnSync('bash', ['-c',
-      'source "$EXPORTED"; printf "%s|%s|%s" "$FORGEJO_HOST" "$FORGEJO_SSH_HOST" "$FORGEJO_SSH_PORT"'],
-    { env, encoding: 'utf8' });
-    assert.equal(loaded.status, 0, loaded.stderr);
-    assert.equal(loaded.stdout, 'web.example.test|git.example.test|2244');
-    assert.doesNotMatch(readFileSync(exported, 'utf8'), /password|Authorization|FORGEJO_ADMIN|FORGEJO_EMAIL/);
+    assert.equal(result.stdout, 'web.example.test|git.example.test|2244');
+    assert.equal(existsSync(join(dir, 'installation.env')), false);
     const source = join(dir, 'clusters/cluster-2/applications/forgejo/forgejo-connections.yaml');
     writeFileSync(source, JSON.stringify({ services: { forgejo: {
       endpoints: { https: { hostname: 'web.example.test' }, ssh: { hostname: 'git.example.test' } },
     } } }));
-    writeFileSync(exported, 'retained fixture');
     assert.notEqual(spawnSync('bash', ['-c', harness], { env, encoding: 'utf8' }).status, 0);
-    assert.equal(readFileSync(exported, 'utf8'), 'retained fixture', 'missing declaration must not publish guessed defaults');
+    assert.equal(existsSync(join(dir, 'installation.env')), false);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -194,32 +263,31 @@ test('every Git SSH URI and provider checkpoint uses declared endpoints without 
     assert.equal(result.stdout, 'ssh://git@git.example.test:2244/operator-z9/reference.git');
   }
   assert.doesNotMatch(verification + recovery, /30222|administrator\/A-only SSH|administrator\/A-only direct SSH/);
-  assert.match(verification, /only A's verified public IPv4/);
+  assert.match(verification, /only the verified workstation\/administrator public IPv4/);
   assert.match(recovery, /source declaration's `\$FORGEJO_SSH_PORT` admissions/);
-  assert.match(recovery, /to `\$TARGET_FORGEJO_SSH_HOST` on `\$TARGET_FORGEJO_SSH_PORT`/);
-  assert.match(recovery, /remove A alone[\s\S]*connection \*\*timeouts\*\*[\s\S]*restore exactly its prior admission/);
-  assert.match(recovery, /retaining \*\*A-only Forgejo Git SSH\*\* and unchanged independent VM administrator SSH\/API access/);
+  assert.match(recovery, /declared Git SSH port/);
+  assert.match(recovery, /remove only the workstation\/administrator source[\s\S]*connection timeouts[\s\S]*restore exactly its prior admission/);
+  assert.match(recovery, /retaining \*\*workstation-only Forgejo Git SSH\*\* and unchanged independent VM administrator SSH\/API access/);
   assert.match(recovery, /Repeat the target declaration comparison above before testing/);
 });
 
 test('Forgejo client retains bootstrap credentials and derives canonical owner from the source repository receipt', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'reference-owner-'));
+  const dir = mkdtempSync(join(tmpdir(), 'reference owner '));
   try {
     const client = join(dir, 'forgejo');
     const receipt = join(client, 'repository.json');
-    mkdirSync(join(client, 'bootstrap'), { recursive: true });
-    writeFileSync(join(client, 'bootstrap/username'), 'Operator-Z9\n');
-    writeFileSync(join(client, 'bootstrap/email'), 'existing-operator@example.test\n');
-    writeFileSync(join(client, 'bootstrap/password'), 'synthetic-password\n');
-    writeFileSync(join(dir, 'installation.env'), 'FORGEJO_HOST=web.example.test\n');
-    const body = verification.match(/cat > client\.env <<'ENV'\n([\s\S]*?)\nENV/)[1]
-      .replaceAll('/root/bartl-reference', dir);
+    mkdirSync(join(client, 'protected/bootstrap'), { recursive: true });
+    writeFileSync(join(client, 'protected/bootstrap/username'), 'Operator-Z9\n');
+    writeFileSync(join(client, 'protected/bootstrap/email'), 'existing-operator@example.test\n');
+    writeFileSync(join(client, 'protected/bootstrap/password'), 'synthetic-password\n');
+    const body = blocks(verification).find(script => script.includes('forgejo_api()'));
+    assert.ok(body);
     const setup = `set -euo pipefail
 curl() { cat > "$AUTH_CONFIG"; }
 base64() { command base64 | tr -d '\\n'; }
 ${body}
 `;
-    const env = { ...process.env, AUTH_CONFIG: join(dir, 'auth') };
+    const env = { ...process.env, AUTH_CONFIG: join(dir, 'auth'), REFERENCE_DIR: dir, FJ_SOURCE_DIR: client, FORGEJO_HOST: 'web.example.test' };
     const beforeCreation = spawnSync('bash', ['-c', setup + 'test -z "${FORGEJO_OWNER+x}"'],
       { env, encoding: 'utf8' });
     assert.equal(beforeCreation.status, 0, beforeCreation.stderr);
@@ -236,8 +304,8 @@ printf '%s|%s|%s|%s' "$FORGEJO_ADMIN" "$FORGEJO_OWNER" "$GIT_AUTHOR_EMAIL" "$GIT
       Buffer.from('Operator-Z9:synthetic-password').toString('base64'));
     assert.equal(readFileSync(env.AUTH_CONFIG, 'utf8'), 'user = "Operator-Z9:synthetic-password"\n');
     assert.equal(readFileSync(receipt, 'utf8'), expectedReceipt, 'source receipt stays unchanged on resume');
-    const archiveOwner = recovery.match(/FORGEJO_OWNER=\$\(jq -er .*\/forgejo\/repository\.json\)\n[\s\S]*?\nrepo=.*$/m)[0]
-      .replaceAll('/root/bartl-reference', dir);
+    const archiveOwner = recovery.match(/FORGEJO_OWNER=\$\(jq -er .*\/forgejo\/repository\.json"?\)\n[\s\S]*?\nrepo=.*$/m)[0]
+      .replaceAll('$REFERENCE_DIR', dir);
     const normalized = spawnSync('bash', ['-c', `set -euo pipefail\n${archiveOwner}\nprintf '%s' "$repo"`],
       { encoding: 'utf8' });
     assert.equal(normalized.status, 0, normalized.stderr);
@@ -256,7 +324,7 @@ printf '%s|%s|%s|%s' "$FORGEJO_ADMIN" "$FORGEJO_OWNER" "$GIT_AUTHOR_EMAIL" "$GIT
       'Git/API acceptance requires the retained source repository receipt');
     assert.notEqual(spawnSync('bash', ['-c', `set -euo pipefail\n${archiveOwner}`],
       { encoding: 'utf8' }).status, 0, 'archive comparison requires the retained source repository receipt');
-    assert.match(verification, /"\$FORGEJO_URL\/api\/v1\/user\/repos" > repository\.json\nsource client\.env/);
+    assert.match(verification, /"\$FORGEJO_URL\/api\/v1\/user\/repos" > repository\.json\nFORGEJO_OWNER=/);
     assert.doesNotMatch(verification + recovery, /reference-admin|api\/v1\/user"|CLIENT\/owner/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
@@ -270,19 +338,19 @@ test('independent denial loops fail on the first unexpected 200 even if later re
     assert.equal(scripts.length, 2);
     for (const script of scripts) {
       assert.match(script, /^set -euo pipefail\n/);
-      const harness = `curl() {
+      const harness = `ssh() {
   count=$(cat "$DENIAL_CALLS"); count=$((count + 1))
   printf '%s' "$count" > "$DENIAL_CALLS"
   if [ "$count" -eq 1 ]; then printf '%s' "$FIRST_CODE"; else printf 403; fi
 }
-` + script.replace('source /root/bartl-reference/installation.env', ': # supplied synthetic endpoint fixture');
+` + script;
       for (const first of ['403', '200']) {
         writeFileSync(calls, '0');
         const result = spawnSync('bash', ['-c', harness], {
           encoding: 'utf8',
           env: { ...process.env, DENIAL_CALLS: calls, FIRST_CODE: first, ADMIN_IP: '192.0.2.10',
             KC_HOST: 'login.example.test', KC_ISSUER: 'https://login.example.test/realms/test',
-            PAPERLESS_HOST: 'paperless.example.test' },
+            PAPERLESS_HOST: 'paperless.example.test', WORK_DIR: dir, TEST_CA_BUNDLE: calls },
         });
         assert.equal(result.status === 0, first === '403', result.stderr);
         assert.equal(Number(readFileSync(calls, 'utf8')), first === '200' ? 1 :
@@ -292,9 +360,9 @@ test('independent denial loops fail on the first unexpected 200 even if later re
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('fresh A fixture, retained-data, new-work and archive-readback sessions have explicit entry and fail-fast setup', () => {
+test('workstation fixture, retained-data, new-work and archive-readback blocks have fail-fast setup', () => {
   for (const [text, marker, expected] of [
-    [verification, 'source ./client.env', 1],
+    [verification, 'forgejo_api() {', 1],
     [verification, 'DOC_ID=$(cat baseline-id)', 1],
     [verification, 'document=@recovered.pdf', 1],
     [recovery, 'RECOVERY_MARKER="reference-recovered-', 1],
@@ -306,7 +374,7 @@ test('fresh A fixture, retained-data, new-work and archive-readback sessions hav
     for (const script of scripts) assert.match(script, /^set -euo pipefail\nset \+x\n/, marker);
     const at = text.indexOf(marker);
     const previousHeading = [...text.slice(0, at).matchAll(/^#{2,3} /gm)].at(-1)?.index ?? 0;
-    assert.match(text.slice(previousHeading, at), /ssh -F /, `${marker}: native SSH entry must precede the A commands`);
+    assert.match(text.slice(previousHeading, at), /workstation|Workstation/, `${marker}: workstation context must be explicit`);
   }
 });
 
