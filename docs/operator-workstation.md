@@ -208,7 +208,7 @@ Reuse unchanged, already verified keys for subsequent installations. Each instal
 
 ### Native installation SSH
 
-Base derives root `ssh.config` and public identities from recorded `sshAccess` bindings. Review the inventory, generated config, `Match exec` commands and referenced files before inclusion: OpenSSH configuration can execute outside direnv scope. Do not Include unchecked globs or optional environment variables (OpenSSH expands them even in inactive `Match`).
+Base derives one root `ssh.config` from recorded `sshAccess` endpoints, including installation-wide trust defaults before any cluster exists. Review the inventory, generated config, `Match exec` commands and referenced files before inclusion: OpenSSH configuration can execute outside direnv scope. Do not Include unchecked globs or optional environment variables (OpenSSH expands them even in inactive `Match`).
 
 Add the reviewed absolute installation path and alias fallback to `~/.ssh/config`, before generic `Host *` defaults (OpenSSH uses the first value):
 
@@ -221,17 +221,17 @@ Match originalhost c*n* exec "printf '%%s' '%n' | grep -Eq '^c[0-9]+n[0-9]+$'"
 Match all
 ```
 
-Keep your private key in your authorized agent (`ssh-add -l`). Base owns [alias generation and path rebinding](https://github.com/bartlapp/base-k3s/blob/main/README.md#native-ssh-and-public-trust) when moving workstation. The loader selects its reviewed config; without it `cNnM` aliases must fail closed. Other hostnames retain ordinary SSH behavior.
+Use your prepared authorized SSH agent and default client configuration (`ssh-add -l`). No default `IdentityFile` or `IdentitiesOnly` is imposed. Base owns [endpoint generation and path rebinding](https://github.com/bartlapp/base-k3s/blob/main/README.md#native-ssh-and-public-trust), including deliberately selected independent private-key access. The loader selects the reviewed root config with `BARTL_SSH_CONFIG`, without a cluster selection; this native Include applies equally to interactive `ssh` and SSH started by Git. It does not replace explicit Git SSH settings or command-line options. Without the selected config, `cNnM` aliases fail closed; other hostnames use ordinary workstation behavior.
 
 After entering the installation and waiting for direnv, inspect effective configuration before connecting:
 
 ```bash
 ssh -G c1n1 | grep -E '^(hostname|user|identityfile|userknownhostsfile|stricthostkeychecking|proxycommand) '
-env -u BARTL_SSH_CONFIG ssh -G c1n1 | grep -E '^(hostname|proxycommand) '
+env -u BARTL_SSH_CONFIG ssh -G c1n1 | grep -E '^(hostname|proxycommand|userknownhostsfile|stricthostkeychecking) '
 ssh c1n1
 ```
 
-Require the intended host/user/public identity, ordinary per-user known_hosts and `StrictHostKeyChecking ask`; the unselected check must show `installation-alias-unavailable.invalid` and `/usr/bin/false`. Stop on mismatch. For first contact, match the endpoint/resource with the intended target and accept its first presented key at the native prompt (TOFU); initial man-in-the-middle risk remains. A changed-key warning requires investigation before reconnecting. Establish first contact before batch checks. This applies to providers, VMs and application SSH such as Forgejo; trust remains in ordinary `~/.ssh/known_hosts`.
+Require the intended host/user, absolute `$WORK_DIR/known_hosts` and `StrictHostKeyChecking accept-new`; the unselected check must show `installation-alias-unavailable.invalid` and `/usr/bin/false` without installation trust defaults. Stop on mismatch. Before first contact, match the endpoint/resource with the intended target. The selected installation automatically retains the first presented key (TOFU); initial man-in-the-middle risk remains. Changed keys are rejected and require investigation, not a trust reset. Reload preserves this one installation trust file. Ignore `/ssh.config` and `/known_hosts` in installation Git; do not export or synchronize host keys. Explicit `-i`, `-F`, `-o` or Git `core.sshCommand` overrides remain available, including independent test-client procedures. Leaving the installation restores ordinary native behavior.
 
 ### Check the workstation
 

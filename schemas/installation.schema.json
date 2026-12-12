@@ -224,34 +224,21 @@
         }
       }
     },
-    "sshPublicKey": { "type": "string", "pattern": "^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)) [A-Za-z0-9+/]+={0,3}( [^\\r\\n]+)?$" },
     "ssh": {
-      "type": "object", "additionalProperties": false, "required": ["identities", "endpoints"],
+      "type": "object", "additionalProperties": false, "required": ["endpoints"],
       "properties": {
-        "identities": {
-          "type": "object", "propertyNames": { "$ref": "#/definitions/identifier" },
-          "additionalProperties": {
-            "type": "object", "additionalProperties": false, "required": ["publicKey", "publicKeyFile"],
-            "properties": {
-              "publicKey": { "$ref": "#/definitions/sshPublicKey" },
-              "publicKeyFile": { "$ref": "#/definitions/relativePath" },
-              "privateKeyFile": { "type": "string", "pattern": "^/[^\\r\\n\"\\\\%]+$" }
-            }
-          }
-        },
         "endpoints": {
           "type": "object", "propertyNames": { "$ref": "#/definitions/identifier" },
           "additionalProperties": {
             "type": "object", "additionalProperties": false,
-            "required": ["owner", "aliases", "host", "user", "identity", "configFile"],
+            "required": ["owner", "aliases", "host", "user"],
             "properties": {
               "owner": { "$ref": "#/definitions/ownerReference" },
               "aliases": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" } },
               "host": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9.:-]*$" },
               "user": { "type": "string", "pattern": "^[a-z_][a-z0-9_-]*$" },
               "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
-              "identity": { "$ref": "#/definitions/identifier" },
-              "configFile": { "$ref": "#/definitions/relativePath" }
+              "privateKeyFile": { "type": "string", "pattern": "^/[^\\r\\n\"\\\\%]+$" }
             }
           }
         }
@@ -538,8 +525,8 @@
               "required": ["file"],
               "properties": {
                 "file": {
-                  "anyOf": [{ "type": "string", "pattern": "^/[^\\r\\n]+$" }, { "$ref": "#/definitions/relativePath" }],
-                  "description": "Installation-relative generated native SSH config or absolute independently supplied config, used with native ssh -F; never a private key or credential value."
+                  "anyOf": [{ "type": "string", "pattern": "^/[^\\r\\n]+$" }, { "const": "ssh.config" }],
+                  "description": "Generated installation-root ssh.config or absolute independently supplied config, used with native ssh -F; never a private key or credential value."
                 }
               }
             }

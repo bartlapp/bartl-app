@@ -30,7 +30,7 @@ export PL_SOURCE_DIR="$WORK_DIR/clusters/cluster-2/applications/paperless"
 export KC_TARGET_DIR="$WORK_DIR/clusters/cluster-3/applications/keycloak/deployments/keycloak-replacement"
 export FJ_TARGET_DIR="$WORK_DIR/clusters/cluster-3/applications/forgejo/deployments/forgejo-replacement"
 export PL_TARGET_DIR="$WORK_DIR/clusters/cluster-3/applications/paperless/deployments/paperless-replacement"
-CLIENT_SSH="$WORK_DIR/clusters/cluster-1/base/ssh.config"
+CLIENT_SSH="$WORK_DIR/ssh.config"
 FORGEJO_SOURCE_CONNECTIONS="$FJ_SOURCE_DIR/forgejo-connections.yaml"
 FORGEJO_SSH_HOST=$(yq -er '.services.forgejo.endpoints.ssh.hostname' "$FORGEJO_SOURCE_CONNECTIONS")
 FORGEJO_SSH_PORT=$(yq -er '.services.forgejo.endpoints.ssh.port' "$FORGEJO_SOURCE_CONNECTIONS")
@@ -119,7 +119,7 @@ Require exact-point reconstruction, current-generation Ready, independent claim 
 From the workstation, open A with the verified administrator IPv4 passed to this test shell:
 
 ```bash
-ssh -F "$WORK_DIR/clusters/cluster-1/base/ssh.config" -t cluster-1-node1 \
+ssh -F "$WORK_DIR/ssh.config" -t cluster-1-node1 \
   "env ADMIN_IP='${ADMIN_IP:?Verified administrator IPv4 required}' bash"
 ```
 
@@ -145,7 +145,7 @@ In the retained Paperless source shell continue [Prepare the independent target]
 Require the exact final receipt's full `.status.backup.snapshotID`/repository identity, declared native version and independent claims. Before admitting A, open its test shell from the workstation:
 
 ```bash
-ssh -F "$WORK_DIR/clusters/cluster-1/base/ssh.config" -t cluster-1-node1 \
+ssh -F "$WORK_DIR/ssh.config" -t cluster-1-node1 \
   "env ADMIN_IP='${ADMIN_IP:?Verified administrator IPv4 required}' bash"
 ```
 
@@ -197,7 +197,7 @@ Before useful-data checks, pause A's requests and test the provider boundary: ve
 Run [all recovered-data checks](verification.md#verify-the-same-data-after-recovery) with fresh working copies and browser state: HTTP/SSH read/write, LFS, issue/PR/attachment/package/release content, read-only collaboration, anonymous denial and fresh OIDC. Compare Keycloak IDs and permit real C server-side OIDC without broadening ordinary access. The synthetic recovered write must precede the acceptance backup. After those checks return to the workstation, open A for the distinct subsequent-point fixtures:
 
 ```bash
-ssh -F "$WORK_DIR/clusters/cluster-1/base/ssh.config" cluster-1-node1
+ssh -F "$WORK_DIR/ssh.config" cluster-1-node1
 ```
 
 Run at A's new prompt:
@@ -243,7 +243,7 @@ Require no pending publication, confirmed current-generation stop/drain, CR dele
 Require current-generation Ready, unchanged PVC UIDs, retained identity/content and fresh useful HTTP/SSH/OIDC access. Repeat the target declaration comparison above before testing, retaining the same A-only Git SSH restriction and ordinary `known_hosts` entry; do not accept a replacement key. Repeat the first HTTP clone/content/API block of [recovered-data checks](verification.md#verify-the-same-data-after-recovery) with `reinstalled-http` instead of `recovered-http`; that block has no server mutation. In a fresh browser verify OIDC and read-only collaboration again. Exit that A session to the workstation, then open a fresh test session for new SSH work:
 
 ```bash
-ssh -F "$WORK_DIR/clusters/cluster-1/base/ssh.config" cluster-1-node1
+ssh -F "$WORK_DIR/ssh.config" cluster-1-node1
 ```
 
 Run at A's new prompt:
@@ -282,7 +282,7 @@ cp "$FJ_TARGET_DIR/backup-result.json" "$WORK_DIR/evidence/forgejo-reinstalled-b
 This acceptance reads the exact post-reinstall point, not the live PVC or a client clone. Keep A available. On the workstation transfer only scoped Forgejo reader inputs and the sanitized native receipt to the test client:
 
 ```bash
-CLIENT_SSH="$WORK_DIR/clusters/cluster-1/base/ssh.config"
+CLIENT_SSH="$WORK_DIR/ssh.config"
 REPOSITORY_INPUTS="$RESTIC_DIR/protected/repositories/forgejo"
 ssh -F "$CLIENT_SSH" cluster-1-node1 'umask 077; mkdir -p /root/bartl-reference/repositories/forgejo/reader'
 ssh -F "$CLIENT_SSH" cluster-1-node1 'cat > /root/bartl-reference/repositories/forgejo/reader/password' < "$REPOSITORY_INPUTS/password"
@@ -360,7 +360,7 @@ Wait for hosting.de's pending zone update to finish. Require the exact intended 
 After Paperless's post-recovery capture and before ordinary activation, transfer only the native receipt and scoped reader inputs from the workstation to A:
 
 ```bash
-CLIENT_SSH="$WORK_DIR/clusters/cluster-1/base/ssh.config"
+CLIENT_SSH="$WORK_DIR/ssh.config"
 REPOSITORY_INPUTS="$RESTIC_DIR/protected/repositories/paperless"
 ssh -F "$CLIENT_SSH" cluster-1-node1 'umask 077; mkdir -p /root/bartl-reference/repositories/paperless/reader'
 ssh -F "$CLIENT_SSH" cluster-1-node1 \

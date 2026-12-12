@@ -26,7 +26,7 @@ Use this bundle as the custom client CA input to [Paperless](https://github.com/
 A is the operator-controlled client for native repository checks as well as the backup host. Prepare it before Restic acceptance, using Base's verified SSH access. From the workstation, for a fresh client directory:
 
 ```bash
-ssh -F "$WORK_DIR/clusters/cluster-1/base/ssh.config" cluster-1-node1 bash -s <<'REMOTE'
+ssh -F "$WORK_DIR/ssh.config" cluster-1-node1 bash -s <<'REMOTE'
 set -euo pipefail
 umask 077
 apt-get update
@@ -45,7 +45,7 @@ REMOTE
 Copy the prepared CA bundle to A without modifying A's system trust:
 
 ```bash
-ssh -F "$WORK_DIR/clusters/cluster-1/base/ssh.config" cluster-1-node1 \
+ssh -F "$WORK_DIR/ssh.config" cluster-1-node1 \
   'umask 077; cat > /root/bartl-reference/ca-bundle.pem' \
   < "$TEST_CA_BUNDLE"
 ```
@@ -58,7 +58,7 @@ Start in the workstation's selected Restic deployment after that repository is a
 
 ```bash
 export REPOSITORY=keycloak
-CLIENT_SSH="$WORK_DIR/clusters/cluster-1/base/ssh.config"
+CLIENT_SSH="$WORK_DIR/ssh.config"
 CLIENT_DIR="/root/bartl-reference/repositories/$REPOSITORY/client"
 REPOSITORY_URL=$(yq -er '.backup.providers[strenv(INSTANCE)].repositories[strenv(REPOSITORY)].repository' \
   "$INSTALL_DIR/restic-connections.yaml")
@@ -97,10 +97,10 @@ Use the [test client on A](#prepare-the-verification-client-on-a). On the workst
 
 ```bash
 SOURCE_DIR="$WORK_DIR/clusters/cluster-2/applications/forgejo"
-ssh -F "$WORK_DIR/clusters/cluster-1/base/ssh.config" cluster-1-node1 \
+ssh -F "$WORK_DIR/ssh.config" cluster-1-node1 \
   'umask 077; mkdir -p /root/bartl-reference/forgejo/bootstrap'
 for key in username email password; do
-  ssh -F "$WORK_DIR/clusters/cluster-1/base/ssh.config" cluster-1-node1 \
+  ssh -F "$WORK_DIR/ssh.config" cluster-1-node1 \
     "cat > /root/bartl-reference/forgejo/bootstrap/$key" < "$SOURCE_DIR/protected/bootstrap/$key"
 done
 ```
@@ -129,7 +129,7 @@ PAPERLESS_HOST=$(yq -er '.services.paperless.endpoints.https.hostname' "$PAPERLE
   printf 'PAPERLESS_HOST=%q\n' "$PAPERLESS_HOST"
   printf 'INSTALLATION_ID=%q\n' "$(yq -er '.installation' "$VALUES")"
   printf '%s\n' 'export CURL_CA_BUNDLE=/root/bartl-reference/ca-bundle.pem GIT_SSL_CAINFO=/root/bartl-reference/ca-bundle.pem RESTIC_CACERT=/root/bartl-reference/ca-bundle.pem'
-} | ssh -F "$WORK_DIR/clusters/cluster-1/base/ssh.config" cluster-1-node1 \
+} | ssh -F "$WORK_DIR/ssh.config" cluster-1-node1 \
   'umask 077; mkdir -p /root/bartl-reference; cat > /root/bartl-reference/installation.env'
 ```
 
@@ -170,7 +170,7 @@ Require no executing capture/publication work, and complete this pause for both 
 Open an SSH session from the workstation:
 
 ```bash
-ssh -F "$WORK_DIR/clusters/cluster-1/base/ssh.config" cluster-1-node1
+ssh -F "$WORK_DIR/ssh.config" cluster-1-node1
 ```
 
 Run the following on A:
@@ -298,7 +298,7 @@ Exit the SSH session and complete [Paperless source acceptance](#paperless-sourc
 
 ## Verify the same data after recovery
 
-At the recovery chapter's restricted-acceptance checkpoint, after controlled hostname takeover and the target endpoint comparison but **before** either package's open/activate step, open a new session with `ssh -F "$WORK_DIR/clusters/cluster-1/base/ssh.config" cluster-1-node1`. Keep A and the administrator allowed through HTTPS restrictions, but only A through Forgejo Git SSH restrictions. Independent VM administrator SSH/API access remains unchanged. The checks use fresh working copies: old client data cannot prove recovery.
+At the recovery chapter's restricted-acceptance checkpoint, after controlled hostname takeover and the target endpoint comparison but **before** either package's open/activate step, open a new session with `ssh -F "$WORK_DIR/ssh.config" cluster-1-node1`. Keep A and the administrator allowed through HTTPS restrictions, but only A through Forgejo Git SSH restrictions. Independent VM administrator SSH/API access remains unchanged. The checks use fresh working copies: old client data cannot prove recovery.
 
 ```bash
 set -euo pipefail
@@ -375,7 +375,7 @@ export PAPERLESS_DENIED=reference-denied
 printf 'PAPERLESS_ADMIN=%q\nPAPERLESS_READER=%q\nPAPERLESS_DENIED=%q\n' \
   "$PAPERLESS_ADMIN" "$PAPERLESS_READER" "$PAPERLESS_DENIED" \
   > "$PL_SOURCE_DIR/paperless-users.env"
-CLIENT_SSH="$WORK_DIR/clusters/cluster-1/base/ssh.config"
+CLIENT_SSH="$WORK_DIR/ssh.config"
 ssh -F "$CLIENT_SSH" cluster-1-node1 'umask 077; mkdir -p /root/bartl-reference/paperless/tokens'
 for actor in admin reader denied; do
   case "$actor" in
@@ -471,7 +471,7 @@ Run the next read/permission checks now and again after reconstruction with the 
 
 ### Paperless retained-data checks
 
-If not already on A, open `ssh -F "$WORK_DIR/clusters/cluster-1/base/ssh.config" cluster-1-node1` from the workstation. Run at A's prompt:
+If not already on A, open `ssh -F "$WORK_DIR/ssh.config" cluster-1-node1` from the workstation. Run at A's prompt:
 
 ```bash
 set -euo pipefail
@@ -533,7 +533,7 @@ Observe a subsequent successful scheduled capture for each source through its pa
 Only on accepted C under restricted access, open A from the workstation:
 
 ```bash
-ssh -F "$WORK_DIR/clusters/cluster-1/base/ssh.config" cluster-1-node1
+ssh -F "$WORK_DIR/ssh.config" cluster-1-node1
 ```
 
 Run at A's new prompt:

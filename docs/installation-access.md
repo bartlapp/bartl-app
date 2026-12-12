@@ -6,7 +6,7 @@ For daily operation on a prepared workstation, use the [Operator manual](operato
 
 Use the retained absolute `WORK_DIR`; the loader derives `VALUES="$WORK_DIR/installation.yaml"`. Base owns [initial directory/record creation](https://github.com/bartlapp/base-k3s/blob/main/README.md#create-a-new-installation), [missing-selector reconstruction](https://github.com/bartlapp/base-k3s/blob/main/README.md#reconstruct-working-selectors), [loader behavior](https://github.com/bartlapp/base-k3s/blob/main/README.md#selection-reload-and-failures) and [native SSH derivation](https://github.com/bartlapp/base-k3s/blob/main/README.md#native-ssh-and-public-trust).
 
-Retain `installation.yaml`, the reviewed delivery code needed to activate it, and required native repository/store metadata. The current delivery includes the root loader and cluster/administration/deployment direnv context files (`.envrc`); these may select recorded IDs but MUST NOT maintain separate installation values. Rendered connections, native access files and package caches remain reconstructible working copies. A customer README provides entry points and links, not supplemental configuration.
+Retain `installation.yaml`, the reviewed delivery code needed to activate it, and required native repository/store metadata. The current delivery includes the root loader and cluster/administration/deployment direnv context files (`.envrc`); these may select recorded IDs but MUST NOT maintain separate installation values. Rendered connections, generated access configuration and package caches remain reconstructible working copies; OpenSSH's local `known_hosts` is preserved, not reconstructed or retained in Git. A customer README provides entry points and links, not supplemental configuration.
 
 ### Retain local repositories
 
@@ -105,6 +105,7 @@ set -euo pipefail
 test -d "$WORK_DIR" && test ! -L "$WORK_DIR" || exit 1
 test ! -e "$WORK_DIR/.envrc" && test ! -L "$WORK_DIR/.envrc" || exit 1
 cp "$BASE_REPO/installation.envrc" "$WORK_DIR/.envrc"
+printf '/ssh.config\n/known_hosts\n' >> "$WORK_DIR/.gitignore"
 ```
 
 Review and approve the installation context:
@@ -263,6 +264,7 @@ set -euo pipefail
 export INPUT=keycloak-admin-password
 ENTRY=$(yq -er '.protectedInputs[strenv(INPUT)].credential.passEntry' "$VALUES")
 RELATIVE_FILE=$(yq -er '.protectedInputs[strenv(INPUT)].destination.file' "$VALUES")
+case "${RELATIVE_FILE,,}" in ssh.config|ssh.config/*|known_hosts|known_hosts/*) exit 1 ;; esac
 STORE=$(yq -er '.credentials.passStore' "$VALUES")
 test "$PASSWORD_STORE_DIR" = "$(dirname "$WORK_DIR")/$STORE"
 FILE="$WORK_DIR/$RELATIVE_FILE"
@@ -311,7 +313,7 @@ Unset the destination variable after use. Bindings without destinations are admi
 
 Continue only on success. Failed decryption leaves no partial target; existing copies need an explicit replacement/disposal decision. Verify required files through the package without printing them; leaving direnv does not delete them.
 
-In [public-profile mode](#optional-pass-backed-public-profiles), Kubernetes invokes `pass` directly: do not decrypt ExecCredential entries into kubeconfig files. Base derives public CA trust files without secret retrieval; SSH uses ordinary known_hosts through [native setup](operator-workstation.md#native-installation-ssh).
+In [public-profile mode](#optional-pass-backed-public-profiles), Kubernetes invokes `pass` directly: do not decrypt ExecCredential entries into kubeconfig files. Base derives public CA trust files without secret retrieval; [native SSH setup](operator-workstation.md#native-installation-ssh) selects root `ssh.config` and preserves root `known_hosts`. Exclude both from installation Git.
 
 ## Retrieve installation repositories
 

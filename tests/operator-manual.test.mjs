@@ -414,6 +414,16 @@ test('required operation bindings fail missing inputs before retrieval, without 
   symlinkSync(join(path, 'outside'), symlinkParent);
   assert.notEqual(run(source, selected).status, 0, 'parent symlinks are refused without relying on errexit');
   rmSync(symlinkParent);
+  const knownHosts = join(work, 'known_hosts');
+  put(knownHosts, 'preserved native host trust\n');
+  for (const file of ['known_hosts', 'KNOWN_HOSTS/child', 'ssh.config', 'SSH.CONFIG/child']) {
+    const unsafe = structuredClone(inputs);
+    unsafe['keycloak-admin-password'].destination.file = file;
+    put(values, JSON.stringify({ credentials: { passStore: 'store' }, protectedInputs: unsafe }));
+    assert.notEqual(run(source, selected).status, 0, `${file}: native SSH destinations are not decrypted outputs`);
+    assert.equal(readFileSync(knownHosts, 'utf8'), 'preserved native host trust\n');
+    assert.deepEqual(readdirSync(store), [], 'reserved destinations fail before credential retrieval');
+  }
   inputs['keycloak-admin-password'].credential = {};
   put(values, JSON.stringify({ credentials: { passStore: 'store' }, protectedInputs: inputs }));
   assert.notEqual(run(source, selected).status, 0, 'missing pass references stop the block itself');
@@ -427,20 +437,23 @@ test('native OpenSSH aliases select only the active installation and fail closed
   const alias = join(installation, 'ssh.config');
   const configs = blocks('Native installation SSH', 'sshconfig');
   const example = '/home/operator/bartl/acme/acme-installation';
-  // Model Base's generated installation binding; the manual owns only the native Include/fallback.
+  // Model Base's scoped projection; the manual owns the native Include/fallback.
   const generated = `Match originalhost c1n1 exec "test \\"$BARTL_SSH_CONFIG\\" = \\"${installation}/ssh.config\\""
     HostName 192.0.2.10
     User debian
-    IdentityFile ${installation}/administrator.pub
-    IdentitiesOnly yes
-    AddKeysToAgent no
-    StrictHostKeyChecking ask
     ProxyCommand none
+Match all
+Match exec "test \\"$BARTL_SSH_CONFIG\\" = \\"${installation}/ssh.config\\""
+    StrictHostKeyChecking accept-new
+    UserKnownHostsFile "${installation}/known_hosts"
 Match all
 `;
   put(alias, generated);
+  const secondInstallation = join(path, 'second-installation');
+  const secondAlias = join(secondInstallation, 'ssh.config');
+  put(secondAlias, generated.replaceAll(installation, secondInstallation).replace('192.0.2.10', '192.0.2.20'));
   const config = join(path, 'ssh.config');
-  put(config, configs[0].replaceAll(example, installation));
+  put(config, `Include ${secondAlias}\n${configs[0].replaceAll(example, installation)}`);
   const effective = (host, selected) => {
     const env = { ...process.env };
     delete env.BARTL_SSH_CONFIG;
@@ -452,17 +465,41 @@ Match all
   const selected = effective('c1n1', alias);
   assert.match(selected, /^hostname 192\.0\.2\.10$/m);
   assert.match(selected, /^user debian$/m);
-  assert.match(selected, /^stricthostkeychecking ask$/m);
-  assert.ok(selected.includes(`identityfile ${installation}/administrator.pub`));
-  assert.match(selected, /^userknownhostsfile .*\/\.ssh\/known_hosts(?: |$)/m);
-  assert.doesNotMatch(selected, new RegExp(`^userknownhostsfile ${installation}/`, 'm'));
-  assert.doesNotMatch(generated, /UserKnownHostsFile|HostKeyAlgorithms|BatchMode/);
+  assert.match(selected, /^stricthostkeychecking accept-new$/m);
+  assert.ok(selected.includes(`userknownhostsfile ${installation}/known_hosts`));
+  assert.match(selected, /^identitiesonly no$/m, 'agent/default identities remain usable');
+  assert.doesNotMatch(generated, /IdentityFile|IdentitiesOnly|HostKeyAlgorithms|BatchMode/);
   assert.doesNotMatch(selected, /^proxycommand \/usr\/bin\/false$/m);
   for (const output of [effective('c1n1'), effective('c1n1', `${path}/other/ssh.config`), effective('c2n3', alias)]) {
     assert.match(output, /^hostname installation-alias-unavailable\.invalid$/m);
     assert.match(output, /^proxycommand \/usr\/bin\/false$/m);
   }
   assert.match(effective('ordinary.example'), /^hostname ordinary\.example$/m);
+  assert.ok(!effective('ordinary.example').includes(`${installation}/known_hosts`));
+  assert.ok(effective('ordinary.example', alias).includes(`${installation}/known_hosts`));
+  assert.match(effective('c1n1', secondAlias), /^hostname 192\.0\.2\.20$/m);
+  assert.ok(effective('ordinary.example', secondAlias).includes(`${secondInstallation}/known_hosts`));
+  assert.ok(!effective('ordinary.example', secondAlias).includes(`${installation}/known_hosts`));
+  // Git starts its own SSH process: no interactive alias/function can supply selection.
+  const nativeSSH = spawnSync('which', ['ssh'], { encoding: 'utf8' }).stdout.trim();
+  const probe = join(path, 'git-ssh-probe');
+  const observed = join(path, 'git-ssh-effective');
+  writeFileSync(probe, `#!/bin/bash
+"$NATIVE_SSH" -G -F "$TEST_CONFIG" "$@" > "$OBSERVED"
+exit 1
+`, { mode: 0o700 });
+  for (const active of [alias, secondAlias, '']) {
+    const env = { ...process.env, GIT_SSH: probe, GIT_SSH_VARIANT: 'ssh',
+      NATIVE_SSH: nativeSSH, TEST_CONFIG: config, OBSERVED: observed, BARTL_SSH_CONFIG: active };
+    delete env.GIT_SSH_COMMAND;
+    const git = spawnSync('git', ['ls-remote', 'ssh://git@git.example.invalid/reference.git'],
+      { env, encoding: 'utf8' });
+    assert.notEqual(git.status, 0, 'configuration-only probe never contacts a server');
+    const output = readFileSync(observed, 'utf8');
+    assert.equal(output.includes(`userknownhostsfile ${installation}/known_hosts`), active === alias);
+    assert.equal(output.includes('stricthostkeychecking accept-new'), active !== '');
+    assert.equal(output.includes(`userknownhostsfile ${secondInstallation}/known_hosts`), active === secondAlias);
+  }
 });
 
 test('Forgejo reference bootstraps ordinary SSH trust before batch checks without key exports', t => {

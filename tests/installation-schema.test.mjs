@@ -567,8 +567,13 @@ test('requires every Proxmox setting and closes provider, scope, credentials, VM
     invalid(record, 'schema', '/providers/cloud');
   }
   const relative = proxmox();
-  relative.providers.cloud.credentials.file = 'proxmox-admin.config';
+  relative.providers.cloud.credentials.file = 'ssh.config';
+  invalid(relative, 'semantic', '/providers/cloud/credentials/file');
+  relative.sshAccess = { endpoints: { provider: { owner: { kind: 'provider', id: 'cloud' },
+    aliases: ['pve-lab'], host: 'pve.example.invalid', user: 'root' } } };
   valid(relative);
+  relative.providers.cloud.credentials.file = 'proxmox-admin.config';
+  invalid(relative, 'schema', '/providers/cloud');
 });
 
 test('rejects invalid Proxmox sizing, image selection and native identity', () => {
@@ -661,7 +666,7 @@ test('named protected inputs validate owners, consumers, store and destinations'
     r => { r.protectedInputs.admin.destination = { file: 'installation.yaml' }; },
     r => { r.protectedInputs.admin.destination = { environment: 'IFS' }; },
     r => { r.protectedInputs.copy = { ...structuredClone(r.protectedInputs.admin), destination: { file: 'applications/app/protected' } }; },
-    r => { r.sshAccess = { identities: { admin: { publicKey: 'ssh-ed25519 AAAA', publicKeyFile: 'applications/app/protected/password/pub' } }, endpoints: {} }; },
+    r => { r.protectedInputs.admin.destination = { file: 'known_hosts' }; },
   ]) {
     const changed = structuredClone(record); change(changed);
     assert.equal(validateInstallation(changed).valid, false);
@@ -674,22 +679,22 @@ test('named protected inputs validate owners, consumers, store and destinations'
 
 test('typed SSH, storage, issuer and host references reject ambiguity', () => {
   const record = application();
-  record.sshAccess = { identities: { admin: { publicKey: 'ssh-ed25519 AAAA', publicKeyFile: 'administrator.pub' } },
-    endpoints: { guest: { owner: { kind: 'vm', id: 'node' }, aliases: ['c1n1', 'base-node1'],
-      host: '192.0.2.1', user: 'debian', identity: 'admin',
-      configFile: 'clusters/base/base/ssh.config' } } };
+  record.sshAccess = { endpoints: { guest: { owner: { kind: 'vm', id: 'node' }, aliases: ['c1n1', 'base-node1'],
+      host: '192.0.2.1', user: 'debian' } } };
   record.storage = { state: { deployment: 'app', name: 'state', size: '20Gi', accessModes: ['ReadWriteOnce'] } };
   valid(record);
   for (const change of [
-    r => { r.sshAccess.endpoints.guest.identity = 'missing'; },
+    r => { r.sshAccess.endpoints.guest.privateKeyFile = 'relative-key'; },
+    r => { r.sshAccess.endpoints.guest.privateKeyFile = null; },
+    r => { r.sshAccess.endpoints.guest.port = null; },
     r => { r.sshAccess.endpoints.guest.owner.id = 'missing'; },
     r => { r.sshAccess.endpoints.copy = structuredClone(r.sshAccess.endpoints.guest); },
     r => { r.storage.state.deployment = 'missing'; },
     r => { r.storage.copy = structuredClone(r.storage.state); },
     r => { r.certificateAuthorities = { bad: { certificates: '-----BEGIN PRIVATE KEY-----', files: ['ca.crt'] } }; },
     r => { r.serviceAccess = { app: { ssh: { host: 'git.example', port: 2222 } } }; },
-    r => { r.sshAccess.identities.admin.publicKeyFile = 'ssh.config'; },
-    r => { r.sshAccess.identities.admin.publicKeyFile = 'ssh.config/child'; },
+    r => { r.sshAccess.identities = { admin: { publicKey: 'ssh-ed25519 AAAA', publicKeyFile: 'administrator.pub' } }; },
+    r => { r.sshAccess.endpoints.guest.configFile = 'guest/ssh.config'; },
     r => { r.sshAccess.endpoints.guest.hostKeys = ['ssh-ed25519 AAAA']; },
     r => { r.sshAccess.endpoints.guest.knownHostsFile = 'clusters/base/known_hosts'; },
   ]) {
@@ -699,36 +704,39 @@ test('typed SSH, storage, issuer and host references reject ambiguity', () => {
 });
 
 test('portable generated destinations preserve retained control files and reject case-only conflicts', () => {
+  const certificate = spawnSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt',
+    'ec_paramgen_curve:prime256v1', '-nodes', '-subj', '/CN=fixture.invalid',
+    '-days', '1', '-keyout', '/dev/null'], { encoding: 'utf8' });
+  assert.equal(certificate.status, 0, certificate.stderr);
   const record = application();
   record.credentials = { passStore: 'test-secrets' };
   record.protectedInputs = { admin: { owner: { kind: 'service', id: 'app' }, purpose: 'Administrator',
     credential: { passEntry: 'admin/password' }, destination: { file: 'protected/password' } } };
-  record.sshAccess = { identities: { admin: { publicKey: 'ssh-ed25519 AAAA', publicKeyFile: 'administrator.pub' } },
-    endpoints: { guest: { owner: { kind: 'vm', id: 'node' }, aliases: ['c1n1'],
-      host: '192.0.2.1', user: 'debian', identity: 'admin',
-      configFile: 'clusters/base/ssh.config' } } };
+  record.sshAccess = { endpoints: { guest: { owner: { kind: 'vm', id: 'node' }, aliases: ['c1n1'],
+      host: '192.0.2.1', user: 'debian' } } };
+  record.certificateAuthorities = { ca: { certificates: certificate.stdout, files: ['public/ca.crt'] } };
   valid(record);
   for (const file of ['.gitignore', 'README.md', 'AGENTS.md', 'INSTALLATION.YAML',
     '.ENVRC', '.GIT/config', '.GITIGNORE', 'nested/Readme.MD', 'nested/Agents.md',
-    'SSH.CONFIG', 'Ssh.Config/child']) {
+    'SSH.CONFIG', 'Ssh.Config/child', 'known_hosts', 'KNOWN_HOSTS/child']) {
     for (const destination of ['public', 'protected']) {
       const changed = structuredClone(record);
-      if (destination === 'public') changed.sshAccess.identities.admin.publicKeyFile = file;
+      if (destination === 'public') changed.certificateAuthorities.ca.files = [file];
       else changed.protectedInputs.admin.destination.file = file;
       assert.equal(validateInstallation(changed).valid, false, `${destination}: ${file}`);
     }
   }
   for (const file of ['PROTECTED/PASSWORD', 'Protected/Password/child', 'PROTECTED']) {
     const changed = structuredClone(record);
-    changed.sshAccess.identities.admin.publicKeyFile = file;
+    changed.certificateAuthorities.ca.files = [file];
     assert.equal(validateInstallation(changed).valid, false, file);
   }
   const shared = structuredClone(record);
   shared.sshAccess.endpoints.second = { ...structuredClone(shared.sshAccess.endpoints.guest),
     aliases: ['c1n2'] };
-  valid(shared); // Identical spellings intentionally group endpoints in one config.
-  shared.sshAccess.endpoints.second.configFile = 'CLUSTERS/BASE/SSH.CONFIG';
-  assert.equal(validateInstallation(shared).valid, false, 'case-only config grouping is ambiguous');
+  valid(shared);
+  shared.sshAccess.endpoints.second.privateKeyFile = '/independently retained/administrator';
+  valid(shared);
 });
 
 test('TLS selections retain explicit issuer and provider inputs without filling defaults', () => {
@@ -895,7 +903,7 @@ test('inventory metadata avoids package-reserved legacy root keys without renami
     type: 'object', additionalProperties: true, properties: { ssh: false, repositories: false },
   });
   const record = identity();
-  record.sshAccess = { identities: {}, endpoints: {} };
+  record.sshAccess = { endpoints: {} };
   record.repositoryLocations = {
     installation: { url: 'https://git.example/group/install.git', branch: 'installation' },
     secrets: { url: 'https://git.example/group/secrets.git', branch: 'custody' },
