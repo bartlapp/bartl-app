@@ -150,6 +150,37 @@ export PATH="$(brew --prefix openssl@3)/bin:$PATH"
 
 Install native Restic on the host selected for manual repository inspection or file recovery; the reference qualification [uses A](reference-installation/verification.md#prepare-the-verification-client-on-a).
 
+### Staging TLS test clients
+
+For LE-staging qualification, prepare client trust once on the test workstation and reuse it across installations. Refresh it when the required staging CAs or public roots change, not when starting another installation. Fetch the [public roots distributed by curl](https://curl.se/docs/caextract.html) and the roots from [LE's staging documentation](https://letsencrypt.org/docs/staging-environment/#root-cas) over ordinary verified HTTPS:
+
+```bash
+set -euo pipefail
+TRUST_DIR="$HOME/.local/share/bartl/test-trust"
+mkdir -p "$TRUST_DIR"
+curl --fail --silent --show-error https://curl.se/ca/cacert.pem -o "$TRUST_DIR/public.pem"
+curl --fail --silent --show-error https://letsencrypt.org/certs/staging/letsencrypt-stg-root-x1.pem -o "$TRUST_DIR/x1.pem"
+curl --fail --silent --show-error https://letsencrypt.org/certs/staging/letsencrypt-stg-root-x2.pem -o "$TRUST_DIR/x2.pem"
+curl --fail --silent --show-error https://letsencrypt.org/certs/staging/gen-y/root-ye.pem -o "$TRUST_DIR/ye.pem"
+curl --fail --silent --show-error https://letsencrypt.org/certs/staging/gen-y/root-yr.pem -o "$TRUST_DIR/yr.pem"
+for root in x1 x2 ye yr; do
+  openssl x509 -in "$TRUST_DIR/$root.pem" -noout -subject -dates
+done
+awk '/-----BEGIN CERTIFICATE-----/,/-----END CERTIFICATE-----/' \
+  "$TRUST_DIR/public.pem" "$TRUST_DIR/x1.pem" "$TRUST_DIR/x2.pem" \
+  "$TRUST_DIR/ye.pem" "$TRUST_DIR/yr.pem" > "$TRUST_DIR/ca-bundle.pem"
+openssl crl2pkcs7 -nocrl -certfile "$TRUST_DIR/ca-bundle.pem" -outform DER >/dev/null
+```
+
+Verify the prepared bundle:
+
+```bash
+curl --fail --silent --show-error --cacert "$TRUST_DIR/ca-bundle.pem" \
+  https://valid.x1.staging-test-certs.letsencrypt.org/ --output /dev/null
+```
+
+Use your test browser's supported workstation procedure to trust these staging roots without changing ordinary browser or OS trust. A separate browser profile alone does not establish a separate CA store. Verify the same test URL in that browser without a warning exception or HTTPS-error bypass. Reuse this preparation across runs; disposable browser sessions use the prepared trust configuration. Browser-specific import and automation setup belong to that browser's workstation procedure.
+
 ### Select the operating identity
 
 Base selects installation access while preserving your GPG keyring and SSH agent. Enter the selected machine's `base/` directory for provider administration; Kubernetes and SSH scopes do not load provider credentials.

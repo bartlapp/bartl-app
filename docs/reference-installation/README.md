@@ -37,7 +37,7 @@ Use [Base DNS-01 issuance](https://github.com/bartlapp/base-k3s/blob/main/docs/k
 
 ### Prepare test client trust
 
-Prepare [isolated staging trust](verification.md#prepare-test-client-trust) before endpoint acceptance. The test clients are the workstation, A and the isolated browser; the resulting bundle is also the applications' selected custom client CA input.
+Use the workstation's [one-time staging trust preparation](../operator-workstation.md#staging-tls-test-clients), then [select the bundle and supply it to this installation's clients](verification.md#prepare-test-client-trust). Reuse prepared workstation/browser trust; provision it for new applications and the test client A.
 
 ## Selected test objectives
 

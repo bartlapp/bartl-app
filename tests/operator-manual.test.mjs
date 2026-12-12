@@ -269,7 +269,7 @@ test('service operation enters the retained directory and follows activation ins
   assert.doesNotMatch(service, /TARGET_DEPLOYMENT|TARGET_DIR|yq |printf |read -r|load_deployment/);
 });
 
-test('literal reference trust bundling preserves every certificate and supplies certificate-only inventory trust', t => {
+test('one-time workstation trust bundling preserves every certificate and supplies certificate-only inventory trust', t => {
   const path = temporary(t);
   const trust = join(path, 'test-trust');
   const certificates = Array.from({ length: 6 }, (_, index) => {
@@ -284,8 +284,7 @@ test('literal reference trust bundling preserves every certificate and supplies 
     ...Object.fromEntries(['x1', 'x2', 'ye', 'yr'].map((name, index) => [`${name}.pem`, certificates[index + 2]])),
   };
   for (const [name, content] of Object.entries(sources)) put(join(trust, name), content);
-  const reference = readFileSync(join(root, 'docs/reference-installation/verification.md'), 'utf8');
-  const preparation = reference.split('## Prepare test client trust\n')[1].match(/```bash\n([\s\S]*?)```/)[1];
+  const preparation = snippet('Staging TLS test clients', 'TRUST_DIR=');
   const bundling = preparation.slice(preparation.indexOf("awk '/-----BEGIN CERTIFICATE-----/"));
   assert.ok(bundling.startsWith('awk '));
   success(run(`set -euo pipefail\n${bundling}`, { TRUST_DIR: trust }));
@@ -301,6 +300,27 @@ test('literal reference trust bundling preserves every certificate and supplies 
   });
   assert.equal(validateInstallation(inventory(Object.values(sources).join('\n'))).valid, false);
   assert.deepEqual(validateInstallation(inventory(bundle)), { valid: true, errors: [] });
+});
+
+test('reference runs reuse workstation trust without modifying it and refuse missing preparation', t => {
+  const path = temporary(t);
+  const home = join(path, 'home');
+  const trust = join(home, '.local/share/bartl/test-trust/ca-bundle.pem');
+  put(trust, 'prepared trust fixture\n');
+  const reference = readFileSync(join(root, 'docs/reference-installation/verification.md'), 'utf8');
+  const selection = reference.split('## Prepare test client trust\n')[1].match(/```bash\n([\s\S]*?)```/)[1];
+  for (const installation of ['first', 'second']) {
+    const work = join(path, installation);
+    const result = run(`${selection}\nprintf '%s\\n' "$TEST_CA_BUNDLE" "$CURL_CA_BUNDLE" "$GIT_SSL_CAINFO"`, {
+      HOME: home, WORK_DIR: work,
+    });
+    success(result);
+    assert.deepEqual(result.stdout.trim().split('\n'), [trust, trust, trust]);
+    assert.equal(readFileSync(trust, 'utf8'), 'prepared trust fixture\n');
+    assert.equal(existsSync(join(work, 'test-trust')), false);
+  }
+  assert.notEqual(run(selection, { HOME: join(path, 'unprepared'), WORK_DIR: join(path, 'third') }).status, 0);
+  assert.equal(existsSync(join(path, 'third/evidence')), false);
 });
 
 test('binding producer preserves matching inventory and refuses conflicts or unknown owners', t => {

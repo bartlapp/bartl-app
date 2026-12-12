@@ -1,48 +1,25 @@
 # Reference qualification: setup, fixtures and service checks
 
-For the [full composed qualification](README.md#selected-test-objectives), prepare staging trust before endpoint acceptance and A before Restic client acceptance. Export endpoint fixtures after source declarations exist, then pause captures, exercise fresh browser access and create service data. Keep plaintext fixtures, scoped credentials and comparison files protected on A and the workstation.
+For the [full composed qualification](README.md#selected-test-objectives), use the prepared staging trust before endpoint acceptance and prepare A before Restic client acceptance. Export endpoint fixtures after source declarations exist, then pause captures, exercise fresh browser access and create service data. Keep plaintext fixtures, scoped credentials and comparison files protected on A and the workstation.
 
 Use each package's selected deployment terminal and matching release procedure at its checkpoints.
 
 ## Prepare test client trust
 
-Use a dedicated test shell with the retained installation's `WORK_DIR` and `VALUES`. Before staging acceptance, obtain the [Mozilla public roots distributed by curl](https://curl.se/docs/caextract.html) and the four roots linked by [LE's staging documentation](https://letsencrypt.org/docs/staging-environment/#root-cas). Fetch with ordinary verified HTTPS before selecting test trust:
+Use the [prepared workstation and test browser](../operator-workstation.md#staging-tls-test-clients). In the installation's test terminal, select the reusable bundle for curl and Git; its public roots also support provider APIs and artifact downloads:
 
 ```bash
 set -euo pipefail
 set +x
 set +o history
 umask 077
-mkdir -p "$WORK_DIR/evidence"
-TRUST_DIR="$WORK_DIR/test-trust"
-mkdir "$TRUST_DIR"
-curl --fail --silent --show-error https://curl.se/ca/cacert.pem -o "$TRUST_DIR/public.pem"
-curl --fail --silent --show-error https://letsencrypt.org/certs/staging/letsencrypt-stg-root-x1.pem -o "$TRUST_DIR/x1.pem"
-curl --fail --silent --show-error https://letsencrypt.org/certs/staging/letsencrypt-stg-root-x2.pem -o "$TRUST_DIR/x2.pem"
-curl --fail --silent --show-error https://letsencrypt.org/certs/staging/gen-y/root-ye.pem -o "$TRUST_DIR/ye.pem"
-curl --fail --silent --show-error https://letsencrypt.org/certs/staging/gen-y/root-yr.pem -o "$TRUST_DIR/yr.pem"
-for root in x1 x2 ye yr; do
-  openssl x509 -in "$TRUST_DIR/$root.pem" -noout -subject -dates
-done
-awk '/-----BEGIN CERTIFICATE-----/,/-----END CERTIFICATE-----/' \
-  "$TRUST_DIR/public.pem" "$TRUST_DIR/x1.pem" "$TRUST_DIR/x2.pem" \
-  "$TRUST_DIR/ye.pem" "$TRUST_DIR/yr.pem" > "$TRUST_DIR/ca-bundle.pem"
-openssl crl2pkcs7 -nocrl -certfile "$TRUST_DIR/ca-bundle.pem" -outform DER >/dev/null
-```
-
-Keep the downloaded source files unchanged. On resumption reuse this run's certificate-only bundle. Select it in each dedicated workstation test terminal; its public roots are required for provider APIs and artifact downloads:
-
-```bash
-export TEST_CA_BUNDLE="$WORK_DIR/test-trust/ca-bundle.pem"
+export TEST_CA_BUNDLE="$HOME/.local/share/bartl/test-trust/ca-bundle.pem"
+test -s "$TEST_CA_BUNDLE" || exit 1
 export CURL_CA_BUNDLE="$TEST_CA_BUNDLE" GIT_SSL_CAINFO="$TEST_CA_BUNDLE"
-curl --fail --silent --show-error https://valid.x1.staging-test-certs.letsencrypt.org/ --output /dev/null
+mkdir -p "$WORK_DIR/evidence"
 ```
 
-Use this bundle as the custom client CA input to [Paperless](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#custom-client-ca-trust), [Forgejo](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#custom-client-ca-trust) and [Restic](https://github.com/bartlapp/bartl-restic/blob/main/README.md#prepare-the-endpoint-certificate). A receives its own client copy below.
-
-Use the operator's existing supported browser/profile procedure to prepare an isolated test profile with native CA trust. Import this run's `x1.pem`, `x2.pem`, `ye.pem` and `yr.pem` only into its isolated trust store; preserve ordinary browser and OS trust. Stop if the selected browser cannot provide that isolation. Keep certificate and hostname verification enabled, including in browser automation.
-
-Open `https://valid.x1.staging-test-certs.letsencrypt.org/` and require normal verified access without a warning exception or HTTPS-error bypass before real browser acceptance. Reuse this run's isolated profile on resumption. Close the owned test browser and dedicated shells after the exercise.
+Use this bundle as the custom client CA input to [Paperless](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#custom-client-ca-trust), [Forgejo](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#custom-client-ca-trust) and [Restic](https://github.com/bartlapp/bartl-restic/blob/main/README.md#prepare-the-endpoint-certificate). A receives its own client copy below. Newly created clients and applications need this trust provisioned; the workstation and browser do not need another download or import. Package and browser acceptance check the actual service endpoints with certificate and hostname verification enabled.
 
 ## Prepare the verification client on A
 
@@ -65,12 +42,12 @@ chmod 700 restic
 REMOTE
 ```
 
-Copy this run's complete CA bundle without modifying A's system trust:
+Copy the prepared CA bundle to A without modifying A's system trust:
 
 ```bash
 ssh -F "$WORK_DIR/clusters/cluster-1/base/ssh.config" cluster-1-node1 \
   'umask 077; cat > /root/bartl-reference/ca-bundle.pem' \
-  < "$WORK_DIR/test-trust/ca-bundle.pem"
+  < "$TEST_CA_BUNDLE"
 ```
 
 On resumption, keep the existing verified binary and check its version instead of downloading over it. Later Forgejo and Paperless readback checks reuse this client. Workstation Restic and its cache are not needed. A's continued availability is part of this B→C exercise, not evidence of backup-host-loss recovery.
@@ -590,8 +567,8 @@ Exit to the workstation and let the recovery coordinator request the subsequent 
 
 After the final readback and scheduled-capture checks, retain only the artifact versions, results and limitations needed for any qualification claim being kept. Then dispose of the run's test material:
 
-1. Close the run-owned browser, SSH sessions, dedicated test shells and port forwards. Remove its isolated browser profile through the browser's profile procedure, preserving any supplied reusable template and the ordinary browser/OS trust stores.
+1. Close run-owned browser sessions, SSH sessions, dedicated test shells and port forwards. Dispose of temporary browser data through the browser's procedure; preserve reusable browser trust and workstation preparation.
 2. Before removing A, delete its scoped test credentials, client keys, fixture files and plaintext restore trees under `/root/bartl-reference`.
-3. On the workstation, remove run-owned `test-trust/` and temporary comparison/receipt files under `evidence/`, plus the package-local test schedule and status files named in these checks. Keep configuration and protected inputs until resource removal is verified; the final [installation cleanup](README.md#cleanup) then deletes both sibling repositories.
+3. On the workstation, remove temporary comparison/receipt files under `evidence/`, plus the package-local test schedule and status files named in these checks. Preserve the reusable CA bundle outside the installation. Keep configuration and protected inputs until resource removal is verified; the final [installation cleanup](README.md#cleanup) then deletes both sibling repositories.
 
 Return to [installation cleanup](README.md#cleanup).
