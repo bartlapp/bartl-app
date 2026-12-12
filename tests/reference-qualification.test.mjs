@@ -30,7 +30,7 @@ test('profiles choose inputs and enter the ordinary public owners without a para
 
 test('composed placement and unique selected inputs remain explicit', () => {
   for (const input of ['cluster-1', 'cluster-2', 'cluster-3', 'vm-1', 'vm-2', 'vm-3',
-    'keycloak-blue', '25Gi', '10Gi/5Gi/1Gi/20Gi', 'reference-admin@example.invalid', 'Europe/Berlin',
+    'keycloak-blue', 'Europe/Berlin',
     'restic', 'keycloak', 'paperless', 'forgejo', 'hosting.de']) {
     assert.ok(reference.includes(input), input);
   }
@@ -140,7 +140,7 @@ test('A endpoint exports retain distinct declared HTTPS and nondefault SSH endpo
     { env, encoding: 'utf8' });
     assert.equal(loaded.status, 0, loaded.stderr);
     assert.equal(loaded.stdout, 'web.example.test|git.example.test|2244');
-    assert.doesNotMatch(readFileSync(exported, 'utf8'), /password|Authorization/);
+    assert.doesNotMatch(readFileSync(exported, 'utf8'), /password|Authorization|FORGEJO_ADMIN|FORGEJO_EMAIL/);
     const source = join(dir, 'clusters/cluster-2/applications/forgejo/forgejo-connections.yaml');
     writeFileSync(source, JSON.stringify({ services: { forgejo: {
       endpoints: { https: { hostname: 'web.example.test' }, ssh: { hostname: 'git.example.test' } },
@@ -183,13 +183,13 @@ test('every Git SSH URI and provider checkpoint uses declared endpoints without 
   const uris = [...(verification + recovery).matchAll(/ssh:\/\/git@[^"\s]+/g)].map(match => match[0]);
   assert.equal(uris.length, 4, 'TOFU, source, recovered and reinstalled SSH must remain covered');
   for (const uri of uris) {
-    assert.equal(uri, 'ssh://git@$FORGEJO_SSH_HOST:$FORGEJO_SSH_PORT/reference-admin/reference.git');
+    assert.equal(uri, 'ssh://git@$FORGEJO_SSH_HOST:$FORGEJO_SSH_PORT/$FORGEJO_OWNER/reference.git');
     const result = spawnSync('bash', ['-c', `printf '%s' "${uri}"`], {
       encoding: 'utf8', env: { ...process.env, FORGEJO_HOST: 'web.example.test',
-        FORGEJO_SSH_HOST: 'git.example.test', FORGEJO_SSH_PORT: '2244' },
+        FORGEJO_SSH_HOST: 'git.example.test', FORGEJO_SSH_PORT: '2244', FORGEJO_OWNER: 'operator-z9' },
     });
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.stdout, 'ssh://git@git.example.test:2244/reference-admin/reference.git');
+    assert.equal(result.stdout, 'ssh://git@git.example.test:2244/operator-z9/reference.git');
   }
   assert.doesNotMatch(verification + recovery, /30222|administrator\/A-only SSH|administrator\/A-only direct SSH/);
   assert.match(verification, /only A's verified public IPv4/);
@@ -198,6 +198,65 @@ test('every Git SSH URI and provider checkpoint uses declared endpoints without 
   assert.match(recovery, /remove A alone[\s\S]*connection \*\*timeouts\*\*[\s\S]*restore exactly its prior admission/);
   assert.match(recovery, /retaining \*\*A-only Forgejo Git SSH\*\* and unchanged independent VM administrator SSH\/API access/);
   assert.match(recovery, /Repeat the target declaration comparison above before testing/);
+});
+
+test('Forgejo client retains bootstrap credentials and derives canonical owner from the source repository receipt', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'reference-owner-'));
+  try {
+    const client = join(dir, 'forgejo');
+    const receipt = join(client, 'repository.json');
+    mkdirSync(join(client, 'bootstrap'), { recursive: true });
+    writeFileSync(join(client, 'bootstrap/username'), 'Operator-Z9\n');
+    writeFileSync(join(client, 'bootstrap/email'), 'existing-operator@example.test\n');
+    writeFileSync(join(client, 'bootstrap/password'), 'synthetic-password\n');
+    writeFileSync(join(dir, 'installation.env'), 'FORGEJO_HOST=web.example.test\n');
+    const body = verification.match(/cat > client\.env <<'ENV'\n([\s\S]*?)\nENV/)[1]
+      .replaceAll('/root/bartl-reference', dir);
+    const setup = `set -euo pipefail
+curl() { cat > "$AUTH_CONFIG"; }
+base64() { command base64 | tr -d '\\n'; }
+${body}
+`;
+    const env = { ...process.env, AUTH_CONFIG: join(dir, 'auth') };
+    const beforeCreation = spawnSync('bash', ['-c', setup + 'test -z "${FORGEJO_OWNER+x}"'],
+      { env, encoding: 'utf8' });
+    assert.equal(beforeCreation.status, 0, beforeCreation.stderr);
+    assert.equal(existsSync(env.AUTH_CONFIG), false, 'client loading does not make an extra native user request');
+    const expectedReceipt = '{"owner":{"login":"operator-Z9"},"name":"reference"}';
+    writeFileSync(receipt, expectedReceipt);
+    const harness = setup + `
+forgejo_api "$FORGEJO_URL/api/v1/repos/$FORGEJO_OWNER/reference"
+printf '%s|%s|%s|%s' "$FORGEJO_ADMIN" "$FORGEJO_OWNER" "$GIT_AUTHOR_EMAIL" "$GIT_CONFIG_VALUE_0"
+`;
+    const result = spawnSync('bash', ['-c', harness], { env, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, 'Operator-Z9|operator-Z9|existing-operator@example.test|Authorization: Basic ' +
+      Buffer.from('Operator-Z9:synthetic-password').toString('base64'));
+    assert.equal(readFileSync(env.AUTH_CONFIG, 'utf8'), 'user = "Operator-Z9:synthetic-password"\n');
+    assert.equal(readFileSync(receipt, 'utf8'), expectedReceipt, 'source receipt stays unchanged on resume');
+    const archiveOwner = recovery.match(/FORGEJO_OWNER=\$\(jq -er .*\/forgejo\/repository\.json\)\n[\s\S]*?\nrepo=.*$/m)[0]
+      .replaceAll('/root/bartl-reference', dir);
+    const normalized = spawnSync('bash', ['-c', `set -euo pipefail\n${archiveOwner}\nprintf '%s' "$repo"`],
+      { encoding: 'utf8' });
+    assert.equal(normalized.status, 0, normalized.stderr);
+    assert.equal(normalized.stdout, `${dir}/reinstalled-restore/capture/state/data/repositories/operator-z9/reference.git`);
+    for (const nativeReceipt of [
+      '{}', '{"owner":{"login":null}}', '{"owner":{"login":""}}', '{"owner":{"login":17}}',
+      '{"owner":{"login":"reference-user"}}', '{"owner":{"login":"unexpected-other-owner"}}',
+    ]) {
+      writeFileSync(receipt, nativeReceipt);
+      assert.notEqual(spawnSync('bash', ['-c', harness], { env, encoding: 'utf8' }).status, 0,
+        'missing or conflicting native owner must stop acceptance');
+      assert.equal(readFileSync(receipt, 'utf8'), nativeReceipt, 'failures do not replace source evidence');
+    }
+    rmSync(receipt);
+    assert.notEqual(spawnSync('bash', ['-c', harness], { env, encoding: 'utf8' }).status, 0,
+      'Git/API acceptance requires the retained source repository receipt');
+    assert.notEqual(spawnSync('bash', ['-c', `set -euo pipefail\n${archiveOwner}`],
+      { encoding: 'utf8' }).status, 0, 'archive comparison requires the retained source repository receipt');
+    assert.match(verification, /"\$FORGEJO_URL\/api\/v1\/user\/repos" > repository\.json\nsource client\.env/);
+    assert.doesNotMatch(verification + recovery, /reference-admin|api\/v1\/user"|CLIENT\/owner/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('independent denial loops fail on the first unexpected 200 even if later requests would return 403', () => {

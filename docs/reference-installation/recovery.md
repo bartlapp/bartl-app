@@ -214,16 +214,16 @@ printf '%s\n' "$RECOVERY_MARKER-issue-content" > recovery-issue-body.txt
 printf '%s\n' "$RECOVERY_MARKER-package-content" > recovery-package.txt
 forgejo_api --json "$(jq -nc --arg marker "$RECOVERY_MARKER" \
   '{title:$marker,body:($marker + "-issue-content")}')" \
-  "$FORGEJO_URL/api/v1/repos/reference-admin/reference/issues" > recovery-issue.json
+  "$FORGEJO_URL/api/v1/repos/$FORGEJO_OWNER/reference/issues" > recovery-issue.json
 forgejo_api --upload-file recovery-package.txt \
-  "$FORGEJO_URL/api/packages/reference-admin/generic/reference-recovered/1.0.0/package.txt"
+  "$FORGEJO_URL/api/packages/$FORGEJO_OWNER/generic/reference-recovered/1.0.0/package.txt"
 forgejo_api "$(jq -er .url recovery-issue.json)" |
   jq -e --arg marker "$RECOVERY_MARKER" \
     '.title == $marker and .body == ($marker + "-issue-content")'
-forgejo_api "$FORGEJO_URL/api/packages/reference-admin/generic/reference-recovered/1.0.0/package.txt" \
+forgejo_api "$FORGEJO_URL/api/packages/$FORGEJO_OWNER/generic/reference-recovered/1.0.0/package.txt" \
   > recovery-package-readback.txt
 cmp recovery-package.txt recovery-package-readback.txt
-forgejo_api "$FORGEJO_URL/api/v1/packages/reference-admin/generic/reference-recovered/1.0.0" \
+forgejo_api "$FORGEJO_URL/api/v1/packages/$FORGEJO_OWNER/generic/reference-recovered/1.0.0" \
   > recovery-package-record.json
 exit
 ```
@@ -254,7 +254,7 @@ set +x
 cd /root/bartl-reference/forgejo
 source client.env
 GIT_LFS_SKIP_SMUDGE=1 git clone \
-  "ssh://git@$FORGEJO_SSH_HOST:$FORGEJO_SSH_PORT/reference-admin/reference.git" reinstalled-ssh
+  "ssh://git@$FORGEJO_SSH_HOST:$FORGEJO_SSH_PORT/$FORGEJO_OWNER/reference.git" reinstalled-ssh
 cd reinstalled-ssh
 git checkout -b verify-reinstalled-write
 printf 'New write after retained reinstall\n' > reinstalled.txt
@@ -307,7 +307,9 @@ export RESTIC_REST_USERNAME="$(cat repositories/forgejo/reader/username)"
 export RESTIC_REST_PASSWORD="$(cat repositories/forgejo/reader/restPassword)"
 test ! -e /root/bartl-reference/reinstalled-restore
 ./restic restore "$SNAPSHOT" --target /root/bartl-reference/reinstalled-restore --verify
-repo=/root/bartl-reference/reinstalled-restore/capture/state/data/repositories/reference-admin/reference.git
+FORGEJO_OWNER=$(jq -er '.owner.login | select(type == "string" and length > 0)' /root/bartl-reference/forgejo/repository.json)
+REPOSITORY_OWNER=$(printf '%s' "$FORGEJO_OWNER" | tr '[:upper:]' '[:lower:]')
+repo="/root/bartl-reference/reinstalled-restore/capture/state/data/repositories/$REPOSITORY_OWNER/reference.git"
 actual=$(git --git-dir="$repo" show main:recovered.txt)
 test "$actual" = 'New write on recovered C'
 test "$(git --git-dir="$repo" show main:reinstalled.txt)" = 'New write after retained reinstall'

@@ -116,7 +116,7 @@ For later checks, reuse the retained client files: enter the existing client dir
 
 Enter this checkpoint once the installed Forgejo is Ready and its HTTPS checks pass. A is the selected Git client for package acceptance: complete the browser and Git fixture checks below instead of the package's workstation Git probes. They verify private HTTP/SSH clone and push, permissions and retained SSH identity before recovery.
 
-Use the [test client on A](#prepare-the-verification-client-on-a). On the workstation, stream Forgejo's retained bootstrap files to A. Keep username `reference-admin` and email `reference-admin@example.invalid` from package preparation:
+Use the [test client on A](#prepare-the-verification-client-on-a). On the workstation, stream Forgejo's retained bootstrap files to A; keep the package-created username and email rather than overriding application identity for the probe:
 
 ```bash
 SOURCE_DIR="$WORK_DIR/clusters/cluster-2/applications/forgejo"
@@ -164,7 +164,7 @@ First [pause source captures for acceptance](#pause-source-captures-for-acceptan
 
 In the provider realm selected by Keycloak's declaration, create a synthetic enabled user `reference-user` with verified email `reference-user@example.invalid`, a retained password and no pending required action. Use native Keycloak administration, not consumer-side email linking. Retain the realm/user/client IDs as temporary comparison inputs; they must survive recovery.
 
-Open `https://$FORGEJO_HOST`, choose “Sign in with keycloak”, authenticate as that user and verify a distinct Forgejo `reference-user` account. Check logout and new login through the real HTTPS endpoint. Do not grant this user administration. Verify local `reference-admin` login separately. Keep comparison IDs under the exercise's ignored `evidence/` directory, without passwords or tokens.
+Open `https://$FORGEJO_HOST`, choose “Sign in with keycloak”, authenticate as that user and verify a distinct Forgejo `reference-user` account. Check logout and new login through the real HTTPS endpoint. Do not grant this user administration. Verify local administrator login separately using the retained `protected/bootstrap/username` and password. Keep comparison IDs under the exercise's ignored `evidence/` directory, without passwords or tokens.
 
 ## Pause source captures for acceptance
 
@@ -208,19 +208,34 @@ cat > client.env <<'ENV'
 source /root/bartl-reference/installation.env
 export FORGEJO_URL="https://$FORGEJO_HOST"
 export CLIENT=/root/bartl-reference/forgejo
+FORGEJO_ADMIN=$(cat "$CLIENT/bootstrap/username")
+FORGEJO_EMAIL=$(cat "$CLIENT/bootstrap/email")
+export FORGEJO_ADMIN FORGEJO_EMAIL
+test -n "$FORGEJO_ADMIN"
+test -n "$FORGEJO_EMAIL"
 forgejo_api() {
-  printf 'user = "reference-admin:%s"\n' "$(cat "$CLIENT/bootstrap/password")" |
+  printf 'user = "%s:%s"\n' "$FORGEJO_ADMIN" "$(cat "$CLIENT/bootstrap/password")" |
     curl --config - --fail-with-body --silent --show-error "$@"
 }
+unset FORGEJO_OWNER
+if [ -e "$CLIENT/repository.json" ]; then
+  FORGEJO_OWNER=$(jq -er '.owner.login | select(type == "string" and length > 0)' "$CLIENT/repository.json")
+  test "$(printf '%s' "$FORGEJO_OWNER" | tr '[:upper:]' '[:lower:]')" = \
+    "$(printf '%s' "$FORGEJO_ADMIN" | tr '[:upper:]' '[:lower:]')"
+  test "$(printf '%s' "$FORGEJO_OWNER" | tr '[:upper:]' '[:lower:]')" != reference-user
+  export FORGEJO_OWNER
+fi
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraHeader
-export GIT_CONFIG_VALUE_0="Authorization: Basic $(printf 'reference-admin:%s' "$(cat "$CLIENT/bootstrap/password")" | base64 -w0)"
-export GIT_AUTHOR_NAME='Reference operator' GIT_AUTHOR_EMAIL=reference-admin@example.invalid
+export GIT_CONFIG_VALUE_0="Authorization: Basic $(printf '%s:%s' "$FORGEJO_ADMIN" "$(cat "$CLIENT/bootstrap/password")" | base64 -w0)"
+export GIT_AUTHOR_NAME='Reference operator' GIT_AUTHOR_EMAIL="$FORGEJO_EMAIL"
 export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
 export GIT_TERMINAL_PROMPT=0
 export GIT_SSH_COMMAND="ssh -i $CLIENT/client-key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes"
 ENV
 source client.env
 ```
+
+The repository creation response below supplies the canonical `owner.login`. Reload `client.env` after creation to select it; later sessions read the same retained `repository.json`. Keep that source response unchanged through recovery and reinstall.
 
 ## Create data before recovery
 
@@ -229,17 +244,19 @@ Use K3s ServiceLB for the package's default SSH Service through Forgejo's [DNS, 
 The first SSH check below deliberately runs interactively. Match `$FORGEJO_SSH_HOST:$FORGEJO_SSH_PORT` with the retained source declaration, then accept the first presented host key using the [Operator manual's global TOFU procedure](../operator-workstation.md#native-installation-ssh). A stores trust only in its operator's normal `~/.ssh/known_hosts`; subsequent Git checks use batch mode and refuse unknown or changed keys. Do not copy host-key or known_hosts files into the test directory.
 
 ```bash
+test ! -e repository.json
 forgejo_api --json '{"name":"reference","private":true,"auto_init":false,"default_branch":"main"}' \
   "$FORGEJO_URL/api/v1/user/repos" > repository.json
+source client.env
 ssh-keygen -q -t ed25519 -N '' -C reference-client -f client-key
 jq -n --rawfile key client-key.pub '{title:"Reference client",key:$key}' > client-key.json
 forgejo_api --data-binary @client-key.json -H 'Content-Type: application/json' \
   "$FORGEJO_URL/api/v1/user/keys" > key-result.json
 env -u GIT_SSH_COMMAND git -c core.sshCommand="ssh -i $CLIENT/client-key -o IdentitiesOnly=yes -o BatchMode=no -o StrictHostKeyChecking=ask" \
-  ls-remote "ssh://git@$FORGEJO_SSH_HOST:$FORGEJO_SSH_PORT/reference-admin/reference.git"
+  ls-remote "ssh://git@$FORGEJO_SSH_HOST:$FORGEJO_SSH_PORT/$FORGEJO_OWNER/reference.git"
 forgejo_api --request PUT --json '{"permission":"read"}' \
-  "$FORGEJO_URL/api/v1/repos/reference-admin/reference/collaborators/reference-user"
-git clone "$FORGEJO_URL/reference-admin/reference.git" http-client
+  "$FORGEJO_URL/api/v1/repos/$FORGEJO_OWNER/reference/collaborators/reference-user"
+git clone "$FORGEJO_URL/$FORGEJO_OWNER/reference.git" http-client
 cd http-client
 git checkout -b prepare-reference
 git lfs install --local
@@ -261,25 +278,25 @@ cd ..
 The checks below must confirm a nonempty, non-mirror repository with admin access, pull requests enabled and both branches present. Stop on failure; do not mask a rejected request with delays or automatic write retries.
 
 ```bash
-forgejo_api "$FORGEJO_URL/api/v1/repos/reference-admin/reference" |
+forgejo_api "$FORGEJO_URL/api/v1/repos/$FORGEJO_OWNER/reference" |
   jq -e '.empty==false and .mirror==false and .has_pull_requests==true and .permissions.admin==true'
-forgejo_api "$FORGEJO_URL/api/v1/repos/reference-admin/reference/branches" |
+forgejo_api "$FORGEJO_URL/api/v1/repos/$FORGEJO_OWNER/reference/branches" |
   jq -e 'map(.name) | index("main")!=null and index("review")!=null'
 forgejo_api --json '{"base":"main","head":"review","title":"Reference review","body":"Must survive recovery"}' \
-  "$FORGEJO_URL/api/v1/repos/reference-admin/reference/pulls" > pull.json
+  "$FORGEJO_URL/api/v1/repos/$FORGEJO_OWNER/reference/pulls" > pull.json
 forgejo_api --json '{"title":"Reference issue","body":"Must survive recovery"}' \
-  "$FORGEJO_URL/api/v1/repos/reference-admin/reference/issues" > issue.json
+  "$FORGEJO_URL/api/v1/repos/$FORGEJO_OWNER/reference/issues" > issue.json
 ISSUE=$(jq -er .number issue.json)
 printf 'Reference attachment\n' > attachment.txt
 forgejo_api -F attachment=@attachment.txt \
-  "$FORGEJO_URL/api/v1/repos/reference-admin/reference/issues/$ISSUE/assets" > attachment.json
+  "$FORGEJO_URL/api/v1/repos/$FORGEJO_OWNER/reference/issues/$ISSUE/assets" > attachment.json
 printf 'Reference package\n' > package.txt
 forgejo_api --upload-file package.txt \
-  "$FORGEJO_URL/api/packages/reference-admin/generic/reference/1.0.0/package.txt"
+  "$FORGEJO_URL/api/packages/$FORGEJO_OWNER/generic/reference/1.0.0/package.txt"
 forgejo_api --json '{"tag_name":"v1.0.0","target_commitish":"main","name":"Reference release"}' \
-  "$FORGEJO_URL/api/v1/repos/reference-admin/reference/releases" > release.json
+  "$FORGEJO_URL/api/v1/repos/$FORGEJO_OWNER/reference/releases" > release.json
 GIT_LFS_SKIP_SMUDGE=1 git clone \
-  "ssh://git@$FORGEJO_SSH_HOST:$FORGEJO_SSH_PORT/reference-admin/reference.git" ssh-client
+  "ssh://git@$FORGEJO_SSH_HOST:$FORGEJO_SSH_PORT/$FORGEJO_OWNER/reference.git" ssh-client
 cd ssh-client
 git checkout -b verify-ssh
 printf 'SSH write before recovery\n' > ssh.txt
@@ -289,7 +306,7 @@ git push origin HEAD:main
 git rev-parse HEAD > ../initial-head
 cd ..
 code=$(curl --silent --show-error -o /dev/null -w '%{http_code}' \
-  "$FORGEJO_URL/api/v1/repos/reference-admin/reference")
+  "$FORGEJO_URL/api/v1/repos/$FORGEJO_OWNER/reference")
 case "$code" in
   401|403|404) ;;
   *) printf 'Expected anonymous access denial, got HTTP %s\n' "$code" >&2; exit 1 ;;
@@ -311,7 +328,7 @@ set -euo pipefail
 set +x
 cd /root/bartl-reference/forgejo
 source client.env
-GIT_LFS_SKIP_SMUDGE=1 git clone "$FORGEJO_URL/reference-admin/reference.git" recovered-http
+GIT_LFS_SKIP_SMUDGE=1 git clone "$FORGEJO_URL/$FORGEJO_OWNER/reference.git" recovered-http
 cd recovered-http
 git lfs install --local
 git lfs pull
@@ -321,17 +338,17 @@ cat README.md ssh.txt
 cd ..
 ISSUE=$(jq -er .number issue.json)
 PULL=$(jq -er .number pull.json)
-forgejo_api "$FORGEJO_URL/api/v1/repos/reference-admin/reference/issues/$ISSUE" |
+forgejo_api "$FORGEJO_URL/api/v1/repos/$FORGEJO_OWNER/reference/issues/$ISSUE" |
   jq -e '.title=="Reference issue" and .body=="Must survive recovery"'
-forgejo_api "$FORGEJO_URL/api/v1/repos/reference-admin/reference/pulls/$PULL" |
+forgejo_api "$FORGEJO_URL/api/v1/repos/$FORGEJO_OWNER/reference/pulls/$PULL" |
   jq -e '.title=="Reference review" and .head.ref=="review" and .base.ref=="main"'
-forgejo_api "$FORGEJO_URL/api/v1/repos/reference-admin/reference/issues/$ISSUE/assets" |
+forgejo_api "$FORGEJO_URL/api/v1/repos/$FORGEJO_OWNER/reference/issues/$ISSUE/assets" |
   jq -e --slurpfile expected attachment.json 'any(.[]; .uuid==$expected[0].uuid)'
 forgejo_api "$(jq -er .browser_download_url attachment.json)" > recovered-attachment.txt
 cmp attachment.txt recovered-attachment.txt
-forgejo_api "$FORGEJO_URL/api/packages/reference-admin/generic/reference/1.0.0/package.txt" > recovered-package.txt
+forgejo_api "$FORGEJO_URL/api/packages/$FORGEJO_OWNER/generic/reference/1.0.0/package.txt" > recovered-package.txt
 cmp package.txt recovered-package.txt
-forgejo_api "$FORGEJO_URL/api/v1/repos/reference-admin/reference/releases/tags/v1.0.0" |
+forgejo_api "$FORGEJO_URL/api/v1/repos/$FORGEJO_OWNER/reference/releases/tags/v1.0.0" |
   jq -e '.name=="Reference release"'
 ```
 
@@ -339,7 +356,7 @@ Use A's previously accepted ordinary known_hosts entry; do not accept a new key 
 
 ```bash
 GIT_LFS_SKIP_SMUDGE=1 git clone \
-  "ssh://git@$FORGEJO_SSH_HOST:$FORGEJO_SSH_PORT/reference-admin/reference.git" recovered-ssh
+  "ssh://git@$FORGEJO_SSH_HOST:$FORGEJO_SSH_PORT/$FORGEJO_OWNER/reference.git" recovered-ssh
 cd recovered-ssh
 git checkout -b verify-recovered-write
 printf 'New write on recovered C\n' > recovered.txt
@@ -354,7 +371,7 @@ git merge-base --is-ancestor "$(cat ../recovered-head)" origin/main
 git show origin/main:recovered.txt
 cd ..
 code=$(curl --silent --show-error -o /dev/null -w '%{http_code}' \
-  "$FORGEJO_URL/api/v1/repos/reference-admin/reference")
+  "$FORGEJO_URL/api/v1/repos/$FORGEJO_OWNER/reference")
 case "$code" in
   401|403|404) ;;
   *) printf 'Expected anonymous access denial, got HTTP %s\n' "$code" >&2; exit 1 ;;

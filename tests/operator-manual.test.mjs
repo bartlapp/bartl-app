@@ -459,12 +459,12 @@ test('Forgejo reference bootstraps ordinary SSH trust before batch checks withou
   success(spawnSync('chmod', ['+x', join(path, 'git')], { encoding: 'utf8' }));
   const result = run(bootstrap, {
     PATH: `${path}:${process.env.PATH}`, CLIENT: '/synthetic/client', FORGEJO_HOST: 'web.example',
-    FORGEJO_SSH_HOST: 'git.example', FORGEJO_SSH_PORT: '2244',
+    FORGEJO_SSH_HOST: 'git.example', FORGEJO_SSH_PORT: '2244', FORGEJO_OWNER: 'operator-z9',
     GIT_SSH_COMMAND: 'ssh -o BatchMode=yes',
   });
   success(result);
   assert.match(result.stdout, /BatchMode=no -o StrictHostKeyChecking=ask/);
-  assert.match(result.stdout, /ls-remote\nssh:\/\/git@git\.example:2244\/reference-admin\/reference\.git/);
+  assert.match(result.stdout, /ls-remote\nssh:\/\/git@git\.example:2244\/operator-z9\/reference\.git/);
 });
 
 test('recipient change passes the preserved approved list to native pass and refuses an empty list', t => {
