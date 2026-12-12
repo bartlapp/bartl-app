@@ -1,5 +1,7 @@
 # ACME reference installation
 
+An ACME reference run covers the installation defined below, all qualification checks and complete teardown. The Customer Journey uses these fixed values and resolves only missing external inputs and approvals.
+
 Use `customer=acme`, `installation=acme` and `dns.root=acme.fke.systems`. The installation has two [local sibling Git repositories](../installation-access.md#retain-local-repositories): `acme-installation` and the encrypted store `acme-secrets`, selected by `credentials.passStore=acme-secrets`. Provision the clusters below through [Base](https://github.com/bartlapp/base-k3s/blob/main/README.md), then install the services through [Add a service](../operator-workstation.md#add-a-service) using each package's matching release instructions.
 
 ## Composed services
