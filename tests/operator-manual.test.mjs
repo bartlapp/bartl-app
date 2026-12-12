@@ -439,6 +439,75 @@ exit "\${FAIL_DECRYPT:-0}"
   assert.notEqual(run(generate, { ...selected, PASSWORD_STORE_DIR: path }).status, 0);
 });
 
+test('native secret formats encode exactly 32 bytes and never export generated values', t => {
+  const { path, store, env } = passFixture(t);
+  const work = join(path, 'installation');
+  const values = join(work, 'installation.yaml');
+  put(values, JSON.stringify({ credentials: { passStore: 'store' },
+    protectedInputs: { chosen: { credential: { passEntry: 'chosen' } } } }));
+  const selected = { ...env, WORK_DIR: work, VALUES: values, INPUT_ID: 'chosen',
+    NEW_SECRET: 'inherited export must be removed' };
+  const pass = join(path, 'bin/pass');
+  put(pass, readFileSync(pass, 'utf8').replace('#!/bin/bash',
+    '#!/bin/bash\n[ "${NEW_SECRET+x}" != x ] || exit 91'));
+  const script = blocks('Generate a genuinely new secret')[0];
+  for (const format of ['hex', 'base64url']) {
+    const result = run(script, { ...selected, SECRET_FORMAT: format });
+    success(result);
+    assert.equal(result.stdout, '');
+    assert.equal(result.stderr, '');
+    const encoded = readFileSync(join(store, 'chosen.gpg'), 'utf8');
+    assert.match(encoded, format === 'hex' ? /^[0-9a-f]{64}$/ : /^[A-Za-z0-9_-]{43}$/);
+    assert.equal(Buffer.from(encoded, format).length, 32);
+    assert.equal(existsSync(join(work, 'protected')), false, 'no plaintext staging');
+    rmSync(join(store, 'chosen.gpg'));
+  }
+  assert.notEqual(run(script, { ...selected, SECRET_FORMAT: 'unsupported' }).status, 0);
+  assert.equal(existsSync(join(store, 'chosen.gpg')), false);
+  put(join(path, 'bin/openssl'), '#!/bin/bash\nprintf "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\\n"\nexit "${FAIL_GENERATOR:-0}"\n');
+  success(run('chmod 700 "$BIN/openssl"', { BIN: join(path, 'bin') }));
+  assert.notEqual(run(script, { ...selected, SECRET_FORMAT: 'base64url', FAIL_GENERATOR: '1' }).status, 0);
+  assert.equal(existsSync(join(store, 'chosen.gpg')), false, 'pipeline propagates failed random generation');
+});
+
+test('supplied secret custody compares exact bytes without exporting, staging or replacing values', t => {
+  const { path, store, env } = passFixture(t);
+  const work = join(path, 'installation');
+  const values = join(work, 'installation.yaml');
+  put(values, JSON.stringify({ credentials: { passStore: 'store' },
+    protectedInputs: { supplied: { credential: { passEntry: 'provider/client' } } } }));
+  const pass = join(path, 'bin/pass');
+  put(pass, readFileSync(pass, 'utf8').replace('#!/bin/bash', `#!/bin/bash
+[ "\${INPUT_VALUE+x}" != x ] || exit 91
+for arg in "$@"; do [[ "$arg" != *"provider actual"* ]] || exit 92; done
+if [ "$1" = insert ] && [ -n "\${FAIL_INSERT:-}" ]; then exit 1; fi`));
+  const selected = { ...env, WORK_DIR: work, VALUES: values, INPUT_ID: 'supplied',
+    INPUT_VALUE: 'inherited export must be removed' };
+  const body = blocks('Retain a supplied secret')[0];
+  const script = `set +x\nunset INPUT_VALUE\nINPUT_VALUE='provider actual $bytes with spaces'\n${body}\ntest "\${INPUT_VALUE+x}" != x`;
+  const result = run(script, selected);
+  success(result);
+  assert.equal(result.stdout, '');
+  assert.equal(result.stderr, '');
+  const encrypted = join(store, 'provider/client.gpg');
+  const retained = readFileSync(encrypted);
+  assert.equal(retained.toString(), 'provider actual $bytes with spaces');
+  success(run(script, selected));
+  assert.notEqual(run(script.replace("INPUT_VALUE='provider actual $bytes with spaces'", "INPUT_VALUE=different"), selected).status, 0);
+  assert.deepEqual(readFileSync(encrypted), retained);
+  assert.notEqual(run(script, { ...selected, FAIL_ENTRY: 'provider/client' }).status, 0);
+  assert.deepEqual(readFileSync(encrypted), retained);
+  assert.equal(existsSync(join(work, 'protected')), false);
+  rmSync(encrypted);
+  assert.notEqual(run(script, { ...selected, FAIL_INSERT: '1' }).status, 0);
+  assert.equal(existsSync(encrypted), false);
+  assert.notEqual(run(script, { ...selected, FAIL_ENTRY: 'provider/client' }).status, 0);
+  assert.deepEqual(readFileSync(encrypted), retained, 'failed readback leaves acquired custody intact for diagnosis');
+  rmSync(encrypted);
+  symlinkSync(join(path, 'absent'), encrypted);
+  assert.notEqual(run(script, selected).status, 0);
+});
+
 test('supplied input import keeps exact bytes and refuses differing custody or failed decryption', t => {
   const { path, store, env } = passFixture(t);
   const work = join(path, 'installation');
