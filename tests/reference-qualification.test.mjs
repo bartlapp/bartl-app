@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -30,11 +30,13 @@ test('profiles choose inputs and enter the ordinary public owners without a para
 
 test('composed placement and unique selected inputs remain explicit', () => {
   for (const input of ['cluster-1', 'cluster-2', 'cluster-3', 'vm-1', 'vm-2', 'vm-3',
-    'keycloak-blue', '30222', '25Gi', '10Gi/5Gi/1Gi/20Gi', 'reference-admin@example.invalid',
-    'restic', 'keycloak', 'paperless', 'forgejo', 'hosting.de', 'Europe/Berlin']) {
+    'keycloak-blue', '25Gi', '10Gi/5Gi/1Gi/20Gi', 'reference-admin@example.invalid', 'Europe/Berlin',
+    'restic', 'keycloak', 'paperless', 'forgejo', 'hosting.de']) {
     assert.ok(reference.includes(input), input);
   }
   assert.match(reference, /needed only for recovery qualification/);
+  assert.match(reference, /backup\.schedule="\*\/5 \* \* \* \*"/);
+  assert.doesNotMatch(reference, /30222/);
 });
 
 test('the full qualification case map preserves each selected case and its concrete evidence purpose', () => {
@@ -60,8 +62,6 @@ test('native recovery operations stay with their owners and return at exact rest
   assert.match(recovery, /\*\*Stop before Activate the replacement\.\*\*/);
   for (const script of blocks(recovery)) assert.doesNotMatch(script, /helm (install|upgrade|uninstall)|kubectl .*patch .*application|restic init/);
   const forgejo = recovery.split('## Recover Forgejo while all applications remain restricted\n')[1].split('\n## ')[0];
-  assert.match(forgejo, /normal ingress route/);
-  assert.match(forgejo, /mandatory HTTPS check/);
   assert.doesNotMatch(forgejo, /ingressEnabled=false|ingressEnabled=true|acceptance-route checkpoint/);
 });
 
@@ -106,6 +106,98 @@ test('reference qualification shell blocks parse without executing live operatio
       assert.equal(result.status, 0, `${name} block ${index + 1}: ${result.stderr}`);
     }
   }
+});
+
+test('A endpoint exports retain distinct declared HTTPS and nondefault SSH endpoints and fail closed', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'reference-endpoints-'));
+  try {
+    const declarations = [
+      ['cluster-1', 'restic', 'restic-connections.yaml', { https: { hostname: 'backup.example.test' } }],
+      ['cluster-2', 'keycloak', 'connections.yaml', { https: { hostname: 'login.example.test' } }],
+      ['cluster-2', 'forgejo', 'forgejo-connections.yaml', {
+        https: { hostname: 'web.example.test' }, ssh: { hostname: 'git.example.test', port: 2244 },
+      }],
+      ['cluster-2', 'paperless', 'paperless-connections.yaml', { https: { hostname: 'docs.example.test' } }],
+    ];
+    for (const [cluster, service, file, endpoints] of declarations) {
+      const path = join(dir, 'clusters', cluster, 'applications', service);
+      mkdirSync(path, { recursive: true });
+      writeFileSync(join(path, file), JSON.stringify({ services: {
+        [service]: { endpoints, oidc: { issuer: 'https://login.example.test/realms/reference' } },
+      } }));
+    }
+    const values = join(dir, 'installation.yaml');
+    const exported = join(dir, 'exported.env');
+    writeFileSync(values, JSON.stringify({ installation: 'reference' }));
+    const script = blocks(verification).find(script => script.startsWith('RESTIC_CONNECTIONS='));
+    assert.ok(script);
+    const harness = 'set -euo pipefail\nssh() { cat > "$EXPORTED"; }\n' + script;
+    const env = { ...process.env, WORK_DIR: dir, VALUES: values, EXPORTED: exported };
+    const result = spawnSync('bash', ['-c', harness], { env, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    const loaded = spawnSync('bash', ['-c',
+      'source "$EXPORTED"; printf "%s|%s|%s" "$FORGEJO_HOST" "$FORGEJO_SSH_HOST" "$FORGEJO_SSH_PORT"'],
+    { env, encoding: 'utf8' });
+    assert.equal(loaded.status, 0, loaded.stderr);
+    assert.equal(loaded.stdout, 'web.example.test|git.example.test|2244');
+    assert.doesNotMatch(readFileSync(exported, 'utf8'), /password|Authorization/);
+    const source = join(dir, 'clusters/cluster-2/applications/forgejo/forgejo-connections.yaml');
+    writeFileSync(source, JSON.stringify({ services: { forgejo: {
+      endpoints: { https: { hostname: 'web.example.test' }, ssh: { hostname: 'git.example.test' } },
+    } } }));
+    writeFileSync(exported, 'retained fixture');
+    assert.notEqual(spawnSync('bash', ['-c', harness], { env, encoding: 'utf8' }).status, 0);
+    assert.equal(readFileSync(exported, 'utf8'), 'retained fixture', 'missing declaration must not publish guessed defaults');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('recovery endpoint comparison rejects changed or missing advertised targets before retained trust acceptance', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'reference-target-'));
+  try {
+    const source = join(dir, 'source');
+    const target = join(dir, 'target');
+    mkdirSync(source);
+    mkdirSync(target);
+    const endpoints = { https: { hostname: 'web.example.test' }, ssh: { hostname: 'git.example.test', port: 2244 } };
+    const declaration = endpoints => JSON.stringify({ services: { forgejo: { endpoints } } });
+    writeFileSync(join(source, 'forgejo-connections.yaml'), declaration(endpoints));
+    const script = blocks(recovery).find(script => script.includes('TARGET_FORGEJO_SSH_HOST=$(yq'));
+    assert.ok(script);
+    for (const [selected, succeeds] of [
+      [endpoints, true],
+      [{ ...endpoints, ssh: { ...endpoints.ssh, port: 2255 } }, false],
+      [{ ...endpoints, ssh: { ...endpoints.ssh, hostname: 'other.example.test' } }, false],
+      [{ ...endpoints, ssh: { hostname: endpoints.ssh.hostname } }, false],
+      [{ ...endpoints, https: { hostname: 'changed-web.example.test' } }, false],
+    ]) {
+      writeFileSync(join(target, 'forgejo-connections.yaml'), declaration(selected));
+      const result = spawnSync('bash', ['-c', script], {
+        encoding: 'utf8', env: { ...process.env, FJ_SOURCE_DIR: source, FJ_TARGET_DIR: target },
+      });
+      assert.equal(result.status === 0, succeeds, result.stderr);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('every Git SSH URI and provider checkpoint uses declared endpoints without broadening administration', () => {
+  const uris = [...(verification + recovery).matchAll(/ssh:\/\/git@[^"\s]+/g)].map(match => match[0]);
+  assert.equal(uris.length, 4, 'TOFU, source, recovered and reinstalled SSH must remain covered');
+  for (const uri of uris) {
+    assert.equal(uri, 'ssh://git@$FORGEJO_SSH_HOST:$FORGEJO_SSH_PORT/reference-admin/reference.git');
+    const result = spawnSync('bash', ['-c', `printf '%s' "${uri}"`], {
+      encoding: 'utf8', env: { ...process.env, FORGEJO_HOST: 'web.example.test',
+        FORGEJO_SSH_HOST: 'git.example.test', FORGEJO_SSH_PORT: '2244' },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, 'ssh://git@git.example.test:2244/reference-admin/reference.git');
+  }
+  assert.doesNotMatch(verification + recovery, /30222|administrator\/A-only SSH|administrator\/A-only direct SSH/);
+  assert.match(verification, /only A's verified public IPv4/);
+  assert.match(recovery, /source declaration's `\$FORGEJO_SSH_PORT` admissions/);
+  assert.match(recovery, /to `\$TARGET_FORGEJO_SSH_HOST` on `\$TARGET_FORGEJO_SSH_PORT`/);
+  assert.match(recovery, /remove A alone[\s\S]*connection \*\*timeouts\*\*[\s\S]*restore exactly its prior admission/);
+  assert.match(recovery, /retaining \*\*A-only Forgejo Git SSH\*\* and unchanged independent VM administrator SSH\/API access/);
+  assert.match(recovery, /Repeat the target declaration comparison above before testing/);
 });
 
 test('independent denial loops fail on the first unexpected 200 even if later requests would return 403', () => {

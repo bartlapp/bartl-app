@@ -18,20 +18,20 @@ Install Restic, then Keycloak, then Paperless and Forgejo.
 
 Each cluster is single-node K3s on Debian 13 amd64, hosted at Hetzner in `hel1`. Prepare A/B for service installation and C for reconstruction.
 
-| Package / new-service owner                                                                                               | Cluster | `DEPLOYMENT` / `INSTANCE` / initial `PACKAGE` | `NS` / `RELEASE`             | Selected configuration                                                                                                           |
-| ------------------------------------------------------------------------------------------------------------------------- | ------- | --------------------------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| [Restic](https://github.com/bartlapp/bartl-restic/blob/main/README.md#prerequisites-and-release)                          | A       | `restic`                                      | `backup` / `backup`          | Initial `REPOSITORY=keycloak`, `CAPACITY=25Gi`; further repositories `paperless`, `forgejo`                                      |
-| [Keycloak](https://github.com/bartlapp/bartl-keycloak/blob/main/README.md#install-a-new-deployment)                       | B       | `keycloak`                                    | `keycloak-blue` / `keycloak` | Composed backup endpoint `restic`, repository `keycloak`                                                                         |
-| [Paperless](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#select-cluster-access-and-obtain-the-release) | B       | `paperless`                                   | `paperless` / `paperless`    | Keycloak OIDC; composed Restic repository `paperless`; storage/database/broker/staging `10Gi/5Gi/1Gi/20Gi`                       |
-| [Forgejo](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#supported-profile-and-release)                    | B       | `forgejo`                                     | `forgejo` / `forgejo`        | Keycloak OIDC; composed Restic repository `forgejo`; state/staging `20Gi` each; SSH `NodePort`, `30222`, same HTTPS/SSH hostname |
+| Package / new-service owner                                                                                               | Cluster | `DEPLOYMENT` / `INSTANCE` / initial `PACKAGE` | `NS` / `RELEASE`             | Selected configuration                                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------- | ------- | --------------------------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| [Restic](https://github.com/bartlapp/bartl-restic/blob/main/README.md#prerequisites-and-release)                          | A       | `restic`                                      | `backup` / `backup`          | Initial `REPOSITORY=keycloak`, `CAPACITY=25Gi`; further repositories `paperless`, `forgejo`                |
+| [Keycloak](https://github.com/bartlapp/bartl-keycloak/blob/main/README.md#install-a-new-deployment)                       | B       | `keycloak`                                    | `keycloak-blue` / `keycloak` | Composed backup endpoint `restic`, repository `keycloak`                                                   |
+| [Paperless](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#select-cluster-access-and-obtain-the-release) | B       | `paperless`                                   | `paperless` / `paperless`    | Keycloak OIDC; composed Restic repository `paperless`; storage/database/broker/staging `10Gi/5Gi/1Gi/20Gi` |
+| [Forgejo](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#supported-profile-and-release)                    | B       | `forgejo`                                     | `forgejo` / `forgejo`        | Keycloak OIDC; composed Restic repository `forgejo`; state/staging `20Gi` each                             |
 
 All three applications use `backup.schedule="*/5 * * * *"` and `backup.timeZone=Europe/Berlin`. Forgejo's synthetic administrator is `ADMIN_USER=reference-admin`, `ADMIN_EMAIL=reference-admin@example.invalid`.
 
-| Network input         | Selection                                                                       |
-| --------------------- | ------------------------------------------------------------------------------- |
-| DNS                   | Publicly delegated hosting.de zone; new service A records use TTL `300` seconds |
-| Source HTTPS routes   | Restic to A's ingress; Keycloak, Paperless and Forgejo to B's ingress           |
-| Forgejo SSH admission | Administrator and A only, port `30222`                                          |
+| Network input         | Selection                                                                                       |
+| --------------------- | ----------------------------------------------------------------------------------------------- |
+| DNS                   | Publicly delegated hosting.de zone; new service A records use TTL `300` seconds                 |
+| Source HTTPS routes   | Restic to A's ingress; Keycloak, Paperless and Forgejo to B's ingress                           |
+| Forgejo SSH admission | A only, using the hostname and port declared by Forgejo; VM SSH administration remains separate |
 
 ## Test TLS profile
 
@@ -45,7 +45,7 @@ Prepare [isolated staging trust](verification.md#prepare-test-client-trust) befo
 
 The full reference qualification uses identical source and target releases. During B→C recovery, A and the provider remain available. Recovery inputs remain independently usable outside B/C and Keycloak, with recovery keys also available outside A.
 
-After package acceptance, continue with [source fixtures and service acceptance](verification.md), then [lifecycle and recovery](recovery.md).
+Complete each package's runtime and HTTPS acceptance. Run Forgejo's Git acceptance from A through [source fixtures and service acceptance](verification.md#prepare-forgejo-test-inputs-on-a), in place of its workstation Git probes. After all source checks pass, continue with [lifecycle and recovery](recovery.md).
 
 | Case                                      | Evidence purpose / owner                                                                                                                                                                                                                                   |
 | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -31,6 +31,9 @@ export KC_TARGET_DIR="$WORK_DIR/clusters/cluster-3/applications/keycloak/deploym
 export FJ_TARGET_DIR="$WORK_DIR/clusters/cluster-3/applications/forgejo/deployments/forgejo-replacement"
 export PL_TARGET_DIR="$WORK_DIR/clusters/cluster-3/applications/paperless/deployments/paperless-replacement"
 CLIENT_SSH="$WORK_DIR/clusters/cluster-1/base/ssh.config"
+FORGEJO_SOURCE_CONNECTIONS="$FJ_SOURCE_DIR/forgejo-connections.yaml"
+FORGEJO_SSH_HOST=$(yq -er '.services.forgejo.endpoints.ssh.hostname' "$FORGEJO_SOURCE_CONNECTIONS")
+FORGEJO_SSH_PORT=$(yq -er '.services.forgejo.endpoints.ssh.port' "$FORGEJO_SOURCE_CONNECTIONS")
 umask 077
 mkdir -p "$WORK_DIR/evidence"
 ```
@@ -85,7 +88,7 @@ For saved-point restore select each source receipt's **full** point through nati
 
 Execute Keycloak [RECOVERY step 1](https://github.com/bartlapp/bartl-keycloak/blob/main/RECOVERY.md#1-retain-source-inputs-and-choose-the-target) with the table's source/target choices. Retain the independent recovery administrator and repository inputs. Acquire Forgejo/Paperless replacement artifacts through their respective replacement entry sections now, before interruption; target creation waits for retirement. Retain resolved versions and acquisition staging in their own shells.
 
-Prepare C's Base profile, isolated staging issuer and [client trust](README.md#test-tls-profile) without application state. Require a distinct cluster identity, empty application claims and independent access; source API access must not be needed after B is off. Restrict C's HTTP/HTTPS to the actual administrator, A and C public IPv4 addresses; restrict port `30222` to administrator/A, preserving SSH/API administration. Inspect live ownership, all firewall attachments, IPv6 and alternate routes before changing rules through Base's native provider interface.
+Prepare C's Base profile, isolated staging issuer and [client trust](README.md#test-tls-profile) without application state. Require a distinct cluster identity, empty application claims and independent access; source API access must not be needed after B is off. Restrict C's HTTP/HTTPS to the actual administrator, A and C public IPv4 addresses, and the declared `$FORGEJO_SSH_PORT` to A alone. Preserve VM administrator SSH/API access. Use K3s ServiceLB for Forgejo's default SSH Service, with its host port free. Inspect live ownership, all firewall attachments, IPv6 and alternate routes before changing provider rules.
 
 Keycloak's restricted ingress must initially admit the administrator/browser, C's actual public IPv4 and C's allocated pod subnet (read `spec.podCIDR` using C's selected loader context), but not A. Same-node consumer OIDC traffic in this dedicated K3s profile can retain pod addresses. A shared/untrusted pod network needs a separately selected narrower policy, not admission of every pod by assumption. Verify actual ingress-observed sources and native node egress. A and the administrator must have different verified public addresses. Do not widen review CIDRs for a same-host browser; use an isolated browser at the actual administrator source.
 
@@ -93,7 +96,7 @@ Keycloak's restricted ingress must initially admit the administrator/browser, C'
 
 Agree the interruption and accepted data-loss boundary. End HTTP/API/Git SSH sessions, stop client writers and prevent schedules/other operators from resuming B. This synthetic profile has no Actions, mail, mirrors, federation or external webhooks; if that changes, enforced withdrawal is an unresolved prerequisite, not a new implied permission.
 
-In the selected B infrastructure/provider context, inspect the recorded managed VM/firewall and all attachments, then withdraw HTTP/HTTPS and port `30222` admissions at the native provider interface. Keep administrative access for final capture. Verify no alternate route or established writer remains; firewall changes alone do not prove drainage.
+In the selected B infrastructure/provider context, inspect the recorded managed VM/firewall and all attachments, then withdraw HTTP/HTTPS and the source declaration's `$FORGEJO_SSH_PORT` admissions at the native provider interface. Keep independent VM administrator SSH/API access for final capture unchanged; Git SSH and VM administrator SSH are different routes. Verify no alternate route or established writer remains; firewall changes alone do not prove drainage.
 
 | Order | Owning operation, supplied inputs and return point                                                                                                                                                                                                                                                                                               | Preserve outside B                                                                                                                                                   |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -169,11 +172,27 @@ Run [Paperless new work](verification.md#paperless-new-work-after-recovery), the
 
 ## Recover Forgejo while all applications remain restricted
 
-In the Forgejo source shell continue [Prepare the replacement](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#prepare-the-replacement) with the table's C choices and previously resolved artifact. Keep original `SOURCE_DIR`, source hostname, schedule file and target acquisition variables. The owner prepares independent claims, retained identity/configuration/client-CA and repository Secrets; do not regenerate keys/bootstrap users or register another OIDC source. Use its normal ingress route: C's already restricted provider firewall supplies the acceptance boundary, including the administrator/A-only SSH route.
+In the Forgejo source shell continue [Prepare the replacement](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#prepare-the-replacement) with the table's C choices and previously resolved artifact. Keep original `SOURCE_DIR`, source hostname, schedule file and target acquisition variables. The owner prepares independent claims, retained identity/configuration/client-CA and repository Secrets; do not regenerate keys/bootstrap users or register another OIDC source. Use its normal ingress route: C's already restricted provider firewall supplies the acceptance boundary, including the **A-only Git SSH** route. VM administrator SSH/API access is independent and remains unchanged.
 
-At DNS use [Move a consumer hostname](#move-a-consumer-hostname). Finish the Certificate handoff and follow the owner's replacement installation and [Reconstruct and accept](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#reconstruct-and-accept) sequence without a separate ingress-disable/reapply phase. Require the exact final `.status.backup.snapshot` from `evidence/forgejo-final-backup.json`, current-generation Ready, declared native version and independent PVCs. Its mandatory HTTPS check runs over the normal ingress while the provider firewall remains restricted. Complete HTTPS/SSH acceptance with retained host identity. **Stop before Activate the replacement.**
+At the owner's target declaration checkpoint, before DNS, installation or endpoint acceptance, read the advertised target endpoints and compare them with the retained source declaration:
 
-Before useful-data checks, pause A's requests and test the provider boundary: verify the declared hostname resolves to C; require TCP reachability from A on `80`, `443`, `30222`; temporarily remove A alone from C's corresponding native provider rules, require connection **timeouts** on all three ports; restore exactly its prior admission and require reachability again. Retain native rule observations locally. Do not treat NXDOMAIN, TLS errors, refusal or server errors as a firewall-denial result. Inspect current rules before resuming an interrupted transition; do not blindly replay a partially completed rule change.
+```bash
+set -euo pipefail
+FORGEJO_SOURCE_CONNECTIONS="$FJ_SOURCE_DIR/forgejo-connections.yaml"
+FORGEJO_TARGET_CONNECTIONS="$FJ_TARGET_DIR/forgejo-connections.yaml"
+FORGEJO_SSH_HOST=$(yq -er '.services.forgejo.endpoints.ssh.hostname' "$FORGEJO_SOURCE_CONNECTIONS")
+FORGEJO_SSH_PORT=$(yq -er '.services.forgejo.endpoints.ssh.port' "$FORGEJO_SOURCE_CONNECTIONS")
+TARGET_FORGEJO_HOST=$(yq -er '.services.forgejo.endpoints.https.hostname' "$FORGEJO_TARGET_CONNECTIONS")
+TARGET_FORGEJO_SSH_HOST=$(yq -er '.services.forgejo.endpoints.ssh.hostname' "$FORGEJO_TARGET_CONNECTIONS")
+TARGET_FORGEJO_SSH_PORT=$(yq -er '.services.forgejo.endpoints.ssh.port' "$FORGEJO_TARGET_CONNECTIONS")
+test "$TARGET_FORGEJO_HOST" = "$(yq -er '.services.forgejo.endpoints.https.hostname' "$FORGEJO_SOURCE_CONNECTIONS")"
+test "$TARGET_FORGEJO_SSH_HOST" = "$FORGEJO_SSH_HOST"
+test "$TARGET_FORGEJO_SSH_PORT" = "$FORGEJO_SSH_PORT"
+```
+
+Require identical endpoints and keep A's original exports for the retained `known_hosts` check. At DNS use [Move a consumer hostname](#move-a-consumer-hostname) for each declared hostname. Complete the owner's certificate preparation, installation and [Reconstruct and accept](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#reconstruct-and-accept) sequence. Require the exact final `.status.backup.snapshot` from `evidence/forgejo-final-backup.json`, current-generation Ready, declared native version and independent PVCs. After installation, verify ServiceLB's actual SSH address, serving endpoints and A-only admission, then complete HTTPS/SSH acceptance with retained host identity. **Stop before Activate the replacement.**
+
+Before useful-data checks, pause A's requests and test the provider boundary: verify both `$TARGET_FORGEJO_HOST` and `$TARGET_FORGEJO_SSH_HOST` resolve to C; require TCP reachability from A to `$TARGET_FORGEJO_HOST` on `80`/`443` and to `$TARGET_FORGEJO_SSH_HOST` on `$TARGET_FORGEJO_SSH_PORT`. Temporarily remove A alone from C's corresponding native provider rules, require connection **timeouts** at each of those same host/port pairs; restore exactly its prior admission and require reachability again. Retain administrator and needed C HTTP/HTTPS admission and independent VM administrator SSH/API access throughout; do not add the administrator to Git SSH. Retain native rule observations locally. Do not treat NXDOMAIN, TLS errors, refusal or server errors as a firewall-denial result. Inspect current rules before resuming an interrupted transition; do not blindly replay a partially completed rule change.
 
 Run [all recovered-data checks](verification.md#verify-the-same-data-after-recovery) with fresh working copies and browser state: HTTP/SSH read/write, LFS, issue/PR/attachment/package/release content, read-only collaboration, anonymous denial and fresh OIDC. Compare Keycloak IDs and permit real C server-side OIDC without broadening ordinary access. The synthetic recovered write must precede the acceptance backup. After those checks return to the workstation, open A for the distinct subsequent-point fixtures:
 
@@ -221,7 +240,7 @@ kubectl --context "$KUBE_CONTEXT" -n "$NS" get pvc -o json > "$WORK_DIR/evidence
 
 Require no pending publication, confirmed current-generation stop/drain, CR deletion/finalization with controller alive, then Helm uninstall. Retain both claims, TLS, identity/configuration and repository Secrets. Follow the package's reinstall sequence, including creation of the new CR with explicit start intent, and install with the same recorded native version and inputs; do not recreate claims or credentials.
 
-Require current-generation Ready, unchanged PVC UIDs, retained identity/content and fresh useful HTTP/SSH/OIDC access. Repeat the first HTTP clone/content/API block of [recovered-data checks](verification.md#verify-the-same-data-after-recovery) with `reinstalled-http` instead of `recovered-http`; that block has no server mutation. In a fresh browser verify OIDC and read-only collaboration again. Exit that A session to the workstation, then open a fresh test session for new SSH work:
+Require current-generation Ready, unchanged PVC UIDs, retained identity/content and fresh useful HTTP/SSH/OIDC access. Repeat the target declaration comparison above before testing, retaining the same A-only Git SSH restriction and ordinary `known_hosts` entry; do not accept a replacement key. Repeat the first HTTP clone/content/API block of [recovered-data checks](verification.md#verify-the-same-data-after-recovery) with `reinstalled-http` instead of `recovered-http`; that block has no server mutation. In a fresh browser verify OIDC and read-only collaboration again. Exit that A session to the workstation, then open a fresh test session for new SSH work:
 
 ```bash
 ssh -F "$WORK_DIR/clusters/cluster-1/base/ssh.config" cluster-1-node1
@@ -235,7 +254,7 @@ set +x
 cd /root/bartl-reference/forgejo
 source client.env
 GIT_LFS_SKIP_SMUDGE=1 git clone \
-  "ssh://git@$FORGEJO_HOST:30222/reference-admin/reference.git" reinstalled-ssh
+  "ssh://git@$FORGEJO_SSH_HOST:$FORGEJO_SSH_PORT/reference-admin/reference.git" reinstalled-ssh
 cd reinstalled-ssh
 git checkout -b verify-reinstalled-write
 printf 'New write after retained reinstall\n' > reinstalled.txt
@@ -322,15 +341,15 @@ Preserve selected point identities and remove plaintext reader inputs when no lo
 Only after all restricted acceptance, retained reinstall and subsequent-backup readback checks pass:
 
 1. In the Keycloak target shell execute [RECOVERY step 6, Open service](https://github.com/bartlapp/bartl-keycloak/blob/main/RECOVERY.md#6-open-service). Return with maintenance removed and its approved schedule restored; keep the provider restriction until successful.
-2. At the native provider interface restore C's agreed ordinary HTTP/HTTPS admission, retaining administrator/A-only direct SSH. These web ports are shared: this exposes Forgejo HTTP too, so both consumers' restricted acceptance/readback must already have passed; Paperless still has its restricted review route. Require ordinary Keycloak access.
-3. In the Forgejo target shell execute [Activate the replacement](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#activate-the-replacement), with the original source directory from the table so the owner's saved schedule is restored.
+2. At the native provider interface restore C's agreed ordinary HTTP/HTTPS admission, retaining **A-only Forgejo Git SSH** and unchanged independent VM administrator SSH/API access. These web ports are shared: this exposes Forgejo HTTP too, so both consumers' restricted acceptance/readback must already have passed; Paperless still has its restricted review route. Require ordinary Keycloak access.
+3. In the Forgejo target shell execute [Activate the replacement](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#activate-the-replacement), with the original source directory from the table so the owner's saved schedule is restored. Retain this exercise's A-only Git SSH provider admission rather than interpreting removal of acceptance restrictions as authority to widen it.
 4. In the Paperless target shell execute only the remaining final activation block of [Reconstruct, review and activate](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#reconstruct-review-and-activate), with its original source directory: remove the review route, enable ordinary ingress and restore the retained schedule.
 
 Require current-generation Ready, ordinary fresh native/OIDC login and retained data/permissions for all applications. Through their native package status commands, verify a genuinely new successful **scheduled** capture for all three, distinct from the manual acceptance receipts. A populated schedule field or old successful point is not this oracle. Keep B off and source intent stopped. Continue with [cleanup](README.md#cleanup).
 
 ## Move a consumer hostname
 
-Use this composition checkpoint only at Paperless's and Forgejo's DNS boundaries after confirmed B retirement and C preparation. Keycloak uses its package-owned hosting.de procedure; Restic stays on A. Select the consumer's declared hostname from its retained connection declaration; inspect the exact authorized hosting.de RRset through the native provider interface using the separate operator grant. For an exclusive A record still pointing to B, change **only its address to C**, preserving its current TTL and record identity. If it already points to C, skip mutation. Any extra A value, AAAA/CNAME route or ownership conflict stops the move for inspection; do not overwrite unrelated records. A separately selected SSH hostname needs its own authorized move (this profile shares Forgejo's hostname).
+Use this composition checkpoint only at Paperless's and Forgejo's DNS boundaries after confirmed B retirement and C preparation. Keycloak uses its package-owned hosting.de procedure; Restic stays on A. Select the consumer's declared hostname from its retained connection declaration; inspect the exact authorized hosting.de RRset through the native provider interface using the separate operator grant. For an exclusive A record still pointing to B, change **only its address to C**, preserving its current TTL and record identity. If it already points to C, skip mutation. Any extra A value, AAAA/CNAME route or ownership conflict stops the move for inspection; do not overwrite unrelated records. For Forgejo also read the declared SSH hostname: when distinct from HTTPS, repeat this same authorized move for that record to C's inspected ServiceLB SSH address, without assuming the two hostnames are equal.
 
 Wait for hosting.de's pending zone update to finish. Require the exact intended A address at the provider, authoritative answers with `aa`, public resolver answers and the actual administrator/A cached route to C, allowing the retained TTL to expire. A public resolver alone does not establish the client route. Use verified HTTPS for useful-service checks; a port-80 destination check is only routing evidence. Return to the calling consumer procedure. DNS-01 needs no public HTTP opening.
 

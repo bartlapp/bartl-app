@@ -114,6 +114,8 @@ For later checks, reuse the retained client files: enter the existing client dir
 
 ## Prepare Forgejo test inputs on A
 
+Enter this checkpoint once the installed Forgejo is Ready and its HTTPS checks pass. A is the selected Git client for package acceptance: complete the browser and Git fixture checks below instead of the package's workstation Git probes. They verify private HTTP/SSH clone and push, permissions and retained SSH identity before recovery.
+
 Use the [test client on A](#prepare-the-verification-client-on-a). On the workstation, stream Forgejo's retained bootstrap files to A. Keep username `reference-admin` and email `reference-admin@example.invalid` from package preparation:
 
 ```bash
@@ -137,12 +139,16 @@ BACKUP_HOST=$(yq -er '.services.restic.endpoints.https.hostname' "$RESTIC_CONNEC
 KC_HOST=$(yq -er '.services.keycloak.endpoints.https.hostname' "$KC_CONNECTIONS")
 KC_ISSUER=$(yq -er '.services.keycloak.oidc.issuer' "$KC_CONNECTIONS")
 FORGEJO_HOST=$(yq -er '.services.forgejo.endpoints.https.hostname' "$FORGEJO_CONNECTIONS")
+FORGEJO_SSH_HOST=$(yq -er '.services.forgejo.endpoints.ssh.hostname' "$FORGEJO_CONNECTIONS")
+FORGEJO_SSH_PORT=$(yq -er '.services.forgejo.endpoints.ssh.port' "$FORGEJO_CONNECTIONS")
 PAPERLESS_HOST=$(yq -er '.services.paperless.endpoints.https.hostname' "$PAPERLESS_CONNECTIONS")
 {
   printf 'BACKUP_HOST=%q\n' "$BACKUP_HOST"
   printf 'KC_HOST=%q\n' "$KC_HOST"
   printf 'KC_ISSUER=%q\n' "$KC_ISSUER"
   printf 'FORGEJO_HOST=%q\n' "$FORGEJO_HOST"
+  printf 'FORGEJO_SSH_HOST=%q\n' "$FORGEJO_SSH_HOST"
+  printf 'FORGEJO_SSH_PORT=%q\n' "$FORGEJO_SSH_PORT"
   printf 'PAPERLESS_HOST=%q\n' "$PAPERLESS_HOST"
   printf 'INSTALLATION_ID=%q\n' "$(yq -er '.installation' "$VALUES")"
   printf '%s\n' 'export CURL_CA_BUNDLE=/root/bartl-reference/ca-bundle.pem GIT_SSL_CAINFO=/root/bartl-reference/ca-bundle.pem RESTIC_CACERT=/root/bartl-reference/ca-bundle.pem'
@@ -150,7 +156,7 @@ PAPERLESS_HOST=$(yq -er '.services.paperless.endpoints.https.hostname' "$PAPERLE
   'umask 077; mkdir -p /root/bartl-reference; cat > /root/bartl-reference/installation.env'
 ```
 
-Continue to read workstation `VALUES` for configuration, placement, package selection and teardown.
+Continue to read workstation `VALUES` for configuration, placement, package selection and teardown. Keep the source declaration and A's endpoint exports unchanged through recovery so retained SSH trust is checked against the same advertised hostname and port.
 
 ## Verify browser access
 
@@ -218,7 +224,9 @@ source client.env
 
 ## Create data before recovery
 
-The first SSH check below deliberately runs interactively. Match the hostname and port with the [prepared Forgejo endpoint](README.md#composed-services), then accept the first presented host key using the [Operator manual's global TOFU procedure](../operator-workstation.md#native-installation-ssh). A stores trust only in its operator's normal `~/.ssh/known_hosts`; subsequent Git checks use batch mode and refuse unknown or changed keys. Do not copy host-key or known_hosts files into the test directory.
+Use K3s ServiceLB for the package's default SSH Service through Forgejo's [DNS, TLS and SSH exposure](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#dns-tls-and-ssh-exposure). Its host port must be free. After installation, verify serving endpoints and resolution of the declared SSH hostname to B's public node address from A. Admit **only A's verified public IPv4 `/32`** to the declared Git SSH port through the provider firewall; preserve the existing HTTP/HTTPS and VM administration rules.
+
+The first SSH check below deliberately runs interactively. Match `$FORGEJO_SSH_HOST:$FORGEJO_SSH_PORT` with the retained source declaration, then accept the first presented host key using the [Operator manual's global TOFU procedure](../operator-workstation.md#native-installation-ssh). A stores trust only in its operator's normal `~/.ssh/known_hosts`; subsequent Git checks use batch mode and refuse unknown or changed keys. Do not copy host-key or known_hosts files into the test directory.
 
 ```bash
 forgejo_api --json '{"name":"reference","private":true,"auto_init":false,"default_branch":"main"}' \
@@ -228,7 +236,7 @@ jq -n --rawfile key client-key.pub '{title:"Reference client",key:$key}' > clien
 forgejo_api --data-binary @client-key.json -H 'Content-Type: application/json' \
   "$FORGEJO_URL/api/v1/user/keys" > key-result.json
 env -u GIT_SSH_COMMAND git -c core.sshCommand="ssh -i $CLIENT/client-key -o IdentitiesOnly=yes -o BatchMode=no -o StrictHostKeyChecking=ask" \
-  ls-remote "ssh://git@$FORGEJO_HOST:30222/reference-admin/reference.git"
+  ls-remote "ssh://git@$FORGEJO_SSH_HOST:$FORGEJO_SSH_PORT/reference-admin/reference.git"
 forgejo_api --request PUT --json '{"permission":"read"}' \
   "$FORGEJO_URL/api/v1/repos/reference-admin/reference/collaborators/reference-user"
 git clone "$FORGEJO_URL/reference-admin/reference.git" http-client
@@ -271,7 +279,7 @@ forgejo_api --upload-file package.txt \
 forgejo_api --json '{"tag_name":"v1.0.0","target_commitish":"main","name":"Reference release"}' \
   "$FORGEJO_URL/api/v1/repos/reference-admin/reference/releases" > release.json
 GIT_LFS_SKIP_SMUDGE=1 git clone \
-  "ssh://git@$FORGEJO_HOST:30222/reference-admin/reference.git" ssh-client
+  "ssh://git@$FORGEJO_SSH_HOST:$FORGEJO_SSH_PORT/reference-admin/reference.git" ssh-client
 cd ssh-client
 git checkout -b verify-ssh
 printf 'SSH write before recovery\n' > ssh.txt
@@ -296,7 +304,7 @@ Exit the SSH session and complete [Paperless source acceptance](#paperless-sourc
 
 ## Verify the same data after recovery
 
-At the recovery chapter's restricted-acceptance checkpoint, after controlled hostname takeover but **before** either package's open/activate step, open a new session with `ssh -F "$WORK_DIR/clusters/cluster-1/base/ssh.config" cluster-1-node1`. Keep A and the administrator allowed through both HTTPS and Git SSH restrictions. The checks use fresh working copies: old client data cannot prove recovery.
+At the recovery chapter's restricted-acceptance checkpoint, after controlled hostname takeover and the target endpoint comparison but **before** either package's open/activate step, open a new session with `ssh -F "$WORK_DIR/clusters/cluster-1/base/ssh.config" cluster-1-node1`. Keep A and the administrator allowed through HTTPS restrictions, but only A through Forgejo Git SSH restrictions. Independent VM administrator SSH/API access remains unchanged. The checks use fresh working copies: old client data cannot prove recovery.
 
 ```bash
 set -euo pipefail
@@ -331,7 +339,7 @@ Use A's previously accepted ordinary known_hosts entry; do not accept a new key 
 
 ```bash
 GIT_LFS_SKIP_SMUDGE=1 git clone \
-  "ssh://git@$FORGEJO_HOST:30222/reference-admin/reference.git" recovered-ssh
+  "ssh://git@$FORGEJO_SSH_HOST:$FORGEJO_SSH_PORT/reference-admin/reference.git" recovered-ssh
 cd recovered-ssh
 git checkout -b verify-recovered-write
 printf 'New write on recovered C\n' > recovered.txt
