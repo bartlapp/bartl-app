@@ -413,13 +413,7 @@ Obtain authorization for the exact grant or revocation and its installation/stor
 pass show "$ENTRY" >/dev/null
 ```
 
-For a new recipient, obtain their public key through the agreed channel, set `RECIPIENT_PUBLIC_KEY_FILE` to that file and import it into your selected keyring:
-
-```bash
-gpg --import "$RECIPIENT_PUBLIC_KEY_FILE"
-```
-
-Use [recipient-identity verification](operator-workstation.md#verify-recipient-identities) to confirm newly supplied keys independently. Never transfer a private key. Set `RECIPIENT_FILE="$PASSWORD_STORE_DIR/.gpg-id"` and edit only approved additions/revocations, preserving all other full recipient fingerprints. At least one remaining recipient must have demonstrated usable private-key access.
+For a newly accepted recipient key or a changed fingerprint, complete [operating-identity setup](operator-workstation.md#select-the-operating-identity) first. Reuse an unchanged key already verified in this keyring. Set `RECIPIENT_FILE="$PASSWORD_STORE_DIR/.gpg-id"` and edit only approved additions/revocations, preserving all other full recipient fingerprints. At least one remaining recipient must have demonstrated usable private-key access.
 
 On the selected store's authorized work branch, re-encrypt through native `pass`; it may create local Git commits:
 

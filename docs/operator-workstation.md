@@ -158,30 +158,22 @@ For `pass`, configure your authorized `GNUPGHOME` in Bash startup and obtain app
 
 The loader selects the sibling store from `credentials.passStore`; use retained `passEntry` references, not personal-store defaults. Keep private GPG/SSH keys outside both repositories and application data/backups on their designated storage.
 
-### Verify recipient identities
+When first accepting a recipient key, or when its fingerprint changes, obtain the approved public-key file and independently confirmed full fingerprint as `RECIPIENT_PUBLIC_KEY_FILE` and `RECIPIENT_FINGERPRINT`. Import and inspect that key in the selected keyring:
 
-Only for GPG-backed custody: use the selected `GNUPGHOME` and approved `RECIPIENT_FILE`; for an existing password store, use its `.gpg-id`. Select your own certification key:
+```bash
+gpg --import "$RECIPIENT_PUBLIC_KEY_FILE"
+gpg --fingerprint "$RECIPIENT_FINGERPRINT"
+```
+
+Compare the displayed full fingerprint with the confirmed identity. If the verified key needs local certification for GPG encryption, select your certification key and certify this recipient:
 
 ```bash
 gpg --list-secret-keys --keyid-format long
 read -r -p 'Your certification-key fingerprint: ' SIGNING_FINGERPRINT
-RECIPIENTS=($(cat "$RECIPIENT_FILE"))
-for fingerprint in "${RECIPIENTS[@]}"; do
-  gpg --fingerprint "$fingerprint"
-done
+gpg --local-user "$SIGNING_FINGERPRINT" --quick-lsign-key "$RECIPIENT_FINGERPRINT"
 ```
 
-Compare the full recipient fingerprints with independently verified identities. Locally certify the verified keys:
-
-```bash
-for fingerprint in "${RECIPIENTS[@]}"; do
-  if [ "$fingerprint" != "$SIGNING_FINGERPRINT" ]; then
-    gpg --local-user "$SIGNING_FINGERPRINT" --quick-lsign-key "$fingerprint"
-  fi
-done
-```
-
-Local certifications remain in your keyring. Verify decryption through the installation's access procedure.
+Reuse unchanged, already verified keys for subsequent installations. Each installation still needs its approved recipient set; verify encryption and decryption when retaining its first real input and during handover.
 
 ### Native installation SSH
 

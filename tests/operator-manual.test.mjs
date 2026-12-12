@@ -467,6 +467,35 @@ test('Forgejo reference bootstraps ordinary SSH trust before batch checks withou
   assert.match(result.stdout, /ls-remote\nssh:\/\/git@git\.example:2244\/operator-z9\/reference\.git/);
 });
 
+test('new-key setup imports and certifies only the selected recipient in the prepared keyring', t => {
+  const path = temporary(t), trace = join(path, 'gpg-calls');
+  const key = join(path, 'new recipient.asc');
+  put(key, 'synthetic public-key fixture');
+  const recipient = 'A'.repeat(40), signer = 'B'.repeat(40);
+  const importKey = snippet('Select the operating identity', 'gpg --import');
+  const certifyKey = snippet('Select the operating identity', '--quick-lsign-key');
+  const result = run(`set -euo pipefail
+gpg() { printf '%s\\0' "$@" >> "$GPG_TEST_CALLS"; printf '\\n' >> "$GPG_TEST_CALLS"; }
+${importKey}
+{
+${certifyKey}
+} <<< "$TEST_SIGNER"`, {
+    GNUPGHOME: join(path, 'unused-keyring'), GPG_TEST_CALLS: trace,
+    RECIPIENT_PUBLIC_KEY_FILE: key, RECIPIENT_FINGERPRINT: recipient, TEST_SIGNER: signer,
+  });
+  success(result);
+  const calls = readFileSync(trace, 'utf8').trimEnd().split('\n').map(line => line.split('\0').filter(Boolean));
+  assert.deepEqual(calls, [
+    ['--import', key], ['--fingerprint', recipient],
+    ['--list-secret-keys', '--keyid-format', 'long'],
+    ['--local-user', signer, '--quick-lsign-key', recipient],
+  ]);
+  assert.equal(existsSync(join(path, 'unused-keyring')), false, 'no real keyring is used by this fixture');
+  for (const heading of ['Daily operation', 'Add a service', "Change an operator's access"]) {
+    for (const script of blocks(heading)) assert.doesNotMatch(script, /--quick-lsign-key|--fingerprint|--list-secret-keys/);
+  }
+});
+
 test('recipient change passes the preserved approved list to native pass and refuses an empty list', t => {
   const path = temporary(t);
   const bin = join(path, 'bin');
@@ -477,7 +506,7 @@ test('recipient change passes the preserved approved list to native pass and ref
   const approved = ['A'.repeat(40), 'B'.repeat(40)];
   put(recipients, approved.join('\n') + '\n');
   const env = { PATH: `${bin}:${process.env.PATH}`, RECIPIENT_FILE: recipients, RECEIVED: received };
-  const script = blocks("Change an operator's access")[2];
+  const script = snippet("Change an operator's access", 'RECIPIENTS=(');
   success(run(script, env));
   assert.deepEqual(readFileSync(received, 'utf8').trim().split('\n'), ['init', ...approved]);
   assert.equal(readFileSync(recipients, 'utf8'), approved.join('\n') + '\n');
