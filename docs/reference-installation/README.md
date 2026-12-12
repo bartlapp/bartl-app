@@ -8,11 +8,11 @@ Use `customer=acme`, `installation=acme` and `dns.root=acme.fke.systems`. The in
 
 Install Restic, then Keycloak, then Paperless and Forgejo.
 
-| Placement | Cluster / machine    | Role                                 | Host  |
-| --------- | -------------------- | ------------------------------------ | ----- |
-| A         | `cluster-1` / `vm-1` | Restic and the synthetic test client | CPX32 |
-| B         | `cluster-2` / `vm-2` | Keycloak, Forgejo and Paperless      | CPX42 |
-| C         | `cluster-3` / `vm-3` | Independent empty recovery target    | CPX42 |
+| Placement | Cluster / machine    | Role                              | Host  |
+| --------- | -------------------- | --------------------------------- | ----- |
+| A         | `cluster-1` / `vm-1` | Restic backup endpoint            | CPX32 |
+| B         | `cluster-2` / `vm-2` | Keycloak, Forgejo and Paperless   | CPX42 |
+| C         | `cluster-3` / `vm-3` | Independent empty recovery target | CPX42 |
 
 Each cluster is single-node K3s on Debian 13 amd64, hosted at Hetzner in `hel1`. Prepare A/B for service installation and C for reconstruction.
 
@@ -25,11 +25,11 @@ Each cluster is single-node K3s on Debian 13 amd64, hosted at Hetzner in `hel1`.
 
 Use the storage capacity values in the owning package procedures. All three applications use `backup.schedule="*/5 * * * *"` and `backup.timeZone=Europe/Berlin`.
 
-| Network input         | Selection                                                                                       |
-| --------------------- | ----------------------------------------------------------------------------------------------- |
-| DNS                   | hosting.de zone `acme.fke.systems`; new service A records use TTL `300` seconds                 |
-| Source HTTPS routes   | Restic to A's ingress; Keycloak, Paperless and Forgejo to B's ingress                           |
-| Forgejo SSH admission | A only, using the hostname and port declared by Forgejo; VM SSH administration remains separate |
+| Network input         | Selection                                                                                                                    |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| DNS                   | hosting.de zone `acme.fke.systems`; new service A records use TTL `300` seconds                                              |
+| Source HTTPS routes   | Restic to A's ingress; Keycloak, Paperless and Forgejo to B's ingress                                                        |
+| Forgejo SSH admission | Verified workstation/administrator IPv4 `/32` only, at Forgejo's declared hostname/port; separate from VM SSH administration |
 
 ## Test TLS profile
 
@@ -37,26 +37,26 @@ Use [Base DNS-01 issuance](https://github.com/bartlapp/base-k3s/blob/main/docs/k
 
 ### Prepare test client trust
 
-Use the workstation's [one-time staging trust preparation](../operator-workstation.md#staging-tls-test-clients), then [select the bundle and supply it to this installation's clients](verification.md#prepare-test-client-trust). Reuse prepared workstation/browser trust; provision it for new applications and the test client A.
+Use the workstation's [one-time staging trust preparation](../operator-workstation.md#staging-tls-test-clients), then [select the bundle and supply it to this installation's clients](verification.md#prepare-test-client-trust). Reuse prepared workstation/browser trust; provision it for new applications; native test clients run on the workstation.
 
 ## Selected test objectives
 
 The full reference qualification uses identical source and target releases. During B→C recovery, A and the provider remain available. Recovery inputs remain independently usable outside B/C and Keycloak, with recovery keys also available outside A.
 
-Complete each package's runtime and HTTPS acceptance. Run Forgejo's Git acceptance from A through [source fixtures and service acceptance](verification.md#prepare-forgejo-test-inputs-on-a), in place of its workstation Git probes. After all source checks pass, continue with [lifecycle and recovery](recovery.md).
+Complete each package's ordinary runtime, HTTPS, repository and Git acceptance on the prepared workstation. Then create [additional reference fixtures](verification.md#prepare-workstation-fixture-inputs) and continue with [lifecycle and recovery](recovery.md). A remains the backup host and a credential-free negative HTTPS probe vantage, not a second operator client.
 
-| Case                                      | Evidence purpose / owner                                                                                                                                                                                                                                   |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| DNS-01 issuance and renewal               | [Base renewal and endpoint adoption](https://github.com/bartlapp/base-k3s/blob/main/docs/k3s.md#check-renewal-and-endpoint-adoption): verified HTTPS serves the renewed certificate                                                                        |
-| Source native/OIDC login and useful data  | [Fixtures](verification.md): preserve realm/user/client IDs, Forgejo HTTP/SSH/LFS and issue/PR/attachment/package/release content, Paperless document/search/original bytes and distinct permissions                                                       |
-| Restart without backup access             | [Source lifecycle](recovery.md#exercise-source-operation-before-interruption): existing-state startup must not initialize or restore                                                                                                                       |
-| Dependency-ordered source stop/start      | Same lifecycle checkpoint: durable stop/drain and unchanged data/identity                                                                                                                                                                                  |
-| Retained Restic uninstall/reinstall       | Same lifecycle checkpoint: claim/repository identities, saved-point restore and new writer/reader round trips survive                                                                                                                                      |
-| Final captures and retirement of B        | [Planned interruption](recovery.md#withdraw-writes-capture-consumers-first-and-retire-b): consumers before Keycloak, exact final points, enforced source exclusion                                                                                         |
-| Reconstruction on independent C           | [Restricted reconstruction](recovery.md#recover-keycloak-to-restricted-acceptance): exact points, independent claims, retained identity/OIDC/permissions/data, allowed/denied/forged-header and provider-boundary checks                                   |
-| Retained Forgejo reinstall on C           | [Target lifecycle](recovery.md#reinstall-forgejo-with-retained-state): unchanged claims/SSH identity, fresh OIDC and new HTTP/SSH work                                                                                                                     |
-| New work and independent backup readback  | [Forgejo](recovery.md#read-new-work-from-the-subsequent-backup-on-a), [Paperless](recovery.md#read-paperless-new-work-from-the-subsequent-backup), Keycloak native acceptance: new writes occur in the selected subsequent points, not merely live storage |
-| Dependency-first activation and schedules | [Activation](recovery.md#open-the-dependency-before-its-consumer): useful ordinary access and actual new successful scheduled captures for all three applications                                                                                          |
+| Case                                      | Evidence purpose / owner                                                                                                                                                                                                                              |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| DNS-01 issuance and renewal               | [Base renewal and endpoint adoption](https://github.com/bartlapp/base-k3s/blob/main/docs/k3s.md#check-renewal-and-endpoint-adoption): verified HTTPS serves the renewed certificate                                                                   |
+| Source native/OIDC login and useful data  | [Fixtures](verification.md): preserve realm/user/client IDs, Forgejo HTTP/SSH/LFS and issue/PR/attachment/package/release content, Paperless document/search/original bytes and distinct permissions                                                  |
+| Restart without backup access             | [Source lifecycle](recovery.md#exercise-source-operation-before-interruption): existing-state startup must not initialize or restore                                                                                                                  |
+| Dependency-ordered source stop/start      | Same lifecycle checkpoint: durable stop/drain and unchanged data/identity                                                                                                                                                                             |
+| Retained Restic uninstall/reinstall       | Same lifecycle checkpoint: claim/repository identities, saved-point restore and new writer/reader round trips survive                                                                                                                                 |
+| Final captures and retirement of B        | [Planned interruption](recovery.md#withdraw-writes-capture-consumers-first-and-retire-b): consumers before Keycloak, exact final points, enforced source exclusion                                                                                    |
+| Reconstruction on independent C           | [Restricted reconstruction](recovery.md#recover-keycloak-to-restricted-acceptance): exact points, independent claims, retained identity/OIDC/permissions/data, allowed/denied/forged-header and provider-boundary checks                              |
+| Retained Forgejo reinstall on C           | [Target lifecycle](recovery.md#reinstall-forgejo-with-retained-state): unchanged claims/SSH identity, fresh OIDC and new HTTP/SSH work                                                                                                                |
+| New work and independent backup readback  | [Forgejo](recovery.md#read-new-work-from-the-subsequent-backup), [Paperless](recovery.md#read-paperless-new-work-from-the-subsequent-backup), Keycloak native acceptance: new writes occur in the selected subsequent points, not merely live storage |
+| Dependency-first activation and schedules | [Activation](recovery.md#open-the-dependency-before-its-consumer): useful ordinary access and actual new successful scheduled captures for all three applications                                                                                     |
 
 ## Cleanup
 
