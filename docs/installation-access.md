@@ -4,7 +4,7 @@ For daily operation on a prepared workstation, use the [Operator manual](operato
 
 ## Working files and context
 
-Use the retained absolute `WORK_DIR`; the loader derives `VALUES="$WORK_DIR/installation.yaml"`. Base owns [initial directory/record creation](https://github.com/bartlapp/base-k3s/blob/main/README.md#create-a-new-installation), [missing-selector reconstruction](https://github.com/bartlapp/base-k3s/blob/main/README.md#reconstruct-working-selectors), [loader behavior](https://github.com/bartlapp/base-k3s/blob/main/README.md#selection-reload-and-failures) and [native SSH derivation](https://github.com/bartlapp/base-k3s/blob/main/README.md#native-ssh-and-public-trust).
+Use the retained absolute `WORK_DIR`; the loader derives `VALUES="$WORK_DIR/installation.yaml"`. Base owns [initial directory/record creation](https://github.com/bartlapp/base-k3s/blob/main/README.md#create-a-new-installation), [missing-context-file reconstruction](https://github.com/bartlapp/base-k3s/blob/main/README.md#reconstruct-direnv-context-files), [loader behavior](https://github.com/bartlapp/base-k3s/blob/main/README.md#selection-reload-and-failures) and [native SSH derivation](https://github.com/bartlapp/base-k3s/blob/main/README.md#native-ssh-and-public-trust).
 
 Retain `installation.yaml`, the reviewed delivery code needed to activate it, and required native repository/store metadata. The current delivery includes the root loader and cluster/administration/deployment direnv context files (`.envrc`); these may select recorded IDs but MUST NOT maintain separate installation values. Rendered connections, generated access configuration and package caches remain reconstructible working copies; OpenSSH's local `known_hosts` is preserved, not reconstructed or retained in Git. A customer README provides entry points and links, not supplemental configuration.
 
@@ -116,7 +116,7 @@ cat .envrc
 direnv allow
 ```
 
-At the next prompt, create the selector and flatten the selected context into a protected working copy, embedding referenced certificates/keys. Registration retains `SUPPLIED_CONTEXT`; otherwise the source already uses its recorded name. Existing selectors/access copies are refused:
+At the next prompt, create the cluster context file and flatten the selected context into a protected working copy, embedding referenced certificates/keys. Registration retains `SUPPLIED_CONTEXT`; otherwise the source already uses its recorded name. Existing context files/access copies are refused:
 
 ```bash
 set -euo pipefail
@@ -159,7 +159,7 @@ For prepared native access, enter its cluster directory and run these checks wit
 
 For local two-repository handover, use the [prepared sibling store/keyring](operator-workstation.md#select-the-operating-identity) and Base's [native-access retention](https://github.com/bartlapp/base-k3s/blob/main/README.md#retain-first-or-existing-native-access) with `SOURCE_KUBECONFIG="$CLUSTER_WORK_DIR/kubeconfig"`. Verify daily access before removing the disposable plaintext copy and [retaining both repositories](#retain-local-repositories).
 
-For standalone operation without Git/`pass`, retain the supplied record, reviewed selectors and protected native kubeconfig. Keep that kubeconfig until a supported replacement is retained and verified.
+For standalone operation without Git/`pass`, retain the supplied record, reviewed context files and protected native kubeconfig. Keep that kubeconfig until a supported replacement is retained and verified.
 
 ## Retain a protected input
 
@@ -499,7 +499,7 @@ cat .envrc
 direnv allow
 ```
 
-At the next prompt, follow [daily operation](operator-workstation.md#daily-operation) for actual node/workload checks, [work with the service](operator-workstation.md#work-with-a-service) for agreed service acceptance and use [protected-input retrieval](#retrieve-protected-inputs) where native files are required. If selectors were not retained, use Base's [local reconstruction](https://github.com/bartlapp/base-k3s/blob/main/README.md#reconstruct-working-selectors), not provisioning.
+At the next prompt, follow [daily operation](operator-workstation.md#daily-operation) for actual node/workload checks, [work with the service](operator-workstation.md#work-with-a-service) for agreed service acceptance and use [protected-input retrieval](#retrieve-protected-inputs) where native files are required. If context files were not retained, use Base's [local reconstruction](https://github.com/bartlapp/base-k3s/blob/main/README.md#reconstruct-direnv-context-files), not provisioning.
 
 ## Change an operator's access
 

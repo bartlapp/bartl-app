@@ -2,7 +2,7 @@
 
 ## Daily operation
 
-In an ordinary Bash terminal on a prepared workstation, enter the installation's actual directory. Review selectors before first `direnv allow` and before approving changes:
+In an ordinary Bash terminal on a prepared workstation, enter the installation's actual directory. Review direnv context files (`.envrc`) before first `direnv allow` and before approving changes:
 
 ```bash
 cd /actual/path/to/customer-installation
@@ -83,9 +83,9 @@ Enter the service's retained deployment directory in direnv-hooked Bash:
 cd /actual/path/to/customer-installation/clusters/cluster-1/applications/service
 ```
 
-Use the retained directory; replacements have their own `applications/<instance>/deployments/<deployment>` directory. Review the selector before first `direnv allow`. At the next prompt, activation selects the recorded target and shows its exact-version instructions. Follow them for status, stop/start, capture, configuration, recovery or removal.
+Use the retained directory; replacements have their own `applications/<instance>/deployments/<deployment>` directory. Review the deployment context file before first `direnv allow`. At the next prompt, activation selects the recorded target and shows its exact-version instructions. Follow them for status, stop/start, capture, configuration, recovery or removal.
 
-Package commands use the retained explicit context, namespace and release independently of daily `kubectx`/`kubens` selection. Rebuild missing selectors through Base's [reconstruction procedure](https://github.com/bartlapp/base-k3s/blob/main/README.md#reconstruct-working-selectors).
+Package commands use the retained explicit context, namespace and release independently of daily `kubectx`/`kubens` selection. Rebuild missing context files through Base's [reconstruction procedure](https://github.com/bartlapp/base-k3s/blob/main/README.md#reconstruct-direnv-context-files).
 
 ## One-time workstation preparation
 
