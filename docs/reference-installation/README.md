@@ -1,6 +1,6 @@
 # ACME reference installation
 
-An ACME reference run covers the installation defined below, all qualification checks and complete teardown. The Customer Journey uses these fixed values and resolves only missing external inputs and approvals.
+An ACME reference run covers the installation defined below, all qualification checks and complete teardown. The Customer Journey uses these fixed values and resolves only missing external inputs and approvals. Reducing this scope requires an explicit decision; identify omitted cases and do not report the narrower exercise as full reference qualification.
 
 Use `customer=acme`, `installation=acme` and `dns.root=acme.fke.systems`. The installation has two [local sibling Git repositories](../installation-access.md#retain-local-repositories): `acme-installation` and the encrypted store `acme-secrets`, selected by `credentials.passStore=acme-secrets`. Provision the clusters below through [Base](https://github.com/bartlapp/base-k3s/blob/main/README.md), then install the services through [Add a service](../operator-workstation.md#add-a-service) using each package's matching release instructions.
 
@@ -67,3 +67,22 @@ After verifying that the installation's resources and service DNS records are re
 ## Qualification
 
 [Historical qualification results and artifact versions](https://github.com/bartlapp/bartl-app/blob/bc66f89fa0522c2e36a89a2b4351cd5a5ada9f6c/docs/reference-installation/README.md#qualification).
+
+### December 12–13, 2026: selected checks, not full qualification
+
+The run completed local retrieval, selected service acceptance and planned B→C recovery with Restic on A and the provider available, followed by authorized complete teardown. It did **not** complete the full reference matrix above or establish that the unchanged final Customer Journey works from scratch: packages and procedures were corrected during the run.
+
+The final selected charts were [Restic 0.5.1](https://github.com/bartlapp/bartl-restic/releases/tag/v0.5.1), [Keycloak 0.10.1](https://github.com/bartlapp/bartl-keycloak/releases/tag/v0.10.1), [Paperless 0.4.1](https://github.com/bartlapp/bartl-paperless/releases/tag/v0.4.1) (Paperless-ngx 3.3.1) and [Forgejo 0.4.1](https://github.com/bartlapp/bartl-forgejo/releases/tag/v0.4.1) (Forgejo 17.0.1). Source and replacement used the same application releases. Forgejo's SSH acceptance used the corrected [0.4.2 procedure](https://github.com/bartlapp/bartl-forgejo/blob/v0.4.2/README.md#check-useful-browser-login-and-private-git-work), without upgrading the installed chart. The workstation Restic client was explicitly selected as 0.18.1 rather than the documented 0.19.1.
+
+Observed results:
+
+- Fresh local copies of both sibling repositories preserved revisions and recipients; all 24 referenced secrets decrypted. Kubernetes and SSH access to all three clusters and private Forgejo clone/fetch worked from those copies. This was retrieval on the prepared workstation, not recovery after its loss.
+- Staging DNS-01 issuance and deliberate Restic certificate renewal passed: the served endpoint adopted the new certificate, and all three authoritative DNS servers confirmed challenge removal.
+- Selected source checks covered native/OIDC login, Paperless text-document processing and original-byte retrieval with reader grants, and private Forgejo SSH push/clone/fetch, browser content and an issue, with anonymous access denied.
+- Final consumer captures preceded Keycloak capture; their selected contents were independently read back. B was stopped and powered off before reconstruction on independent C. Restricted acceptance preserved Keycloak realm/user/client identities, Paperless users/grants/original bytes, and Forgejo repository/issue/SSH identity. Fresh logins, new work and subsequent independent backup readback passed for the exercised content. Dependency-first activation restored ordinary access and produced a new successful scheduled capture for each application.
+
+Still unqualified in this run were backup-independent restart, the separate durable dependency-ordered stop/start cycle, retained Restic reinstall and retained Forgejo reinstall on C; the full Forgejo HTTP Git/LFS/PR/attachment/package/release and read-only collaborator matrix; Paperless PDF processing, the separate denied-user and reader-write-denial cases, and API-token continuity; the complete admission/provider-boundary change checks; and the full manifest/database/content readback matrix, including Forgejo's required post-reinstall point. Existing selected denial checks and readbacks do not substitute for those missing cases. This planned same-release exercise does not qualify upgrades, provider loss or source-independent fencing.
+
+Teardown completed on December 13: applications, certificates, data and backups, all three VMs, three dedicated firewalls and six Primary IPs were removed; no remaining volumes or cloud backups were found. Service and challenge DNS absence was checked authoritatively and through public resolvers. Both repository pairs, temporary fixtures, plaintext restores and run-owned access caches were deleted. Shared operator identities, provider access, DNS zone and reusable workstation preparation were preserved. Missing tests were not subsequently run.
+
+Source observations: transcript `01a26b71-54f2-759a-85b2-ae2e7814406f`, December 12–13, 2026.

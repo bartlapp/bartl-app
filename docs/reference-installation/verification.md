@@ -2,6 +2,8 @@
 
 For the [full composed qualification](README.md#selected-test-objectives), use the prepared operator workstation for native clients and comparisons. Ordinary runtime, HTTPS and repository round-trip acceptance remains with each package's matching release procedure. This chapter adds synthetic fixtures and recovery comparisons. Keep plaintext fixtures and comparison files protected on the workstation, outside application storage.
 
+The local `evidence/` directory is temporary test workspace. Keep source observations, fixtures and comparison output until their dependent checks and authorized cleanup are complete. Before disposal, retain a compact secret-free result with versions, exercised cases, outcomes and untested limits at the existing [qualification record](README.md#qualification), following the [release/integration recording policy](../how-to-bartlize.md#qualify-the-delivered-path). An existing recorded test result with these details is sufficient; link it rather than creating a second report. Do not retain credentials, database restores or log dumps as that result.
+
 Use each package's selected deployment terminal and matching release procedure at its checkpoints.
 
 ## Prepare test client trust
@@ -486,7 +488,7 @@ Return to the package terminal and let the recovery coordinator request the subs
 
 ## Dispose of qualification clients and fixtures
 
-After the final readback and scheduled-capture checks, retain only the artifact versions, results and limitations needed for any qualification claim being kept. Then dispose of the run's test material:
+After the final readback and scheduled-capture checks, retain only the compact result described above. If teardown is authorized before full qualification, record the missing cases rather than marking them passed or retaining the test workspace indefinitely. Then dispose of the run's test material within the authorized cleanup scope:
 
 1. Close run-owned browser sessions, SSH sessions, dedicated test shells and port forwards. Dispose of temporary browser data through the browser's procedure; preserve reusable browser trust and workstation preparation.
 2. Remove run-owned fixture keys, synthetic API tokens, comparison files and plaintext restore trees under `evidence/reference/` on the workstation. Revoke test tokens through native administration if retaining the applications. No client credentials or fixture directory are installed on A.
