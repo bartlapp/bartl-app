@@ -314,9 +314,21 @@ Require current-generation Ready, ordinary fresh native/OIDC login and retained 
 
 ## Move a consumer hostname
 
-Use this composition checkpoint only at Paperless's and Forgejo's DNS boundaries after confirmed B retirement and C preparation. Keycloak uses its package-owned hosting.de procedure; Restic stays on A. Select the consumer's declared hostname from its retained connection declaration; inspect the exact authorized hosting.de RRset through the native provider interface using the separate operator grant. For an exclusive A record still pointing to B, change **only its address to C**, preserving its current TTL and record identity. If it already points to C, skip mutation. Any extra A value, AAAA/CNAME route or ownership conflict stops the move for inspection; do not overwrite unrelated records. For Forgejo also read the declared SSH hostname: when distinct from HTTPS, repeat this same authorized move for that record to C's inspected ServiceLB SSH address, without assuming the two hostnames are equal.
+Use this composition checkpoint only at Paperless's and Forgejo's DNS boundaries after confirmed B retirement and C preparation. Keycloak uses its package-owned handoff to the same Base procedure; Restic stays on A. In the calling consumer's target shell, select its declared hostname (`DNS_HOST="$PAPERLESS_HOST"` or `DNS_HOST="$FORGEJO_HOST"`), then read B's independently retained source address and inspect C's actual ingress:
 
-Wait for hosting.de's pending zone update to finish. Require the exact intended A address at the provider, authoritative answers with `aa`, public resolver answers and the actual administrator/A cached route to C, allowing the retained TTL to expire. A public resolver alone does not establish the client route. Use verified HTTPS for useful-service checks; a port-80 destination check is only routing evidence. Return to the calling consumer procedure. DNS-01 needs no public HTTP opening.
+```bash
+set -euo pipefail
+SOURCE_VM=$(yq -er '.clusters.cluster-2.nodes | keys | .[0]' "$VALUES")
+DNS_SOURCE_IPV4=$(SOURCE_VM="$SOURCE_VM" yq -er \
+  '.vms[strenv(SOURCE_VM)].observed.primaryIPv4.address' "$VALUES")
+DNS_IPV4=$(kubectl --context "$KUBE_CONTEXT" -n kube-system get service traefik \
+  -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+DNS_ZONE=acme.fke.systems
+```
+
+Complete Base's [Change a service address](https://github.com/bartlapp/base-k3s/blob/main/README.md#change-a-service-address), including native provider inspection, exact-record update and authoritative/public/client-route verification, using the separate operator grant. Preserve record ID and TTL; an already matching target makes no write. Extra A, AAAA/CNAME or ownership conflicts stop the move. For Forgejo's distinct declared SSH hostname, repeat with `DNS_HOST="$SSH_HOST"` and the verified source/target SSH addresses; this reference uses the same public node IPv4s.
+
+Require the administrator and A's cached route to reach C before useful-service checks. Use verified HTTPS for acceptance; a port-80 destination check is only routing evidence. Return to the calling consumer procedure without repeating its DNS mutation. DNS-01 needs no public HTTP opening.
 
 ## Read Paperless new work from the subsequent backup
 

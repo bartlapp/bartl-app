@@ -41,6 +41,30 @@ test('composed placement and unique selected inputs remain explicit', () => {
   assert.doesNotMatch(reference, /30222/);
 });
 
+test('service DNS handoffs preserve reference TTL and derive the source from retained VM identity', () => {
+  assert.match(reference, /DNS_TTL=300/);
+  assert.match(reference, /base-k3s\/blob\/main\/README\.md#prepare-service-dns/);
+  const move = recovery.split('## Move a consumer hostname\n')[1].split('\n## ')[0];
+  assert.match(move, /base-k3s\/blob\/main\/README\.md#change-a-service-address/);
+  assert.doesNotMatch(move, /recordsUpdate|hostingde_request\(\)/);
+  const dir = mkdtempSync(join(tmpdir(), 'reference-dns-'));
+  try {
+    const values = join(dir, 'installation.json');
+    writeFileSync(values, JSON.stringify({
+      clusters:{'cluster-2':{nodes:{'retained-vm':{role:'server'}}}},
+      vms:{'retained-vm':{observed:{primaryIPv4:{address:'192.0.2.1'}}}},
+    }));
+    const script = `${blocks(move)[0]}
+printf '%s\\n' "$DNS_SOURCE_IPV4" "$DNS_IPV4" "$DNS_ZONE"`;
+    const result = spawnSync('bash', ['-c', `kubectl() { printf '%s' 192.0.2.2; }\n${script}`],
+      {encoding:'utf8',env:{PATH:process.env.PATH,VALUES:values,KUBE_CONTEXT:'fixture'}});
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, '192.0.2.1\n192.0.2.2\nacme.fke.systems\n');
+  } finally {
+    rmSync(dir, {recursive:true,force:true});
+  }
+});
+
 test('the full qualification case map preserves each selected case and its concrete evidence purpose', () => {
   const map = reference.split('## Selected test objectives\n')[1].split('\n## ')[0];
   for (const purpose of ['DNS-01 issuance and renewal', 'Source native/OIDC login and useful data',

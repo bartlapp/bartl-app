@@ -31,6 +31,8 @@ Use the storage capacity values in the owning package procedures. All three appl
 | Source HTTPS routes   | Restic to A's ingress; Keycloak, Paperless and Forgejo to B's ingress                                                        |
 | Forgejo SSH admission | Verified workstation/administrator IPv4 `/32` only, at Forgejo's declared hostname/port; separate from VM SSH administration |
 
+In each package's workstation shell, set `DNS_ZONE=acme.fke.systems` and `DNS_TTL=300` before its linked [initial service-DNS procedure](https://github.com/bartlapp/base-k3s/blob/main/README.md#prepare-service-dns). Supply the separate authorized operator credential as `HOSTINGDE_OPERATOR_API_KEY`; never use the certificate-runtime key. Existing matching records retain their actual TTL.
+
 ## Test TLS profile
 
 Use [Base DNS-01 issuance](https://github.com/bartlapp/base-k3s/blob/main/docs/k3s.md#prepare-dns-01-issuance) with `ACME_SERVER=https://acme-staging-v02.api.letsencrypt.org/directory` and `DNS_SUFFIX=acme.fke.systems`.
