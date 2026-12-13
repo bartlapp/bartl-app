@@ -108,7 +108,7 @@ function validateReferences(record, errors) {
     // All file paths use ASCII; casefold conservatively for portable custody.
     if (name.startsWith('file:')) name = name.toLowerCase();
     if (name.startsWith('file:') && /(^|\/)(installation\.yaml|\.envrc|\.git|\.gitignore|readme\.md|agents\.md)(\/|$)/.test(name.slice(5))) fail(path, 'Generated files must not replace retained inventory, selectors, Git policy or documentation');
-    if (name === 'file:ssh.config' || name.startsWith('file:ssh.config/')) fail(path, 'ssh.config is reserved for the generated root includes');
+    if (/^file:(ssh\.config|known_hosts)(\/|$)/.test(name)) fail(path, 'ssh.config and known_hosts are reserved for installation SSH');
     for (const [other, previous] of destinations) {
       if (name.startsWith('file:') && other.startsWith('file:') && (name.startsWith(`${other}/`) || other.startsWith(`${name}/`))) fail(path, `File/directory destination conflicts with ${previous}`);
     }
@@ -128,7 +128,7 @@ function validateReferences(record, errors) {
     credential(input.credential, `${path}/credential`);
     if (input.destination?.file) {
       const file = input.destination.file;
-      if (file.endsWith('/') || /(^|\/)(installation\.yaml|\.envrc|\.git|\.gitignore|readme\.md|agents\.md|ssh\.config)(\/|$)/i.test(file)) fail(`${path}/destination/file`, 'Protected input must not overwrite retained control files or native access configuration');
+      if (file.endsWith('/') || /(^|\/)(installation\.yaml|\.envrc|\.git|\.gitignore|readme\.md|agents\.md|ssh\.config|known_hosts)(\/|$)/i.test(file)) fail(`${path}/destination/file`, 'Protected input must not overwrite retained control files or native access configuration');
       reserve(`file:${file}`, `${path}/destination`);
     }
     if (input.destination?.environment) {
@@ -140,20 +140,15 @@ function validateReferences(record, errors) {
     if (canonical && Object.keys(canonical).length === Object.keys(input.credential).length &&
         Object.entries(canonical).every(([key, value]) => input.credential[key] === value)) fail(`${path}/credential`, 'Use the existing provider or cluster credential reference rather than duplicating it');
   }
-  const aliases = new Set(), configs = new Set();
-  for (const [id, identity] of Object.entries(record.sshAccess?.identities ?? {})) reserve(`file:${identity.publicKeyFile}`, pointer('sshAccess', 'identities', id));
+  const aliases = new Set();
   for (const [id, endpoint] of Object.entries(record.sshAccess?.endpoints ?? {})) {
     const path = pointer('sshAccess', 'endpoints', id);
     ownerReference(endpoint.owner, `${path}/owner`);
     if (!['provider', 'vm'].includes(endpoint.owner.kind)) fail(`${path}/owner`, 'SSH endpoint owner must be provider or VM');
-    if (!has(record.sshAccess.identities, endpoint.identity)) fail(`${path}/identity`, 'Unknown SSH identity');
     for (const alias of endpoint.aliases) {
       if (aliases.has(alias)) fail(`${path}/aliases`, `Ambiguous SSH alias ${alias}`);
       aliases.add(alias);
     }
-    if (endpoint.configFile === 'ssh.config') fail(`${path}/configFile`, 'ssh.config is reserved for the generated root includes');
-    if (!configs.has(endpoint.configFile)) reserve(`file:${endpoint.configFile}`, `${path}/configFile`);
-    configs.add(endpoint.configFile);
   }
   for (const [id, selection] of Object.entries(record.tls ?? {})) {
     const path = pointer('tls', id), webhook = selection.webhook;
@@ -196,6 +191,12 @@ function validateReferences(record, errors) {
   if (record.dns?.provider) providerType(record.dns.provider, 'hostingde', '/dns/provider');
   for (const [providerId, provider] of Object.entries(record.providers ?? {})) {
     credential(provider.credentials, pointer('providers', providerId, 'credentials'));
+    if (provider.type === 'proxmox' && provider.credentials.file === 'ssh.config' &&
+        !Object.values(record.sshAccess?.endpoints ?? {}).some(endpoint =>
+          endpoint.owner.kind === 'provider' && endpoint.owner.id === providerId &&
+          endpoint.aliases.includes(provider.scope.sshHost))) {
+      fail(pointer('providers', providerId, 'credentials', 'file'), 'Root SSH config requires the selected provider endpoint and alias');
+    }
   }
   for (const [networkId, network] of Object.entries(record.networks ?? {})) {
     resourceProvider('network', networkId, network);

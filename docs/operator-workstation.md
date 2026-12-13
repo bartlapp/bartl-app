@@ -2,7 +2,7 @@
 
 ## Daily operation
 
-In an ordinary Bash terminal on a prepared workstation, enter the installation's actual directory. Review selectors before first `direnv allow` and before approving changes:
+In an ordinary Bash terminal on a prepared workstation, enter the installation's actual directory. Review direnv context files (`.envrc`) before first `direnv allow` and before approving changes:
 
 ```bash
 cd /actual/path/to/customer-installation
@@ -83,9 +83,9 @@ Enter the service's retained deployment directory in direnv-hooked Bash:
 cd /actual/path/to/customer-installation/clusters/cluster-1/applications/service
 ```
 
-Use the retained directory; replacements have their own `applications/<instance>/deployments/<deployment>` directory. Review the selector before first `direnv allow`. At the next prompt, activation selects the recorded target and shows its exact-version instructions. Follow them for status, stop/start, capture, configuration, recovery or removal.
+Use the retained directory; replacements have their own `applications/<instance>/deployments/<deployment>` directory. Review the deployment context file before first `direnv allow`. At the next prompt, activation selects the recorded target and shows its exact-version instructions. Follow them for status, stop/start, capture, configuration, recovery or removal.
 
-Package commands use the retained explicit context, namespace and release independently of daily `kubectx`/`kubens` selection. Rebuild missing selectors through Base's [reconstruction procedure](https://github.com/bartlapp/base-k3s/blob/main/README.md#reconstruct-working-selectors).
+Package commands use the retained explicit context, namespace and release independently of daily `kubectx`/`kubens` selection. Rebuild missing context files through Base's [reconstruction procedure](https://github.com/bartlapp/base-k3s/blob/main/README.md#reconstruct-direnv-context-files).
 
 ## One-time workstation preparation
 
@@ -110,6 +110,7 @@ Install only the dependencies needed by the selected access path.
 | kubectl                                                  | Prepare access files and operate Kubernetes                           | Within one minor version of the target API server                                                              |
 | kubectx, kubens and fzf                                  | Select interactive Kubernetes context and namespace                   | For interactive public-profile access; native selectors with fuzzy selection                                   |
 | Helm                                                     | Install and operate application packages                              | Helm 4.x, minimum supported version 4.3.0; select 4.3.2 for new workstation installations                      |
+| [cmctl](https://cert-manager.io/docs/reference/cmctl/)   | Administer cert-manager and request certificate renewal               | For cert-manager administration and deliberate renewal tests, including the full ACME reference qualification  |
 | OpenSSL / LibreSSL                                       | Generate credentials and inspect certificates                         | `rand -hex`, `x509` and `crl2pkcs7`                                                                            |
 | hcloud                                                   | Hetzner project operations                                            | Only when creating or administering Hetzner resources                                                          |
 | curl and dig                                             | HTTPS client calls and DNS checks                                     | Common package procedures; DNS administration uses the selected provider's interface                           |
@@ -125,6 +126,8 @@ brew install bash direnv yq jq kubernetes-cli
 This command does not pin versions. Select [Helm 4.3.2](https://github.com/helm/helm/releases/tag/v4.3.2) and a [kubectl version compatible with the target cluster](https://kubernetes.io/docs/tasks/tools/) explicitly. macOS supplies SSH, curl, dig and LibreSSL. On Linux, use distribution packages where they meet the requirements, otherwise use official release binaries.
 
 For Git-backed operations, install Git (`brew install git`) and check `git --version`; for SSH connections, check `ssh -V`. For Hetzner resource operations, install `hcloud` (`brew install hcloud`). For a `pass` store, install `pass`, GnuPG and a usable pinentry (`brew install pass gnupg pinentry-mac` on macOS).
+
+For cert-manager administration and renewal tests, install `cmctl` once through the workstation's existing package management (`brew install cmctl` on Homebrew), then run the [client checks](#cert-manager-administration-and-renewal-tests). On a declaratively managed workstation, add it to that configuration rather than a separate Bartl tools directory. Ordinary automatic renewal is performed by cert-manager in the cluster and does not require this workstation client.
 
 For interactive public-profile access, install `kubectx` (which includes `kubens`) and `fzf` (`brew install kubectx fzf` on macOS). Configure the following once in the interactive Bash startup (`~/.bashrc`, also sourced by `~/.bash_profile` for login Bash). For pass-backed access, configure `GNUPGHOME` there to the actual authorized keyring selected below. The shell identifier must be initialized before the normal direnv hook:
 
@@ -223,7 +226,7 @@ Reuse unchanged, already verified keys for subsequent installations. Each instal
 
 ### Native installation SSH
 
-Base derives root `ssh.config` and public identities from recorded `sshAccess` bindings. Review the inventory, generated config, `Match exec` commands and referenced files before inclusion: OpenSSH configuration can execute outside direnv scope. Do not Include unchecked globs or optional environment variables (OpenSSH expands them even in inactive `Match`).
+Base derives one root `ssh.config` from recorded `sshAccess` endpoints, including installation-wide trust defaults before any cluster exists. Review the inventory, generated config, `Match exec` commands and referenced files before inclusion: OpenSSH configuration can execute outside direnv scope. Do not Include unchecked globs or optional environment variables (OpenSSH expands them even in inactive `Match`).
 
 Add the reviewed absolute installation path and alias fallback to `~/.ssh/config`, before generic `Host *` defaults (OpenSSH uses the first value):
 
@@ -236,17 +239,17 @@ Match originalhost c*n* exec "printf '%%s' '%n' | grep -Eq '^c[0-9]+n[0-9]+$'"
 Match all
 ```
 
-Keep your private key in your authorized agent (`ssh-add -l`). Base owns [alias generation and path rebinding](https://github.com/bartlapp/base-k3s/blob/main/README.md#native-ssh-and-public-trust) when moving workstation. The loader selects its reviewed config; without it `cNnM` aliases must fail closed. Other hostnames retain ordinary SSH behavior.
+Use your prepared authorized SSH agent and default client configuration (`ssh-add -l`). No default `IdentityFile` or `IdentitiesOnly` is imposed. Base owns [endpoint generation and path rebinding](https://github.com/bartlapp/base-k3s/blob/main/README.md#native-ssh-and-public-trust), including deliberately selected independent private-key access. The loader selects the reviewed root config with `BARTL_SSH_CONFIG`, without a cluster selection; this native Include applies equally to interactive `ssh` and SSH started by Git. It does not replace explicit Git SSH settings or command-line options. Without the selected config, `cNnM` aliases fail closed; other hostnames use ordinary workstation behavior.
 
 After entering the installation and waiting for direnv, inspect effective configuration before connecting:
 
 ```bash
 ssh -G c1n1 | grep -E '^(hostname|user|identityfile|userknownhostsfile|stricthostkeychecking|proxycommand) '
-env -u BARTL_SSH_CONFIG ssh -G c1n1 | grep -E '^(hostname|proxycommand) '
+env -u BARTL_SSH_CONFIG ssh -G c1n1 | grep -E '^(hostname|proxycommand|userknownhostsfile|stricthostkeychecking) '
 ssh c1n1
 ```
 
-Require the intended host/user/public identity, ordinary per-user known_hosts and `StrictHostKeyChecking ask`; the unselected check must show `installation-alias-unavailable.invalid` and `/usr/bin/false`. Stop on mismatch. For first contact, match the endpoint/resource with the intended target and accept its first presented key at the native prompt (TOFU); initial man-in-the-middle risk remains. A changed-key warning requires investigation before reconnecting. Establish first contact before batch checks. This applies to providers, VMs and application SSH such as Forgejo; trust remains in ordinary `~/.ssh/known_hosts`.
+Require the intended host/user, absolute `$WORK_DIR/known_hosts` and `StrictHostKeyChecking accept-new`; the unselected check must show `installation-alias-unavailable.invalid` and `/usr/bin/false` without installation trust defaults. Stop on mismatch. Before first contact, match the endpoint/resource with the intended target. The selected installation automatically retains the first presented key (TOFU); initial man-in-the-middle risk remains. Changed keys are rejected and require investigation, not a trust reset. Reload preserves this one installation trust file. Ignore `/ssh.config` and `/known_hosts` in installation Git; do not export or synchronize host keys. Explicit `-i`, `-F`, `-o` or Git `core.sshCommand` overrides remain available, including independent test-client procedures. Leaving the installation restores ordinary native behavior.
 
 ### Check the workstation
 
@@ -268,6 +271,18 @@ printf 'name: workstation-check\n' | yq -o=json '.' | jq -e '.name == "workstati
 Verify the displayed yq implementation and major version, Helm version and kubectl compatibility against the tool requirements.
 
 For interactive public-profile access, also check `command -v kubectx`, `command -v kubens` and `command -v fzf`, then perform [daily context selection and API checks](#daily-operation).
+
+#### cert-manager administration and renewal tests
+
+Before a qualification run that includes certificate renewal, or before using cert-manager's administrative CLI:
+
+```bash
+command -v cmctl || exit 1
+cmctl version --client
+cmctl renew --help
+```
+
+These checks do not contact a cluster or request renewal.
 
 #### Hetzner operations
 
