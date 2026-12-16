@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from 'node:assert/strict';
 import { existsSync, lstatSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { homedir, tmpdir } from 'node:os';
+import { dirname, join, relative, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -694,75 +694,145 @@ test('required operation bindings fail missing inputs before retrieval, without 
   assert.notEqual(run(`set -e\n${source}`, selected).status, 0);
 });
 
-test('native OpenSSH aliases select only the active installation and fail closed otherwise', t => {
+test('documented SSH adapter preserves native selection, overrides and offline Git precedence', t => {
   const path = temporary(t);
-  const installation = join(path, 'installation');
-  const alias = join(installation, 'ssh.config');
-  const configs = blocks('Native installation SSH', 'sshconfig');
-  const example = '/home/operator/bartl/acme/acme-installation';
-  // Model Base's scoped projection; the manual owns the native Include/fallback.
-  const generated = `Match originalhost c1n1 exec "test \\"$BARTL_SSH_CONFIG\\" = \\"${installation}/ssh.config\\""
-    HostName 192.0.2.10
+  const home = join(path, 'operator home');
+  const nativeBin = join(path, 'native bin');
+  const userConfig = join(path, 'user config');
+  const userDefaults = join(path, 'user defaults');
+  const observed = join(path, 'effective');
+  const argumentsFile = join(path, 'arguments');
+  const nativeSSH = run('type -P ssh').stdout.trim();
+  // User Include roots vary across native builds (passwd or HOME). Both paths
+  // reference only this controlled fixture, never the operator's real config.
+  mkdirSync(join(home, '.ssh'), { recursive: true });
+  const fallbacks = blocks('Native installation SSH', 'sshconfig');
+  assert.equal(fallbacks.length, 1, 'one complete documented global alias fallback');
+  put(userConfig, `${fallbacks[0]}Include "${relative(join(homedir(), '.ssh'), userDefaults)}" "${relative(join(home, '.ssh'), userDefaults)}"\n`);
+  put(userDefaults, 'Host *\n    ConnectTimeout 19\n    ServerAliveInterval 37\n    User common-user\n    ProxyCommand /usr/bin/false\n');
+  put(join(nativeBin, 'ssh'), `#!/bin/bash
+printf '%s\\n' "$@" > "$ARGUMENTS_FILE"
+"$REAL_SSH" -G -F "$USER_CONFIG" "$@" > "$OBSERVED"
+status=$?
+cat "$OBSERVED"
+if [ "\${PROBE_GIT:-}" = 1 ]; then exit 1; fi
+exit "$status"
+`);
+  success(spawnSync('chmod', ['+x', join(nativeBin, 'ssh')], { encoding: 'utf8' }));
+  const env = { ...process.env, HOME: home, PATH: `${nativeBin}:${process.env.PATH}`,
+    REAL_SSH: nativeSSH, USER_CONFIG: userConfig, OBSERVED: observed, ARGUMENTS_FILE: argumentsFile,
+    GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_SSH_VARIANT: 'ssh' };
+  for (const key of ['BARTL_SSH_CONFIG', 'GIT_SSH', 'GIT_SSH_COMMAND', 'GIT_CONFIG_COUNT']) delete env[key];
+  const install = snippet('Native installation SSH', 'native_ssh=$(type -P ssh)');
+  success(run(install, env));
+  const adapter = join(home, '.local/bin/ssh');
+  const body = readFileSync(adapter, 'utf8');
+  assert.match(body, /^#!\/usr\/bin\/env bash\nif \[ -n "\$\{BARTL_SSH_CONFIG:-\}" \]; then\n  exec .+ -F "\$BARTL_SSH_CONFIG" "\$@"\nelse\n  exec .+ "\$@"\nfi\n$/);
+  env.PATH = `${dirname(adapter)}:${env.PATH}`;
+  assert.notEqual(run(install, env).status, 0, 'reinstallation cannot capture the adapter');
+  assert.equal(readFileSync(adapter, 'utf8'), body);
+  const secondHome = join(path, 'second home');
+  assert.notEqual(run(install, { ...env, HOME: secondHome }).status, 0,
+    'an adapter found on PATH is not a native executable');
+  assert.equal(existsSync(join(secondHome, '.local/bin/ssh')), false);
+  const projection = (directory, address) => {
+    const config = join(directory, 'ssh.config');
+    put(config, `Host c1n1
+    HostName ${address}
     User debian
     ProxyCommand none
-Match all
-Match exec "test \\"$BARTL_SSH_CONFIG\\" = \\"${installation}/ssh.config\\""
+Match originalhost c*n* exec "printf '%%s' '%n' | grep -Eq '^c[0-9]+n[0-9]+$'"
+    HostName installation-alias-unavailable.invalid
+    ProxyCommand /usr/bin/false
+Host *
     StrictHostKeyChecking accept-new
-    UserKnownHostsFile "${installation}/known_hosts"
+    UserKnownHostsFile "${directory}/known_hosts"
 Match all
-`;
-  put(alias, generated);
-  const secondInstallation = join(path, 'second-installation');
-  const secondAlias = join(secondInstallation, 'ssh.config');
-  put(secondAlias, generated.replaceAll(installation, secondInstallation).replace('192.0.2.10', '192.0.2.20'));
-  const config = join(path, 'ssh.config');
-  put(config, `Include ${secondAlias}\n${configs[0].replaceAll(example, installation)}`);
-  const effective = (host, selected) => {
-    const env = { ...process.env };
-    delete env.BARTL_SSH_CONFIG;
-    if (selected !== undefined) env.BARTL_SSH_CONFIG = selected;
-    const result = spawnSync('ssh', ['-F', config, '-G', host], { env, encoding: 'utf8' });
+Include "${userConfig}"
+`);
+    return config;
+  };
+  const first = projection(join(path, 'installation one'), '192.0.2.10');
+  const second = projection(join(path, 'installation two'), '192.0.2.20');
+  const effective = (selected, host = 'c1n1', options = []) => {
+    const active = { ...env };
+    if (selected !== undefined) active.BARTL_SSH_CONFIG = selected;
+    const result = spawnSync(adapter, [...options, host], { env: active, encoding: 'utf8' });
     success(result);
     return result.stdout;
   };
-  const selected = effective('c1n1', alias);
+  const selected = effective(first);
   assert.match(selected, /^hostname 192\.0\.2\.10$/m);
   assert.match(selected, /^user debian$/m);
   assert.match(selected, /^stricthostkeychecking accept-new$/m);
-  assert.ok(selected.includes(`userknownhostsfile ${installation}/known_hosts`));
-  assert.match(selected, /^identitiesonly no$/m, 'agent/default identities remain usable');
-  assert.doesNotMatch(generated, /IdentityFile|IdentitiesOnly|HostKeyAlgorithms|BatchMode/);
+  assert.ok(selected.includes(`userknownhostsfile ${dirname(first)}/known_hosts`));
+  assert.match(selected, /^identitiesonly no$/m);
+  assert.match(selected, /^connecttimeout 19$/m, 'relative user Include still supplies common defaults');
+  assert.match(selected, /^serveraliveinterval 37$/m, 'Match all permits user defaults after alias blocks');
+  assert.doesNotMatch(readFileSync(first, 'utf8'), /IdentityFile|IdentitiesOnly|HostKeyAlgorithms|BatchMode/);
+  const denied = effective(first, 'c2n3');
+  assert.match(denied, /^hostname installation-alias-unavailable\.invalid$/m);
+  assert.match(denied, /^proxycommand \/usr\/bin\/false$/m);
   assert.doesNotMatch(selected, /^proxycommand \/usr\/bin\/false$/m);
-  for (const output of [effective('c1n1'), effective('c1n1', `${path}/other/ssh.config`), effective('c2n3', alias)]) {
-    assert.match(output, /^hostname installation-alias-unavailable\.invalid$/m);
-    assert.match(output, /^proxycommand \/usr\/bin\/false$/m);
+  const rejected = spawnSync(nativeSSH, ['-F', first, '-o', 'BatchMode=yes', 'c2n3'], {
+    env, encoding: 'utf8', timeout: 5000 });
+  assert.notEqual(rejected.status, 0, 'reserved aliases cannot connect');
+  assert.equal(rejected.error, undefined, 'deny is immediate, not a network timeout');
+  assert.match(effective(second), /^hostname 192\.0\.2\.20$/m);
+  assert.match(effective(first, 'git.example.invalid'), /^hostname git\.example\.invalid$/m);
+  assert.match(effective('', 'ordinary.example'), /^hostname ordinary\.example$/m);
+  assert.deepEqual(readFileSync(argumentsFile, 'utf8').trim().split('\n'), ['ordinary.example'],
+    'empty selection passes arguments unchanged');
+  assert.ok(!effective('', 'ordinary.example').includes(`${dirname(first)}/known_hosts`));
+  const unselected = spawnSync(adapter, ['ordinary.example'], { env, encoding: 'utf8' });
+  success(unselected);
+  assert.match(unselected.stdout, /^hostname ordinary\.example$/m, 'unset selection also runs native SSH unchanged');
+  for (const selection of ['', undefined]) {
+    const unavailable = effective(selection, 'c1n1');
+    assert.match(unavailable, /^hostname installation-alias-unavailable\.invalid$/m,
+      'documented user fallback rejects reserved aliases with empty or unset selection');
+    assert.match(unavailable, /^proxycommand \/usr\/bin\/false$/m);
+    assert.ok(!unavailable.includes(`${dirname(first)}/known_hosts`));
+    const ordinary = spawnSync(nativeSSH, ['-G', '-F', userConfig, 'ordinary.example'], { env, encoding: 'utf8' });
+    success(ordinary);
+    assert.equal(effective(selection, 'ordinary.example'), ordinary.stdout,
+      'ordinary hosts retain identical native user defaults without selection');
   }
-  assert.match(effective('ordinary.example'), /^hostname ordinary\.example$/m);
-  assert.ok(!effective('ordinary.example').includes(`${installation}/known_hosts`));
-  assert.ok(effective('ordinary.example', alias).includes(`${installation}/known_hosts`));
-  assert.match(effective('c1n1', secondAlias), /^hostname 192\.0\.2\.20$/m);
-  assert.ok(effective('ordinary.example', secondAlias).includes(`${secondInstallation}/known_hosts`));
-  assert.ok(!effective('ordinary.example', secondAlias).includes(`${installation}/known_hosts`));
-  // Git starts its own SSH process: no interactive alias/function can supply selection.
-  const nativeSSH = spawnSync('which', ['ssh'], { encoding: 'utf8' }).stdout.trim();
-  const probe = join(path, 'git-ssh-probe');
-  const observed = join(path, 'git-ssh-effective');
-  writeFileSync(probe, `#!/bin/bash
-"$NATIVE_SSH" -G -F "$TEST_CONFIG" "$@" > "$OBSERVED"
-exit 1
-`, { mode: 0o700 });
-  for (const active of [alias, secondAlias, '']) {
-    const env = { ...process.env, GIT_SSH: probe, GIT_SSH_VARIANT: 'ssh',
-      NATIVE_SSH: nativeSSH, TEST_CONFIG: config, OBSERVED: observed, BARTL_SSH_CONFIG: active };
-    delete env.GIT_SSH_COMMAND;
-    const git = spawnSync('git', ['ls-remote', 'ssh://git@git.example.invalid/reference.git'],
-      { env, encoding: 'utf8' });
-    assert.notEqual(git.status, 0, 'configuration-only probe never contacts a server');
+  const missing = join(path, 'missing config');
+  const failure = spawnSync(adapter, ['c1n1'], { env: { ...env, BARTL_SSH_CONFIG: missing }, encoding: 'utf8' });
+  assert.notEqual(failure.status, 0, 'missing selected config does not fall back');
+  assert.ok(failure.stderr.includes(missing));
+  for (const selection of [first, missing]) {
+    assert.match(effective(selection, 'c1n1', ['-F', second]), /^hostname 192\.0\.2\.20$/m,
+      'last explicit -F wins, even when the initially selected file is missing');
+  }
+  assert.match(effective(first, 'c1n1', ['-o', 'User=explicit']), /^user explicit$/m);
+  // Git starts its own executable through PATH, never an interactive function.
+  const gitEnv = { ...env, PROBE_GIT: '1', BARTL_SSH_CONFIG: first };
+  const probe = (settings, extra = {}) => {
+    rmSync(observed, { force: true });
+    const result = spawnSync('git', [...settings, 'ls-remote', 'ssh://git@git.example.invalid/reference.git'],
+      { cwd: path, env: { ...gitEnv, ...extra }, encoding: 'utf8' });
+    assert.notEqual(result.status, 0, 'configuration-only probe never contacts a server');
     const output = readFileSync(observed, 'utf8');
-    assert.equal(output.includes(`userknownhostsfile ${installation}/known_hosts`), active === alias);
-    assert.equal(output.includes('stricthostkeychecking accept-new'), active !== '');
-    assert.equal(output.includes(`userknownhostsfile ${secondInstallation}/known_hosts`), active === secondAlias);
-  }
+    assert.ok(output, result.stderr);
+    return output;
+  };
+  assert.ok(probe([]).includes(`userknownhostsfile ${dirname(first)}/known_hosts`));
+  assert.ok(probe([], { BARTL_SSH_CONFIG: second }).includes(`userknownhostsfile ${dirname(second)}/known_hosts`));
+  assert.doesNotMatch(probe([], { BARTL_SSH_CONFIG: '' }), /stricthostkeychecking accept-new/);
+  const explicitSSH = join(path, 'explicit ssh');
+  put(explicitSSH, '#!/bin/bash\n"$REAL_SSH" -G -F "$USER_CONFIG" -o User=git-ssh "$@" > "$OBSERVED"\nexit 1\n');
+  success(spawnSync('chmod', ['+x', explicitSSH], { encoding: 'utf8' }));
+  assert.match(probe([], { GIT_SSH: explicitSSH }), /^user git-ssh$/m, 'GIT_SSH bypasses the PATH adapter');
+  const core = 'ssh -o User=core-command';
+  assert.match(probe(['-c', `core.sshCommand=${core}`], { GIT_SSH: explicitSSH }), /^user core-command$/m,
+    'core.sshCommand outranks GIT_SSH and still resolves ssh on PATH');
+  assert.match(probe(['-c', `core.sshCommand=${core}`], {
+    GIT_SSH: explicitSSH, GIT_SSH_COMMAND: 'ssh -o User=environment-command',
+  }), /^user environment-command$/m, 'GIT_SSH_COMMAND outranks core.sshCommand');
+  assert.ok(probe(['-c', `core.sshCommand=ssh -F "${second}"`], { BARTL_SSH_CONFIG: missing })
+    .includes(`userknownhostsfile ${dirname(second)}/known_hosts`), 'explicit Git -F also overrides a missing selection');
 });
 
 test('Forgejo reference bootstraps ordinary SSH trust before batch checks without key exports', t => {

@@ -226,30 +226,69 @@ Reuse unchanged, already verified keys for subsequent installations. Each instal
 
 ### Native installation SSH
 
-Base derives one root `ssh.config` from recorded `sshAccess` endpoints, including installation-wide trust defaults before any cluster exists. Review the inventory, generated config, `Match exec` commands and referenced files before inclusion: OpenSSH configuration can execute outside direnv scope. Do not Include unchecked globs or optional environment variables (OpenSSH expands them even in inactive `Match`).
+Base derives one root `ssh.config` from recorded `sshAccess` endpoints, including installation-wide trust defaults before any cluster exists. Review the inventory, loader, generated config and referenced files before approving the installation's `.envrc`: OpenSSH configuration can execute commands.
 
-Add the reviewed absolute installation path and alias fallback to `~/.ssh/config`, before generic `Host *` defaults (OpenSSH uses the first value):
+On an unmanaged workstation, install this tiny executable once from Bash, **before** prepending its directory to `PATH`. It captures the current absolute native SSH executable; it refuses an existing destination or another Bartl adapter rather than capturing itself on reinstallation. A declaratively managed workstation should render the same conditional adapter with its platform-native SSH path instead.
+
+```bash
+(
+  set -euo pipefail
+  adapter="$HOME/.local/bin/ssh"
+  if [ -e "$adapter" ] || [ -L "$adapter" ]; then
+    printf 'SSH adapter destination already exists; inspect and retain it instead of reinstalling: %s\n' "$adapter" >&2
+    exit 1
+  fi
+  native_ssh=$(type -P ssh)
+  native_ssh="$(cd "$(dirname "$native_ssh")" && pwd -P)/$(basename "$native_ssh")"
+  test -x "$native_ssh"
+  if grep -Fq 'BARTL_SSH_CONFIG' "$native_ssh"; then
+    printf 'Select native OpenSSH on PATH before installing the adapter.\n' >&2
+    exit 1
+  fi
+  mkdir -p "$(dirname "$adapter")"
+  temporary=$(mktemp "$HOME/.local/bin/.ssh.XXXXXX")
+  trap 'rm -f -- "$temporary"' EXIT
+  printf '#!/usr/bin/env bash\nif [ -n "${BARTL_SSH_CONFIG:-}" ]; then\n  exec %q -F "$BARTL_SSH_CONFIG" "$@"\nelse\n  exec %q "$@"\nfi\n' \
+    "$native_ssh" "$native_ssh" > "$temporary"
+  chmod 755 "$temporary"
+  mv "$temporary" "$adapter"
+)
+```
+
+In the persistent Bash startup (`~/.bashrc`, also sourced by `~/.bash_profile` for login Bash), put this before the direnv hook, outside any installation `.envrc`. Git subprocesses inherit this `PATH`; no shell alias, function or Git-specific wrapper is needed:
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+For migration from the earlier setup, remove **all per-installation `Include` lines** from `~/.ssh/config` and any included user files before using the adapter. Otherwise the generated config's final user-config Include recurses. Preserve unrelated user settings, relative user Includes and the global Bartl alias fallback. For a fresh workstation, add the following fallback to `~/.ssh/config` before generic `Host *` defaults; it rejects reserved aliases when no installation is selected:
 
 ```sshconfig
-Include /home/operator/bartl/acme/acme-installation/ssh.config
-
 Match originalhost c*n* exec "printf '%%s' '%n' | grep -Eq '^c[0-9]+n[0-9]+$'"
     HostName installation-alias-unavailable.invalid
     ProxyCommand /usr/bin/false
 Match all
 ```
 
-Use your prepared authorized SSH agent and default client configuration (`ssh-add -l`). No default `IdentityFile` or `IdentitiesOnly` is imposed. Base owns [endpoint generation and path rebinding](https://github.com/bartlapp/base-k3s/blob/main/README.md#native-ssh-and-public-trust), including deliberately selected independent private-key access. The loader selects the reviewed root config with `BARTL_SSH_CONFIG`, without a cluster selection; this native Include applies equally to interactive `ssh` and SSH started by Git. It does not replace explicit Git SSH settings or command-line options. Without the selected config, `cNnM` aliases fail closed; other hostnames use ordinary workstation behavior.
+Start a new Bash after changing startup configuration, then check `type -P ssh` points to the installed adapter (or the managed equivalent).
+
+Use your prepared authorized SSH agent (`ssh-add -l`). No default `IdentityFile` or `IdentitiesOnly` is imposed. Base owns [endpoint generation and path rebinding](https://github.com/bartlapp/base-k3s/blob/main/README.md#native-ssh-and-public-trust), including deliberately selected independent private-key access. In the actual installation root, inspect `.envrc` and run `direnv allow` initially; wait for the next prompt. Successful generation selects its absolute config through `BARTL_SSH_CONFIG`, without selecting a cluster and independently of Kubernetes/pass access. Inventory changes trigger regeneration; an error clears the selection instead of retaining a previous installation.
+
+With a nonempty selection, the adapter executes native SSH with `-F "$BARTL_SSH_CONFIG"` before the original arguments. Known aliases bind to their recorded endpoint; unknown reserved `c<digits>n<digits>` aliases fail closed. All destinations receive installation trust defaults, followed by `Match all` and `Include ~/.ssh/config` for common user defaults. Relative Includes there retain OpenSSH's normal user-config semantics. OpenSSH's system `ssh_config` is intentionally **not loaded** under `-F`; place required common defaults in the user config. Without a selection, native SSH runs unchanged, including its ordinary user/system configuration and the global reserved-alias fallback; no installation endpoint or trust is selected.
+
+An unreadable or missing selected config is a native SSH error, not a fallback. Explicit command-line options remain authoritative: a later explicit `-F` wins even if the selected file is missing. Git's explicit `GIT_SSH`, `core.sshCommand` and `GIT_SSH_COMMAND` settings are preserved with native Git precedence; a setting that invokes `ssh` by name still uses `PATH`, while an absolute executable can bypass the adapter.
+
+The adapter selects only the executable named `ssh`. It does not wrap `scp`, `sftp` or an absolute native SSH invocation; pass `-F "$BARTL_SSH_CONFIG"` explicitly to those clients when installation access is intended.
 
 After entering the installation and waiting for direnv, inspect effective configuration before connecting:
 
 ```bash
 ssh -G c1n1 | grep -E '^(hostname|user|identityfile|userknownhostsfile|stricthostkeychecking|proxycommand) '
-env -u BARTL_SSH_CONFIG ssh -G c1n1 | grep -E '^(hostname|proxycommand|userknownhostsfile|stricthostkeychecking) '
+ssh -G c999999n999999 | grep -E '^(hostname|proxycommand) '
 ssh c1n1
 ```
 
-Require the intended host/user, absolute `$WORK_DIR/known_hosts` and `StrictHostKeyChecking accept-new`; the unselected check must show `installation-alias-unavailable.invalid` and `/usr/bin/false` without installation trust defaults. Stop on mismatch. Before first contact, match the endpoint/resource with the intended target. The selected installation automatically retains the first presented key (TOFU); initial man-in-the-middle risk remains. Changed keys are rejected and require investigation, not a trust reset. Reload preserves this one installation trust file. Ignore `/ssh.config` and `/known_hosts` in installation Git; do not export or synchronize host keys. Explicit `-i`, `-F`, `-o` or Git `core.sshCommand` overrides remain available, including independent test-client procedures. Leaving the installation restores ordinary native behavior.
+Require the intended host/user, absolute `$WORK_DIR/known_hosts` and `StrictHostKeyChecking accept-new`; the unknown reserved alias must show `installation-alias-unavailable.invalid` and `/usr/bin/false`. Stop on mismatch. Before first contact, match the endpoint/resource with the intended target. The selected installation automatically retains the first presented key (TOFU); initial man-in-the-middle risk remains. Changed keys are rejected and require investigation, not a trust reset. Reload preserves this one installation trust file. Ignore `/ssh.config` and `/known_hosts` in installation Git; do not export or synchronize host keys. Leaving installation scope restores the prior selection through direnv.
 
 ### Check the workstation
 

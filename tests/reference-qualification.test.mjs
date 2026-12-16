@@ -56,7 +56,7 @@ test('service DNS handoffs preserve reference TTL and derive the source from ret
     }));
     const script = `${blocks(move)[0]}
 printf '%s\\n' "$DNS_SOURCE_IPV4" "$DNS_IPV4" "$DNS_ZONE"`;
-    const result = spawnSync('bash', ['-c', `kubectl() { printf '%s' 192.0.2.2; }\n${script}`],
+    const result = spawnSync('bash', ['--noprofile', '--norc', '-c', `kubectl() { printf '%s' 192.0.2.2; }\n${script}`],
       {encoding:'utf8',env:{PATH:process.env.PATH,VALUES:values,KUBE_CONTEXT:'fixture'}});
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout, '192.0.2.1\n192.0.2.2\nacme.fke.systems\n');
