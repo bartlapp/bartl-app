@@ -149,7 +149,7 @@ The creation response below supplies canonical `owner.login`. After creation rea
 
 Use K3s ServiceLB for the package's default SSH Service through Forgejo's [DNS, TLS and SSH exposure](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#dns-tls-and-ssh-exposure). Its host port must be free. After installation, verify serving endpoints and resolution of the declared SSH hostname to B's public node address from the workstation. Admit **only the verified workstation/administrator public IPv4 `/32`** to the declared Git SSH port through the provider firewall; preserve the existing HTTP/HTTPS and VM administration rules.
 
-The first SSH check below deliberately runs interactively. Match `$FORGEJO_SSH_HOST:$FORGEJO_SSH_PORT` with the retained source declaration, then accept the first presented host key using the [Operator manual's global TOFU procedure](../operator-workstation.md#native-installation-ssh). The workstation stores trust only in its operator's normal `~/.ssh/known_hosts`; subsequent Git checks use batch mode and refuse unknown or changed keys. Do not copy host-key or known_hosts files into the test directory.
+The first SSH check below deliberately runs interactively. Match `$FORGEJO_SSH_HOST:$FORGEJO_SSH_PORT` with the retained source declaration, then accept the first presented host key using the [Operator manual's prepared SSH policy](../operator-workstation.md#native-installation-ssh). The dedicated test terminal remains in the installation's direnv scope, so the selected installation-root SSH configuration stores trust in `$WORK_DIR/known_hosts`, including for these Git destinations. Subsequent Git checks use batch mode and refuse unknown or changed keys. Do not export or copy host keys or known_hosts trust into the fixture directory.
 
 ```bash
 test ! -e repository.json
@@ -259,7 +259,7 @@ forgejo_api "$FORGEJO_URL/api/v1/repos/$FORGEJO_OWNER/reference/releases/tags/v1
   jq -e '.name=="Reference release"'
 ```
 
-Use the workstation's previously accepted ordinary known_hosts entry; do not accept a new key after recovery. The SSH clone below must authenticate the preserved Forgejo server identity without a prompt or any exported host-key comparison file.
+Use the previously accepted entry in the selected installation's `$WORK_DIR/known_hosts`; do not accept a new key after recovery. The SSH clone below must authenticate the preserved Forgejo server identity without a prompt or any exported host-key comparison file.
 
 ```bash
 GIT_LFS_SKIP_SMUDGE=1 git clone \

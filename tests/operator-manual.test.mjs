@@ -835,12 +835,15 @@ Include "${userConfig}"
     .includes(`userknownhostsfile ${dirname(second)}/known_hosts`), 'explicit Git -F also overrides a missing selection');
 });
 
-test('Forgejo reference bootstraps ordinary SSH trust before batch checks without key exports', t => {
+test('Forgejo reference bootstraps selected installation SSH trust before batch checks without key exports', t => {
   const verification = readFileSync(join(root, 'docs/reference-installation/verification.md'), 'utf8');
-  assert.match(verification, /Operator manual's global TOFU procedure/);
+  assert.match(verification, /\[Operator manual's prepared SSH policy\]\(\.\.\/operator-workstation\.md#native-installation-ssh\)/);
+  assert.match(verification, /selected installation-root SSH configuration stores trust in `\$WORK_DIR\/known_hosts`/);
+  assert.doesNotMatch(verification, /global TOFU|normal `~\/\.ssh\/known_hosts`/);
   assert.match(verification, /accept the first presented host key/);
   assert.doesNotMatch(verification, /cat \/data\/data\/ssh\/forgejo\.ed25519\.pub|authenticated cluster observation/);
   assert.doesNotMatch(verification, /UserKnownHostsFile|forgejo-host-key\.pub|host-key\.pub|> known_hosts/);
+  assert.doesNotMatch(verification, /^\s*(?:export|cp)\b[^\n]*known_hosts/m);
   assert.match(verification, /BatchMode=yes -o StrictHostKeyChecking=yes/);
   const bootstrap = verification.match(/env -u GIT_SSH_COMMAND git -c core\.sshCommand=.*\\\n  ls-remote .*$/m)?.[0];
   assert.ok(bootstrap);
