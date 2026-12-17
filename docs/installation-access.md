@@ -14,7 +14,7 @@ For local Git/pass operation, retain the installation and its encrypted `pass` s
 
 After an input-producing operation, review the changes against the [installation-input contract](how-to-bartlize.md#installation-inputs). Commit only required inputs recorded in their canonical fields, their referenced encrypted entries, and required changes to reviewed delivery code or repository metadata. Retain resource observations only when they become inputs to a later operation. Native responses, working copies and progress notes are not additional configuration. Native `pass` operations may already commit store changes; verify both repositories contain the intended committed inputs without plaintext credentials, private keys or disposable working files. Publishing or synchronizing either repository requires separate authorization.
 
-Check retained commits and decryption through [fresh local retrieval](#retrieve-local-repositories). Custody and backup must satisfy the agreed failure and data-loss boundary; another directory or Git history on the same host is not an independent backup.
+At handover, verify both repositories through [repository retrieval](#retrieve-installation-repositories), using the agreed local or remote source. Custody and backup must satisfy the agreed failure and data-loss boundary; another directory or Git history on the same host is not an independent backup.
 
 ### Optional pass-backed public profiles
 
@@ -415,7 +415,7 @@ Handover supplies sources, branches, full expected revisions, approved recipient
 
 ### Retrieve local repositories
 
-Select the supplied absolute `INSTALLATION_SOURCE`/`SECRETS_SOURCE`, explicit `INSTALLATION_BRANCH`/`SECRETS_BRANCH`, and an absent absolute destination `WORK_DIR`. Sources need complete committed inputs, not remotes or `repositoryLocations`. When checking newly retained changes instead of a handover, capture source revisions and recipients before retrieval:
+Select the supplied absolute `INSTALLATION_SOURCE`/`SECRETS_SOURCE`, explicit `INSTALLATION_BRANCH`/`SECRETS_BRANCH`, and an absent absolute destination `WORK_DIR`. Sources need complete committed inputs, not remotes or `repositoryLocations`. When preparing a local handover, capture source revisions and recipients before retrieval:
 
 ```bash
 set -euo pipefail

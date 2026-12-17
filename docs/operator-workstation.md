@@ -261,7 +261,7 @@ In the persistent Bash startup (`~/.bashrc`, also sourced by `~/.bash_profile` f
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
-For migration from the earlier setup, remove **all per-installation `Include` lines** from `~/.ssh/config` and any included user files before using the adapter. Otherwise the generated config's final user-config Include recurses. Preserve unrelated user settings, relative user Includes and the global Bartl alias fallback. For a fresh workstation, add the following fallback to `~/.ssh/config` before generic `Host *` defaults; it rejects reserved aliases when no installation is selected:
+Do not include installation configs from `~/.ssh/config` or its included files: the selected installation config already includes user defaults, so a reverse Include recurses. Preserve unrelated user settings and relative user Includes. Add the following fallback once to `~/.ssh/config` before generic `Host *` defaults; it rejects reserved aliases when no installation is selected:
 
 ```sshconfig
 Match originalhost c*n* exec "printf '%%s' '%n' | grep -Eq '^c[0-9]+n[0-9]+$'"
