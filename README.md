@@ -18,7 +18,7 @@ For development, start with the contract and implementation guide, then the rele
 
 ## Validate an installation record
 
-Use matching retained schema and procedure revisions. Prepare this checkout once with the Node version in `.nvmrc` and its locked dependencies:
+Use matching retained schema and procedure revisions. Prepare this checkout once with Node.js satisfying the supported `engines.node` range in [package.json](package.json) and its locked dependencies. An already installed supported patch version suffices; `.nvmrc` is the reproducible development/CI pin, not an exact-patch prerequisite for the offline validator:
 
 ```sh
 npm ci

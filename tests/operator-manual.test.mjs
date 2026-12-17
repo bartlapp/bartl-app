@@ -13,6 +13,18 @@ const manualPath = join(root, 'docs/operator-workstation.md');
 const manual = readFileSync(manualPath, 'utf8');
 const accessPath = join(root, 'docs/installation-access.md');
 const access = readFileSync(accessPath, 'utf8');
+
+test('offline validator prerequisites use the package engine owner rather than an exact development patch', () => {
+  const readme = readFileSync(join(root, 'README.md'), 'utf8');
+  const validator = readme.split('## Validate an installation record')[1].split('\n## ')[0];
+  assert.match(validator, /\[package\.json\]\(package\.json\)/);
+  assert.match(validator, /engines\.node/);
+  assert.match(validator, /already installed supported patch version suffices/);
+  const nodeRow = manual.split('\n').find(line => line.includes('| Node.js and npm'));
+  assert.match(nodeRow, /\[package\.json\]\(\.\.\/package\.json\)/);
+  assert.match(nodeRow, /engines\.node/);
+  assert.match(nodeRow, /not the exact development\/CI/);
+});
 const procedures = `${manual}\n${access}`;
 const section = heading => {
   // Preserve offsets but do not mistake shell comments for Markdown headings.
