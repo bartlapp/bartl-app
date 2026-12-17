@@ -336,9 +336,65 @@ paperless_api() {
   local actor=$1
   shift
   printf 'header = "Authorization: Token %s"\n' "$(cat "$PAPERLESS_CLIENT/tokens/$actor")" |
-    curl --config - --fail-with-body --silent --show-error "$@"
+    curl --config - --header 'Accept: application/json; version=10' \
+      --fail-with-body --silent --show-error "$@"
+}
+paperless_prove_consumed() {
+  local phase=$1 title=$2 query=$3 task id owner observation deadline remaining attempt=0 rc
+  task=$(jq -er 'select(type=="string" and length>0)' "$phase-task.json")
+  paperless_api admin --get --data-urlencode "task_id=$task" \
+    "$PAPERLESS_URL/api/tasks/" > "$phase-task-settled.json"
+  id=$(jq -er --arg task "$task" '
+    select(.count==1 and .next==null and (.results|type)=="array" and (.results|length)==1) |
+    .results[0] | select(.task_id==$task and .status=="success") |
+    .result_data.document_id | select(type=="number" and .>0 and floor==.)' "$phase-task-settled.json")
+  owner=$(jq -er '.results[0].owner | select(type=="number" and .>0 and floor==.)' "$phase-task-settled.json")
+  paperless_api admin "$PAPERLESS_URL/api/documents/$id/?full_perms=true" > "$phase-direct.json"
+  jq -e --argjson id "$id" --argjson owner "$owner" --arg title "$title" --arg query "$query" '
+    .id==$id and .owner==$owner and .title==$title and
+    (.content|type)=="string" and (.content|contains($query))' "$phase-direct.json"
+  paperless_api admin "$PAPERLESS_URL/api/documents/$id/download/?original=true" > "$phase-readback.pdf"
+  cmp "$phase.pdf" "$phase-readback.pdf"
+  printf '%s\n' "$id" > "$phase-id"
+  cp "$phase-direct.json" "$phase-document.json"
+  shasum -a 256 "$phase.pdf" > "$phase.sha256"
+  observation=$(mktemp -d "$PAPERLESS_CLIENT/$phase-search-observation.XXXXXX")
+  deadline=$((SECONDS + 600))
+  while :; do
+    remaining=$((deadline - SECONDS))
+    if (( remaining <= 0 )); then
+      printf 'Search qualification deadline exceeded; evidence: %s\n' "$observation" >&2
+      return 1
+    fi
+    attempt=$((attempt + 1))
+    date -u '+%Y-%m-%dT%H:%M:%SZ' > "$observation/$attempt.timestamp"
+    : > "$observation/$attempt.body"
+    rc=0
+    paperless_api admin --max-time "$remaining" --get --data-urlencode "query=$query" \
+      -o "$observation/$attempt.body" -w '%{http_code}' \
+      "$PAPERLESS_URL/api/documents/" > "$observation/$attempt.http" \
+      2> "$observation/$attempt.stderr" || rc=$?
+    printf '%s\n' "$rc" > "$observation/$attempt.exit"
+    test "$rc" = 0
+    test "$(cat "$observation/$attempt.http")" = 200
+    jq -e --slurpfile expected "$phase-direct.json" '
+      type=="object" and (.count|type)=="number" and .next==null and
+      (.results|type)=="array" and .count==(.results|length) and
+      all(.results[]; {id,title,content,owner} ==
+        ($expected[0]|{id,title,content,owner})) and .count<=1' "$observation/$attempt.body"
+    if jq -e '.count==1' "$observation/$attempt.body" > /dev/null; then
+      test "$SECONDS" -le "$deadline"
+      cp "$observation/$attempt.body" "$phase-search.json"
+      return 0
+    fi
+    remaining=$((deadline - SECONDS))
+    (( remaining > 0 )) || continue
+    if (( remaining > 5 )); then sleep 5; else sleep "$remaining"; fi
+  done
 }
 ```
+
+Search observation has a finite **600-second qualification budget**, starting after direct document/byte verification; this is not a runtime SLA or a service configuration. Each attempt retains its UTC timestamp, HTTP code, raw body, curl exit code and stderr in a new protected `*-search-observation.*` directory. Only a valid HTTP 200 response missing the expected document permits another read, with each request bounded by the remaining budget. Invalid JSON/schema, HTTP/transport failure, an unexpected identity, title, content or owner, and deadline exhaustion stop the proof with evidence retained. Do not re-upload, reindex, restart or regenerate tokens to make it pass. Keep the existing input files and all receipts until the dependent readback and authorized cleanup are complete.
 
 ### Create Paperless documents
 
@@ -374,13 +430,13 @@ TASK_ID=$(jq -er 'select(type=="string")' baseline-task.json)
 paperless_api admin --get --data-urlencode "task_id=$TASK_ID" "$PAPERLESS_URL/api/tasks/"
 ```
 
-Wait for successful consumption in the native task result/browser before continuing; an accepted upload is not a processed document. Diagnose a failed task rather than re-uploading it. Once settled, query the library and grant the selected reader access:
+Wait for successful consumption in the native task result/browser before continuing; an accepted upload is not a processed document. Diagnose a failed task rather than re-uploading it. The read-only helper retains the settled native receipt and derives the document ID only from its matching successful task, then verifies direct metadata, content, owner and original bytes before observing independent search visibility. It uses the [v3.3.1 task serializer](https://github.com/paperless-ngx/paperless-ngx/blob/c4d1b0c7325ea8782d87c64b6738ac39d313df2e/src/documents/serialisers.py) and [paginated v10 task endpoint](https://github.com/paperless-ngx/paperless-ngx/blob/c4d1b0c7325ea8782d87c64b6738ac39d313df2e/src/documents/views.py), with lowercase `success` and `result_data.document_id`.
 
 ```bash
-paperless_api admin --get --data-urlencode 'query=BARTLBASELINE' \
-  "$PAPERLESS_URL/api/documents/" > baseline-search.json
-DOC_ID=$(jq -er '.results | map(select(.title=="Synthetic Baseline")) |
-  if length==1 then .[0].id else error("Expected one processed baseline") end' baseline-search.json)
+set -euo pipefail
+set +x
+paperless_prove_consumed baseline 'Synthetic Baseline' BARTLBASELINE
+DOC_ID=$(cat baseline-id)
 paperless_api admin "$PAPERLESS_URL/api/users/?page_size=1000" > users.json
 READER_ID=$(jq -er --arg name "$PAPERLESS_READER" '.results |
   map(select(.username==$name)) |
@@ -472,16 +528,13 @@ TASK_ID=$(jq -er 'select(type=="string")' recovered-task.json)
 paperless_api admin --get --data-urlencode "task_id=$TASK_ID" "$PAPERLESS_URL/api/tasks/"
 ```
 
-Wait for native consumption to complete, then verify new content and bytes:
+Wait for native consumption to complete, then verify new content and bytes with the same read-only proof:
 
 ```bash
-paperless_api admin --get --data-urlencode 'query=BARTLRECOVERED' "$PAPERLESS_URL/api/documents/" |
-  jq -e '.results | map(select(.title=="Synthetic Recovered")) |
-    if length==1 then .[0] else error("Expected one recovered write") end' > recovered-document.json
-NEW_ID=$(jq -er .id recovered-document.json)
-paperless_api admin "$PAPERLESS_URL/api/documents/$NEW_ID/download/?original=true" > recovered-readback.pdf
-cmp recovered.pdf recovered-readback.pdf
-shasum -a 256 recovered.pdf > recovered.sha256
+set -euo pipefail
+set +x
+paperless_prove_consumed recovered 'Synthetic Recovered' BARTLRECOVERED
+NEW_ID=$(cat recovered-id)
 ```
 
 Return to the package terminal and let the recovery coordinator request the subsequent capture. Keep ordinary access closed until its independent backup-readback check passes.

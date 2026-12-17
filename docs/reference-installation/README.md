@@ -23,7 +23,7 @@ Each cluster is single-node K3s on Debian 13 amd64, hosted at Hetzner in `hel1`.
 | [Paperless](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#select-cluster-access-and-obtain-the-release) | B       | `paperless`                                   | `paperless` / `paperless`    | Keycloak OIDC; composed Restic repository `paperless`                      |
 | [Forgejo](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#supported-profile-and-release)                    | B       | `forgejo`                                     | `forgejo` / `forgejo`        | Keycloak OIDC; composed Restic repository `forgejo`                        |
 
-Use the storage capacity values in the owning package procedures. All three applications use `backup.schedule="*/5 * * * *"` and `backup.timeZone=Europe/Berlin`.
+Use the storage capacity values in the owning package procedures. All three applications use `backup.schedule="*/5 * * * *"` and `backup.timeZone=Europe/Berlin` for this qualification. Paperless captures intentionally stop the whole application HTTP service, not just intake; Forgejo's stopped-copy captures interrupt HTTP and Git service. Keycloak uses an online database dump without an intentional service stop. The five-minute qualification interval therefore deliberately repeats Paperless and Forgejo service interruptions; it is not an availability or runtime scheduling recommendation.
 
 | Network input         | Selection                                                                                                                    |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------- |

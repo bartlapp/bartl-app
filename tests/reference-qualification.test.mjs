@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -12,6 +12,122 @@ const verification = read('verification');
 const recovery = read('recovery');
 const chapters = { README: reference, verification, recovery };
 const blocks = text => [...text.matchAll(/```bash\n([\s\S]*?)```/g)].map(match => match[1]);
+
+test('literal Paperless proof distinguishes consumed documents from independent index visibility', () => {
+  const setup = blocks(verification).find(script => script.includes('paperless_prove_consumed()'));
+  assert.match(setup, /Accept: application\/json; version=10/);
+  const proofCalls = blocks(verification).filter(script => /^paperless_prove_consumed (baseline|recovered) /m.test(script));
+  assert.equal(proofCalls.length, 2);
+  for (const phase of ['baseline', 'recovered']) {
+    const title = phase === 'baseline' ? 'Synthetic Baseline' : 'Synthetic Recovered';
+    const document = {id: 42, title, content: `BARTL${phase.toUpperCase()} synthetic document`, owner: 7};
+    const successTask = {count: 1, next: null, results: [{task_id: 'upload-uuid', status: 'success',
+      owner: 7, result_data: {document_id: 42}}]};
+    const scenarios = ['immediate', 'delayed', 'deadline', 'malformed', 'schema', 'http', 'http-zero-exit', 'transport', 'transport-empty',
+      'wrong-task', 'failed-task', 'pending-task', 'string-id', 'zero-id', 'fractional-id',
+      'array-task', 'wrong-direct', 'wrong-title', 'wrong-owner', 'wrong-bytes', 'wrong-search'];
+    for (const scenario of scenarios) {
+      const fixture = mkdtempSync(join(tmpdir(), 'paperless-proof-'));
+      const dir = join(fixture, 'paperless');
+      mkdirSync(dir);
+      try {
+        mkdirSync(join(dir, 'tokens'));
+        writeFileSync(join(dir, 'tokens/admin'), 'synthetic');
+        writeFileSync(join(dir, `${phase}-task.json`), '"upload-uuid"');
+        writeFileSync(join(dir, `${phase}.pdf`), 'original bytes');
+        const task = structuredClone(successTask);
+        if (scenario === 'wrong-task') task.results[0].task_id = 'another-task';
+        if (scenario === 'failed-task') task.results[0].status = 'failure';
+        if (scenario === 'pending-task') task.results[0].status = 'pending';
+        if (scenario === 'string-id') task.results[0].result_data.document_id = '42';
+        if (scenario === 'zero-id') task.results[0].result_data.document_id = 0;
+        if (scenario === 'fractional-id') task.results[0].result_data.document_id = 1.5;
+        writeFileSync(join(dir, 'task-response'), JSON.stringify(scenario === 'array-task' ? task.results : task));
+        const direct = {...document};
+        if (scenario === 'wrong-direct') direct.id = 99;
+        if (scenario === 'wrong-title') direct.title = 'Other title';
+        if (scenario === 'wrong-owner') direct.owner = 99;
+        writeFileSync(join(dir, 'direct-response'), JSON.stringify(direct));
+        writeFileSync(join(dir, 'search-present'), JSON.stringify({count: 1, next: null,
+          results: [{...document, id: scenario === 'wrong-search' ? 99 : 42}]}));
+        writeFileSync(join(dir, 'search-absent'), '{"count":0,"next":null,"results":[]}');
+        writeFileSync(join(dir, 'calls'), '');
+        const harness = `
+curl() {
+  local output= url= arg
+  for arg in "$@"; do printf '%s\\n' "$arg" >> calls; done
+  while (( $# )); do
+    case "$1" in
+      -o) output=$2; shift 2 ;;
+      --max-time) printf '%s\\n' "$2" >> timeouts; shift 2 ;;
+      *) url=$1; shift ;;
+    esac
+  done
+  cat > /dev/null
+  case "$url" in
+    */api/tasks/) cat task-response ;;
+    *full_perms=true) cat direct-response ;;
+    *original=true) if test "$SCENARIO" = wrong-bytes; then printf wrong; else printf 'original bytes'; fi ;;
+    */api/documents/)
+      local count=0
+      test ! -f searches || count=$(cat searches)
+      count=$((count+1)); printf '%s' "$count" > searches
+      case "$SCENARIO" in
+        deadline) cp search-absent "$output" ;;
+        delayed) if test "$count" = 1; then cp search-absent "$output"; else cp search-present "$output"; fi ;;
+        malformed) printf '{broken' > "$output" ;;
+        schema) printf '{"results":[]}' > "$output" ;;
+        http-zero-exit) printf 'unexpected redirect' > "$output"; printf 302; return 0 ;;
+        http) printf 'upstream failed' > "$output"; printf 502; return 22 ;;
+        transport) printf 'partial body' > "$output"; printf 000; return 28 ;;
+        transport-empty) printf 000; return 28 ;;
+        *) cp search-present "$output" ;;
+      esac
+      printf 200 ;;
+    *) return 99 ;;
+  esac
+}
+sleep() { SECONDS=$((SECONDS + 300)); }
+date() { printf '2026-12-17T00:00:00Z\\n'; }
+SECONDS=0
+${setup}
+${proofCalls.find(script => script.includes(`paperless_prove_consumed ${phase} `)).split('\n').find(line => line.startsWith('paperless_prove_consumed '))}
+`;
+        const result = spawnSync('bash', ['-c', harness], {encoding: 'utf8',
+          env: {...process.env, REFERENCE_DIR: join(dir, '..'), PAPERLESS_HOST: 'unused.invalid', SCENARIO: scenario},
+          cwd: dir});
+        assert.equal(result.status === 0, ['immediate', 'delayed'].includes(scenario), `${phase}/${scenario}: ${result.stderr}`);
+        const calls = readFileSync(join(dir, 'calls'), 'utf8');
+        assert.doesNotMatch(calls, /post_document|--request|PATCH|POST|reindex/);
+        const observations = readdirSync(dir).filter(name => name.includes('-search-observation.'));
+        if (['immediate', 'delayed', 'deadline', 'malformed', 'schema', 'http', 'http-zero-exit', 'transport', 'transport-empty', 'wrong-search'].includes(scenario)) {
+          assert.equal(observations.length, 1);
+          const evidence = join(dir, observations[0]);
+          const count = Number(readFileSync(join(dir, 'searches'), 'utf8'));
+          assert.equal(count, scenario === 'delayed' || scenario === 'deadline' ? 2 : 1);
+          for (let i = 1; i <= count; i++) {
+            for (const suffix of ['timestamp', 'http', 'body', 'exit', 'stderr']) assert.ok(existsSync(join(evidence, `${i}.${suffix}`)));
+          }
+          assert.equal(readFileSync(join(evidence, '1.http'), 'utf8'), scenario === 'http' ? '502' :
+            scenario === 'http-zero-exit' ? '302' : scenario.startsWith('transport') ? '000' : '200');
+          if (scenario === 'deadline') {
+            assert.match(result.stderr, /deadline exceeded/);
+            assert.equal(readFileSync(join(evidence, '2.body'), 'utf8'), readFileSync(join(dir, 'search-absent'), 'utf8'));
+            assert.equal(readFileSync(join(dir, 'timeouts'), 'utf8'), '600\n300\n');
+          }
+          if (scenario === 'malformed') assert.equal(readFileSync(join(evidence, '1.body'), 'utf8'), '{broken');
+          if (scenario === 'transport-empty') assert.equal(readFileSync(join(evidence, '1.body'), 'utf8'), '');
+        } else assert.equal(observations.length, 0, 'identity/byte/task failures stop before search');
+        assert.ok(existsSync(join(dir, `${phase}-task-settled.json`)));
+        if (result.status === 0) {
+          assert.equal(readFileSync(join(dir, `${phase}-id`), 'utf8'), '42\n');
+          assert.deepEqual(JSON.parse(readFileSync(join(dir, `${phase}-document.json`), 'utf8')), document);
+          assert.ok(existsSync(join(dir, `${phase}.sha256`)));
+        }
+      } finally { rmSync(fixture, {recursive: true, force: true}); }
+    }
+  }
+});
 
 test('one ACME installation uses the ordinary package owners and two local repositories', () => {
   assert.match(reference, /^# ACME reference installation$/m);
@@ -387,7 +503,7 @@ test('independent denial loops fail on the first unexpected 200 even if later re
 test('workstation fixture, retained-data, new-work and archive-readback blocks have fail-fast setup', () => {
   for (const [text, marker, expected] of [
     [verification, 'forgejo_api() {', 1],
-    [verification, 'DOC_ID=$(cat baseline-id)', 1],
+    [verification, 'DOC_ID=$(cat baseline-id)', 2],
     [verification, 'document=@recovered.pdf', 1],
     [recovery, 'RECOVERY_MARKER="reference-recovered-', 1],
     [recovery, 'git checkout -b verify-reinstalled-write', 1],
