@@ -203,7 +203,7 @@ Use your test browser's supported workstation procedure to trust these staging r
 
 Base selects installation access while preserving your GPG keyring and SSH agent. Enter the selected machine's `base/` directory for provider administration; Kubernetes and SSH scopes do not load provider credentials.
 
-For `pass`, configure your authorized `GNUPGHOME` in Bash startup and obtain approved recipient public keys. On macOS, set `pinentry-program` in that keyring's `gpg-agent.conf` to the installed terminal-independent prompt (commonly `/opt/homebrew/bin/pinentry-mac`), then reload its dedicated agent. A sandbox needs access to this keyring and its sockets.
+Select your authorized GPG keyring for `pass`. If it is not GnuPG’s default home, export `GNUPGHOME` in Bash startup. Dedicated tooling identities MUST set `GNUPGHOME` explicitly. Verify the selected home with `gpgconf --list-dirs homedir`, then import the approved recipient public keys. On macOS, set `pinentry-program` in that keyring's `gpg-agent.conf` to the installed terminal-independent prompt (commonly `/opt/homebrew/bin/pinentry-mac`), then reload its dedicated agent. A sandbox needs access to this keyring and its sockets.
 
 The loader selects the sibling store from `credentials.passStore`; use retained `passEntry` references, not personal-store defaults. Keep private GPG/SSH keys outside both repositories and application data/backups on their designated storage.
 
