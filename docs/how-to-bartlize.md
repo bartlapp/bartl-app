@@ -275,12 +275,4 @@ Use the selected package's procedures with the actual installation's inputs. The
 
 ## Worked example: Keycloak
 
-The Keycloak operating package pairs native Keycloak with PostgreSQL and declares its supported release transitions. Its reconstruction path illustrates the method:
-
-| Native procedure                                        | Missing coordination supplied by the package                                                                                                                                         |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| PostgreSQL starts and exposes the owned database.       | Determine whether application state exists. Existing state goes to native Keycloak startup; only absence selects backup lookup.                                                      |
-| PostgreSQL reconstructs a native dump transactionally.  | Select and verify the latest matching backup, keep conflicting writers stopped and bind exclusion to the restore transaction. One finite Job performs the work.                      |
-| `kc.sh start` initializes or performs native migration. | Use the same native startup with existing data or after required reconstruction succeeds; withhold ordinary access until native readiness, without independent schema certification. |
-
-Failed or uncertain mutation leaves the target unavailable with diagnostics. Preserved recovery inputs permit reconstruction on another empty target instead of automatic repair. Recovery retains native session semantics; it does not add privileged realm administration as a startup dependency. Authentication and authorization changes after the selected backup may be lost. Source retirement, private startup and verified reconstruction remain required.
+See [Keycloak's package design](https://github.com/bartlapp/bartl-keycloak/blob/0179b44dd5c8a0d41d699bde1cb10069b0c082cb/DESIGN.md) for its application-specific reconstruction path and qualification boundaries. The selected package README and release record own its operation and evidence.

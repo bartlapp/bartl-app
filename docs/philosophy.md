@@ -20,10 +20,4 @@ A competent administrator must be able to use the package independently, without
 
 ## The same machinery for existing and restored data
 
-At startup, the application uses its existing data. If it is absent, Bartl restores an available backup. When both data and backup are confirmed absent, the application initializes its initial state. A failed access attempt is not evidence of absence.
-
-**Existing and restored data pass through the same native startup, including supported migrations for the selected software version.** The difference is whether Bartl restored the data first. The operator selects the destination version, not the necessary internal migration steps. Restore does not call for a second upgrade mechanism.
-
-A replacement upgrade can therefore also use the recovery path. Bartl restores the captured data on an independent target; the selected application version starts and upgrades it through its native procedure. The operator coordinates final state capture, verification and production handover. Application data is migrated; old deployment or controller resources need not be carried into the new installation.
-
-This operating capability also enables reconstruction at another suitable location. The [application contract](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#responsibility-boundaries) defines the responsibility boundaries, technical duties and evidence; the [implementation guide](https://github.com/bartlapp/bartl-app/blob/main/docs/how-to-bartlize.md) covers implementation and operating procedures.
+The [application contract](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#startup-decision) owns this startup decision, including the rule that a failed access attempt is not evidence of absence. [Service recovery and activation](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#service-recovery-and-activation) owns independent reconstruction, replacement and production handover. The [implementation guide](https://github.com/bartlapp/bartl-app/blob/main/docs/how-to-bartlize.md) covers implementation and operating procedures.
