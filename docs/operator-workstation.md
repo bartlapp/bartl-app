@@ -113,7 +113,7 @@ Install only the dependencies needed by the selected access path.
 | [cmctl](https://cert-manager.io/docs/reference/cmctl/)   | Administer cert-manager and request certificate renewal               | For cert-manager administration and deliberate renewal tests, including the full ACME reference qualification                                                                                  |
 | OpenSSL / LibreSSL                                       | Generate credentials and inspect certificates                         | `rand -hex`, `x509` and `crl2pkcs7`                                                                                                                                                            |
 | hcloud                                                   | Hetzner project operations                                            | Only when creating or administering Hetzner resources                                                                                                                                          |
-| curl and dig                                             | HTTPS client calls and DNS checks                                     | Common package procedures; DNS administration uses the selected provider's interface                                                                                                           |
+| curl and dig                                             | HTTPS client calls and DNS checks                                     | `curl` 7.82 or later for `--json` and `--fail-with-body`; DNS administration uses the selected provider's interface                                                                            |
 
 ### Install and configure
 
@@ -159,6 +159,7 @@ Install only the clients needed by the selected operation; the full reference us
 brew install bash restic git git-lfs sqlite libpq@17
 export PATH="$(brew --prefix libpq@17)/bin:$(brew --prefix sqlite)/bin:$PATH"
 bash --version
+curl --version
 restic version
 git --version
 git lfs version
