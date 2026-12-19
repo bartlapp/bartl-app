@@ -165,6 +165,8 @@ For standalone operation without Git/`pass`, retain the supplied record, reviewe
 
 Declare the package's complete required input set before preparing credentials or changing resources. Provider/cluster credentials stay at their canonical owners and public CA bundles belong in `certificateAuthorities`. Bind genuinely new secrets before generating them; import externally supplied files without replacing their values.
 
+Before declaring or generating an input, classify its owner and lifetime under the [installation contract's protected-input boundary](installation-contract.md#protected-inputs). This procedure is only for package-declared inputs and explicitly approved installation-owned shared credentials. Personal user credentials and temporary acceptance credentials MUST NOT be added to `protectedInputs` or an installation secrets store. Use the named user's own credential store or a disposable acceptance identity instead. Approval to create a native user does not authorize credential retention or repository changes.
+
 In the installation's direnv-hooked Bash, select the binding, existing owner, purpose, explicit pass entry and absolute working-file destination. The file may be absent. First confirm approved recipients and usable decryption with the [selected store/keyring](operator-workstation.md#select-the-operating-identity). For each input selected directly here, run the following selection block afresh. If the calling package supplies all six `INPUT_*` variables, skip this selection block and continue with binding validation below:
 
 ```bash
