@@ -19,10 +19,28 @@ const encodedAnchors = Object.fromEntries(
     <meta name="robots" content="noindex" />
     <title>Documentation moved</title>
     <link rel="canonical" href={new URL(target, Astro.site).href} />
-    <script is:inline define:vars={{ target, anchors: { ...anchors, ...encodedAnchors } }}>
-      const destination = new URL(target, window.location.origin);
+    <script
+      is:inline
+      define:vars={{ target, anchors: { ...anchors, ...encodedAnchors } }}
+    >
+      const hash = window.location.hash.slice(1);
+      const mapped = anchors[hash];
+      const destinationPath =
+        mapped &&
+        (/^[a-z][a-z0-9+.-]*:/i.test(mapped) || mapped.startsWith("/"))
+          ? mapped
+          : target;
+      const destination = new URL(destinationPath, window.location.origin);
       destination.search = window.location.search;
-      destination.hash = anchors[window.location.hash.slice(1)] ?? window.location.hash;
+      if (
+        mapped &&
+        !/^[a-z][a-z0-9+.-]*:/i.test(mapped) &&
+        !mapped.startsWith("/")
+      ) {
+        destination.hash = mapped;
+      } else if (!mapped) {
+        destination.hash = window.location.hash;
+      }
       window.location.replace(destination.href);
     </script>
     <noscript><meta http-equiv="refresh" content={`0;url=${target}`} /></noscript>

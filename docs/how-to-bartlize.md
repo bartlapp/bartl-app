@@ -8,6 +8,8 @@ The [application contract](https://github.com/bartlapp/bartl-app/blob/main/docs/
 
 Apply the contract's [Operating standard ("Raised Bar")](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#operating-standard) through the development procedure below and the selected implementation's interface. Administrators start with the [Operator manual](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-workstation.md) and their selected package README. Shared procedures live in the `bartlapp` repositories and their referenced upstream documentation; actual installation values and protected inputs stay separate from shared source.
 
+The [installation contract](https://github.com/bartlapp/bartl-app/blob/main/docs/installation-contract.md) owns installation-record semantics. Base and selected package procedures own executable infrastructure and package interfaces.
+
 ## Start with one supported configuration
 
 Name the release, persistence, dependencies, target requirements and supported source backup/data versions. Support reconstruction and replacement on an independent target through the same reconstruction procedure used for disaster recovery. Whether data is already present or restored, run the same native startup and data-upgrade procedure for the selected release. Establish the useful behavior that must survive reconstruction, covered failures, permitted interruption and data loss, and the dependencies and operating effort the team can accept.
@@ -62,217 +64,48 @@ Qualify the same immutable artifacts operators obtain. Source-tested code does n
 
 Preserve exact candidates selected for delivery until qualification and verified durable publication. Once artifact identities, selected results and material limits are retained in the existing release/integration record and the artifacts are durably published, dispose of superseded binaries, downloaded tools, lab credentials and raw working output within the agreed cleanup scope, unless a specific continuing obligation requires them. A rejected or abandoned candidate need not be published: preserve any still-needed findings and referenced source versions in their owning carriers, then dispose of its temporary artifacts under the agreed scope. Calling material “evidence” is not itself a retention reason.
 
-Candidate storage and stable publication are separate operations. Before starting a disposable builder, select durable custody for both images and chart archives. With authorized GitHub/GHCR access, upload images to their existing package repositories under unused candidate tags, keeping the chart's digest references unchanged. Retain the exact chart archive, checksums and source identity in a draft release in the package's source repository. Verify independent retrieval before relying on that custody. Public candidate images do not imply qualification; draft charts must not enter normal stable selection.
+Candidate storage and stable publication are separate operations. Before starting a disposable builder, select durable custody for images and chart archives. Retain the exact artifact bytes, checksums and source identity in the package's draft release record and verify independent retrieval before relying on that custody. Candidate publication does not imply qualification; draft artifacts must not enter normal stable selection. The selected package procedure owns registry-specific candidate tags and upload commands.
 
-Qualification consumes those retained bytes. Once the required checks pass, publish the unchanged chart to its stable OCI destination, add the qualified results and limits to the same release record, and publish the release. Verify anonymous chart/image acquisition and the released operating path separately. Authorization may cover this entire bounded sequence; an additional human approval is required only where the authorization reserves it or an unresolved exception changes the agreed boundaries. Never overwrite existing versions, rebuild between qualification and publication, or infer permission to change access or visibility.
+Qualification consumes those retained bytes. Once the required checks pass, publish the unchanged artifacts to their stable destination, add the qualified results and limits to the same release record, and publish the release. Verify independent artifact acquisition and the released operating path separately. Authorization may cover this entire bounded sequence; an additional human approval is required only where the authorization reserves it or an unresolved exception changes the agreed boundaries. Never overwrite existing versions, rebuild between qualification and publication, or infer permission to change access or visibility. Package procedures own stable destinations and acquisition commands.
 
 Test the claimed failure boundary: another namespace does not establish survival of host or provider loss, and a successful planned replacement does not qualify source-loss recovery. Apply the contract's [service responsibility and qualification boundary](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#service-authority-and-promotion): verify package-internal interruption safety and record the operator actions actually exercised, without adding returning-source or interrupted-cutover scenarios as general package or reference-exercise obligations. Blue/green success alone does not qualify the application contract. Renew affected evidence when the package changes. Purely editorial or routing changes require document verification, not an unrelated deployment exercise.
 
 ## Kubernetes operating packages
 
-The current Keycloak, Paperless, Forgejo and Restic packages use Kubernetes and Helm. This is their selected implementation, not a requirement for every Bartl application. Start from a package's supported profile and native procedures, not by copying its controller wholesale. [Keycloak's design](https://github.com/bartlapp/bartl-keycloak/blob/main/DESIGN.md) explains one implementation; the other packages document their different state and capture boundaries.
-
-In this packaging implementation, Helm selects the package and retained static configuration; it is not a universal Bartl requirement or a prohibition on supported direct configuration edits. The application custom resource (CR) owns durable runtime intent. Its creation procedure initializes that intent once; same-installation configuration changes and controller restarts MUST preserve it. Helm manifests omit live `running` and `replicas`, including operational overrides. The current packages create the complete CR before installing its controller, then use Helm 4 client-side installation and static updates (`--server-side=false`, with `--reset-values` for upgrades). Release membership labels and annotations permit adoption; they do not transfer Kubernetes field-manager ownership. Packages must support replacement without assuming a compatible `helm upgrade` of old deployment resources or controller state. This resource boundary does not change or prohibit the native data upgrade.
-
-Apply the contract's [controller responsibility boundary](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#responsibility-boundaries), rather than treating this architecture as its justification. The current packages use namespace-scoped controllers to reconcile workloads, finite native Jobs and access. Keep intent, observed generation and completed operation distinct; a successful Helm command is not application acceptance.
-
-Routine stop, start, scale, status and component restart use native Kubernetes interfaces without chart acquisition, connection rendering or edits to local installation values. The controller remains available while the application is stopped. Package acquisition belongs to installation, replacement and deliberate static-configuration work.
-
-Client-side updates patch changes and removals between the previous and desired release manifests. Runtime fields omitted from both remain untouched. This is not concurrent-writer conflict protection or arbitrary drift repair: an unchanged Helm value does not undo a direct CR edit. Supported recovery/withdrawal edits remain valid and must have an explicit return path; exclude conflicting configuration work while those temporary edits are active. Prepared Secrets and controller-generated resources retain their separate procedures and ownership.
-
-Implement the contract's [runtime and stop boundaries](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#application-responsibilities) through the application CR. Source and replacement use the same API with independent management resources and storage; do not introduce replacement-specific CRDs. Package design owns component counts, resource names and placement conventions.
-
-The CRD is cluster-wide: its served API must work for the package/controller versions that need it during replacement. If those APIs cannot coexist safely, require a new target cluster rather than adding mandatory conversion, compatibility shims or adoption of old management state. The target installs new management resources and reconstructs supported application data from backup.
-
-New installations and replacement targets resolve latest stable once through native package acquisition and retain the exact artifact selection. Resumption reuses it; an incompatible stable interface blocks the operation rather than silently selecting a prerelease. Candidates and prereleases belong to explicit qualification. Use procedures matching the resolved release. Package instructions and release records own supported profiles and limits: [Keycloak](https://github.com/bartlapp/bartl-keycloak), [Paperless](https://github.com/bartlapp/bartl-paperless), [Restic](https://github.com/bartlapp/bartl-restic) and [Forgejo](https://github.com/bartlapp/bartl-forgejo). Follow the shared [documentation ownership rule](https://github.com/bartlapp/bartl-app/blob/main/AGENTS.md#documentation-ownership).
-
-Use generation-aware native condition waits. For these packages, `kubectl wait --for=condition=Ready` (or `Stopped`) checks the condition's `observedGeneration` against the live object's generation; see [kubectl's condition implementation](https://github.com/kubernetes/kubectl/blob/v0.36.3/pkg/cmd/wait/condition.go). Do not first freeze a generation number and wait for equality with it: reconciliation can advance the generation before that wait completes. Retain package-specific result, identity and drainage checks after the condition wait.
-
-Runtime, storage semantics, networking, TLS, credentials and capacity must satisfy each selected package. The operator chooses cluster boundaries and any HA, replicated storage or database failover from the installation's access and failure requirements. [base-k3s](https://github.com/bartlapp/base-k3s) separates Hetzner or Proxmox VM provisioning from a shared single-node K3s procedure. This supplies neither a general HA nor a provider-loss guarantee. Provider access policy remains explicit and independent of certificate validation.
-
-The application charts consume their configured Kubernetes TLS Secrets; they do not create Issuers or Certificates or select an ACME server. Keep issuance and renewal with cert-manager separately, or with the supplier of an independent certificate. [Shared DNS-01 preparation](https://github.com/bartlapp/base-k3s/blob/main/docs/k3s.md#prepare-dns-01-issuance) supplies the hosting.de path through the upstream lego webhook with restricted rendered RBAC, without public HTTP-01 access. Package declarations expose hostname and Secret bindings even when application ingress is disabled, so certificate preparation does not open application access. Verify renewal at the actual HTTPS endpoint, not merely Certificate Ready. Traefik adopts the configured ingress Secrets without repository reconstruction. This interface change is tracked in [issue 7](https://github.com/bartlapp/bartl-app/issues/7). Older releases retain their original interfaces; use the procedure matching the selected artifact.
-
-The [Restic package](https://github.com/bartlapp/bartl-restic) owns backup storage, protection, replication and endpoint recovery; each application owns consistent capture and reconstruction. Give each application its own repository, independent encryption key and repository-scoped append-only transport credential for both backup and recovery. Native rest-server authentication and isolation enforce that boundary, including native locks. Keep destructive maintenance on separately protected repository filesystem access, not an application-facing writable endpoint. Append-only does not protect against host compromise, capacity exhaustion or malicious additions; retain upstream's maintenance and retention cautions. For primary-provider loss, independently usable secondary history, keys and access must already exist. Primary publication alone does not establish that protection.
-
-The installation administrator coordinates applications, infrastructure, endpoints and source retirement through their documented interfaces. Required application controllers, native procedures, backup interfaces and scheduling remain with the installation.
+Temporary migration redirect: Base and selected package READMEs own executable Kubernetes and Helm procedures. The [application contract](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#state-and-execution) owns runtime intent, and the [installation contract](https://github.com/bartlapp/bartl-app/blob/main/docs/installation-contract.md) owns installation-record semantics.
 
 ## Installation inputs
 
-For inventory-backed installations, `installation.yaml` is the authoritative source of installation-specific technical configuration, resource bindings and protected-input references. Retain a value in its schema-defined field only when a later supported operation needs it and cannot derive it from retained inputs and the selected package version. Secret values remain outside the record; the two-repository path uses the referenced encrypted sibling store.
-
-Markdown may describe procedures, decisions and historical evidence, but MUST NOT maintain additional current installation values or supply hidden technical inputs. Procedures read retained choices from the record. Derived working files and direnv context files MUST NOT introduce independently maintained installation configuration.
-
-Examples and reference configurations define intended inputs. Once instantiated, the installation's retained record supplies its actual values; changes to an example do not change that record.
-
-Native systems remain authoritative for actual runtime state. Recorded resource identities identify intended targets; they do not prove current existence, readiness or ownership.
-
-A missing required input is a gap in the installation model or the owning package interface. Correct that gap before continuing rather than adding a README mapping, side file or implicit naming convention.
-
-`protectedInputs` records individual inputs with owner, purpose, credential reference, consumers and file/environment destinations. `sshAccess` retains endpoint connection metadata, not mandatory client identity metadata; inline cluster access and `certificateAuthorities` retain public TLS trust. The [Operator manual's native SSH setup](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-workstation.md#native-installation-ssh) selects one installation-root `ssh.config` for native SSH and Git, with `StrictHostKeyChecking accept-new` and absolute `$WORK_DIR/known_hosts`. OpenSSH retains first-seen keys and rejects changes; activation preserves this file. No cluster selection is needed. Normal client authentication uses the prepared workstation; an endpoint may deliberately reference an independent absolute `privateKeyFile`. Do not retain SSH host keys, known_hosts paths or service SSH trust under `serviceAccess` in inventory. `tls` and `storage` retain selected issuer and claim inputs. Inspect host hardware, routing and power policy through the native host procedure rather than copying inspection notes into inventory. `repositoryLocations` retains the installation and secrets repository destinations. Provider and cluster credentials stay at their existing resource owners rather than being duplicated. The [Operator manual](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-workstation.md) owns recording and retrieval through these interfaces.
-
-An installation may contain standalone VMs, self-managed or provider-managed Kubernetes clusters and networks; it is not a mandatory installation-to-cluster-to-VM hierarchy. A Git repository and a particular secret-store implementation are not prerequisites for standalone package operation.
-
-Optional `repositoryLocations` retains exact installation and secrets remote URLs and branches only when remote retrieval or synchronization is selected; local Git repositories and the sibling store selected by `credentials.passStore` work without it or an `origin`. [Installation access](https://github.com/bartlapp/bartl-app/blob/main/docs/installation-access.md#retain-local-repositories) owns local commit-before-use, separate optional upload, custody and retrieval.
-
-Normally, one installation covers one customer's environment and operational credentials; its ID defaults to the customer ID. Separate installations where administrative access must be kept separate, not merely because another cluster, application or upgrade slot is needed. Each installation's protected store and access grants follow that boundary. Separate stores do not isolate installations if their provider credentials grant access across the intended boundary.
-
-Keep the following technical inputs and bindings independently available through their canonical record fields and referenced artifacts or protected store:
-
-| Record                     | Required installation content                                                                                                                                                                                                                                                 |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Composition and identity   | Stable installation/application identities, selected services and dependencies, cluster/context/namespace/Helm-release mapping and endpoints. Placement and package version are not application identity.                                                                     |
-| Releases and configuration | Exact immutable package/artifact references, explicit static settings and required resource/storage bindings. Derive effective values from these inputs and the selected package's defaults. Required artifacts must be independently obtainable.                             |
-| Protected inputs           | Customer-controlled credentials, identity secrets, keys and recovery access, with explicit references and retrieval procedures. Recovery inputs remain usable outside the covered failure domain. Public trust and access data belong in the inventory; secret values do not. |
-| Recovery inputs            | Resource bindings and selected recovery points needed by later operations. Use the procedures belonging to the selected package artifacts.                                                                                                                                    |
-
-Operating agreements, approvals, responsibilities and historical evidence remain in their responsible documents. Technical settings needed to implement those agreements belong in the defined inventory fields; the documents do not become supplemental configuration.
-
-Verification remains part of execution; `installation.yaml` is not a log, process-state store or acceptance ledger. Resolve a failed step in its responsible procedure or package before retrying. Preserve partial resource identities until reconciliation or disposal is complete. Reusable defects and product qualification belong with the package and release. A customer README supplies entry points and links.
+Temporary migration redirect: see the [installation contract](https://github.com/bartlapp/bartl-app/blob/main/docs/installation-contract.md).
 
 ### One installation record
 
-Keep stable application settings under `services.<instance>`. Placement and package version do not define application identity: moving an application to another cluster must not create a new identity or rename its retained secrets. Each `deployments.<deployment>` entry selects an `instance`, `cluster`, actual Kubernetes `namespace`, Helm `release` and `package` reference. The selected `packages` entry identifies the release artifacts. Multiple deployment targets may refer to one logical instance during replacement; this does not authorize concurrent production writers.
-
-The operator selects a deployment; the procedure reads its target and package from the record. Existing recorded choices are authoritative within their ownership boundary; creation defaults initialize new choices only. `services.<instance>`, `operations.deployments.<deployment>` and chart defaults MUST NOT form a runtime override hierarchy: live running and replica intent has its sole authority in the selected deployment's application CR. Passing the selected `deployment` to the chart selects identity, placement, release and static configuration, not runtime intent.
-
-A replacement target receives explicitly selected new runtime intent at creation, not a blind copy of the source's stopped state or replica settings. Preparing or starting the target is distinct from retiring the source and from authorizing production activation.
-
-After recording newly selected settings, a procedure can keep using those shell values in the same session; resumption loads the retained settings rather than choosing them again.
-
-`operations.recovery.points.<instance>.<point>` retains `{deployment, snapshot}` when a later reconstruction or verification needs that selected snapshot. The deployment must belong to the same application instance; it may identify the target consuming that snapshot, not its historical source. Retain this input independently of disposable native receipts; do not copy source/target CRs, PVC inventories, retirement confirmations, acceptance flags, timestamps or durations into the installation record.
-
-Use the owning package's native checks to establish source retirement, independent target state, useful acceptance and production access during execution. A successful check does not create another configuration field or a retained "active" deployment map. After interruption, inspect the actual resources and authority before continuing; the presence of a deployment binding or selected snapshot establishes neither source exclusion nor target acceptance.
-
-Authorized disposal removes the canonical deployment and its affected recovery-point references together, preserving unrelated entries. A selected snapshot still needed for target reconstruction remains bound to that target's existing deployment before source disposal. This is a reconstruction input, not a claim that the target produced the snapshot. Do not retain a disposed-source binding or tombstone, leave dangling references or manufacture a deployment solely to keep historical evidence.
-
-Provisioning extracts only required resource identities and addresses from provider responses and records each resource immediately in `installation.yaml`, preserving unrelated entries. Operations use those retained identifiers and check current provider state and ownership before destructive changes. If creation succeeds but recording fails, stop and reconcile the created resource before retrying. Recorded state identifies resources; it does not prove their current existence or authorize deletion.
-
-Retain explicit secret references beside their consumers where the schema provides them, or in individual `protectedInputs` bindings with owner and purpose. Do not infer pass paths from package conventions or directory contents. Keep only protected content in the store, not ordinary infrastructure inventory. Independently preserve required credentials and keys before relying on them. A successor must be able to retrieve and use them without the original workstation or cluster.
+Temporary migration redirect: see [identity and administrative boundaries](https://github.com/bartlapp/bartl-app/blob/main/docs/installation-contract.md#identity-and-administrative-boundaries) and [deployment and recovery-point semantics](https://github.com/bartlapp/bartl-app/blob/main/docs/installation-contract.md#deployment-and-recovery-point-semantics).
 
 ### Versioned resource contract
 
-The authoritative shared structure is [installation.schema.json](https://github.com/bartlapp/bartl-app/blob/main/schemas/installation.schema.json), a JSON Schema Draft 7 document. `schemaVersion: 1` identifies this resource model, independently of package versions. `customer` (`CUSTOMER_ID`, for example `acme`) identifies the customer in the operator's inventory; `installation` (`INSTALLATION_ID`) identifies the operational and administrative-access unit within that customer. Keep customer IDs distinct in that inventory and installation IDs distinct within each customer. The new-installation recipe defaults `INSTALLATION_ID` to `CUSTOMER_ID`; the schema does not populate it. Select a schema from the same retained source revision as the installation's procedures rather than validating against a moving branch.
-
-An installation groups resources operated and handed over together; it does not prescribe a containment hierarchy. Standalone VMs need no Kubernetes cluster, provider-managed Kubernetes need not expose independently managed VMs, and networks can serve multiple resources. Therefore, the record expresses these relationships through references rather than nesting resources under an assumed owner.
-
-Version 1 separates VMs from clusters. Each VM selects a named provider configuration and records its machine settings under `configuration`. A self-managed cluster references VM IDs under `nodes`; a provider-managed cluster selects its provider directly. An access-only externally administered cluster uses `management: external`, `ownership: external`, `kubeconfig` and `observed.api`, without nodes, provider or infrastructure configuration. Register it through the [supplied-cluster handoff](https://github.com/bartlapp/bartl-app/blob/main/docs/installation-access.md#register-a-supplied-cluster). This grants no infrastructure administration, provisioning or removal authority. Provider configurations identify both the API type and administrative scope with a protected access reference. A token or profile must actually grant access to that scope; declaring a project or account in YAML is not verification.
-
-A desired-only Base record, before any provider resources have been created:
-
-```yaml
-schemaVersion: 1
-customer: acme
-installation: production
-dns:
-  root: lab.example.org
-providers:
-  primary:
-    type: hetzner
-    scope:
-      project: acme-production
-    credentials:
-      environment: HCLOUD_TOKEN
-vms:
-  vm-1:
-    provider: primary
-    ownership: managed
-    configuration:
-      name: production-cluster-1
-      location: hel1
-      serverType: cpx32
-      image: debian-13
-clusters:
-  cluster-1:
-    management: self-managed
-    ownership: managed
-    configuration:
-      distribution: k3s
-    nodes:
-      vm-1:
-        role: server
-    kubeconfig:
-      context: acme-production-cluster-1
-```
-
-The project scope above is a retained administrative designation, not an API selector. `HCLOUD_TOKEN` names the environment variable containing the credential, not its value. No provider type is repeated on a VM or network; its provider reference selects the appropriate configuration profile. Context and provider-visible resource names are retained operational identifiers.
-
-The Proxmox provider profile identifies an existing node and SSH host under `scope.node` and `scope.sshHost`; `credentials.file` references its native SSH configuration. With `sshAccess`, this is the installation-relative root `ssh.config`; an independently supplied absolute configuration remains supported. VM `configuration` selects the native VMID, name, dated Debian cloud-image URL and `imageSHA512`, compute, storage, bridge and IPv4 inputs. `observed.vmid` and `observed.smbiosUUID` bind the actual created VM; a reused VMID is not sufficient identity for destructive work. `observed.ipv4` records the verified guest address. The selected bridge and storage are existing provider prerequisites, not resources this profile creates or may delete. The [Proxmox Base procedure](https://github.com/bartlapp/base-k3s/blob/main/docs/proxmox.md) owns native creation, access and disposal; cluster operations use the same provider-free handoff as Hetzner.
-
-Use stable installation-local map keys such as `clusters.cluster-1` (`CLUSTER_ID=cluster-1`) and `vms.vm-1` (`VM_ID=vm-1`), not positional numbering that changes after deletion. Keys are unique within their respective installation maps; another installation may reuse them. Cluster membership references VM keys explicitly, not provider names or IDs.
-
-For a new Base cluster, the operator recipe derives the desired provider-visible VM `configuration.name` (`VM_NAME`) as `<customer>-cNnM`, with `N` from the stable `cluster-N` key and `M=1` for the supported single-node profile. The guest hostname and initial Kubernetes node name match it. Follow the [Base naming convention](https://github.com/bartlapp/base-k3s/blob/main/README.md#choose-the-provider) when allocating new cluster numbers. The kubectl `kubeconfig.context` (`KUBE_CONTEXT`) remains `<customer>-<installation>-<cluster>`. With customer and installation `acme` and cluster `cluster-1`, these names are `acme-c1n1` and `acme-acme-cluster-1`. The YAML example above instead selects installation `production`. Check provider-name collisions in the selected provider scope and context-name collisions in the operator's kubeconfig inventory. These are recipe derivations, not schema defaults or uniqueness guarantees. Retain existing names and contexts unchanged on resumption.
-
-Inventory-backed cluster access retains public trust/endpoint data and protected authentication references, not private client keys or tokens. Base owns the [public-profile access fields and loader](https://github.com/bartlapp/base-k3s/blob/main/README.md#enable-public-kubernetes-profiles); a context-only record remains valid before bootstrap or for independently supplied native access.
-
-`dns.root` (`BASE_DOMAIN`, for example `lab.example.org`) is the DNS base domain from which packages derive application endpoints, not an identity derived from `CUSTOMER_ID`. Select an authorized DNS namespace without colliding with other installations; it may differ from the provider's delegated zone. Shell variable names clarify operator choices without renaming any YAML field.
-
-Networks are independent resources with their own provider and named subnets. VM attachments reference a network and subnet instead of copying their configuration. A managed cluster can select its provider networks directly. Network membership does not establish firewall policy, Kubernetes NetworkPolicy enforcement or cross-provider reachability. Provider networks and Kubernetes pod/service networks have separate address spaces and operating requirements.
-
-Keep desired settings under each resource's `configuration` and provider results needed by later operations under that resource's `observed`. Provider-issued identifiers such as `vms.vm-1.observed.server.id`, Primary IP IDs and typed firewall IDs identify actual resources within their provider binding and resource type; they are not `VM_ID`, `CLUSTER_ID` or `VM_NAME` and must be recorded from provider results, not derived from names. VM observations and IP allocations belong to the VM, not its cluster. Cluster access belongs to the cluster; inspect native cluster identity when an operation requires it rather than retaining an unused incarnation observation. Partial observations are valid: a recorded firewall without a server is a legitimate interrupted provisioning state. Structural validity does not mean provisioning has completed.
-
-Every resource declares `ownership` as `managed` or `external`. Managed resources are administered as part of this installation; external resources are referenced, not adopted. Neither designation is permission to destroy data. A cluster-to-VM or VM-to-network reference grants no deletion authority over its target. Before removing a managed resource, establish authorization, live identity and ownership, remaining consumers and data disposition. Removing a cluster does not implicitly delete a shared network or external VM. Retain observations until absence is verified; an unreachable API is not evidence of deletion.
-
-Common fields are closed against unknown keys. Package-owned service settings and resolved connection inputs remain package-owned; the shared schema does not duplicate their configuration definitions. Keep only the selected static settings and connection inputs that the consuming immutable package's interface defines and validates. These boundaries do not permit arbitrary logs, process state, acceptance results or configuration without a consumer. A shared-schema pass is not package-interface validation or application qualification.
-
-The repository's [validation command](https://github.com/bartlapp/bartl-app#validate-an-installation-record) checks structure and references without contacting providers or clusters. Provider, VM, network, subnet, deployment, package and instance references must resolve. A VM belongs to at most one self-managed cluster; attachments must remain within the selected provider binding. Subnet ranges must fit their network and not overlap each other. Deployment IDs may share an instance during replacement, but cannot claim the same cluster/namespace/Helm-release target. Operation and recovery references must address the matching deployment and instance.
-
-Operational checks still establish accessible credentials, usable capacity, current ownership and the prerequisites of the requested operation. The validator does not check application dependency cycles or package-owned connection semantics; the selected package procedures remain responsible for those checks. Schema defaults do not populate configuration, and validation does not derive or rewrite values.
-
-**Schema boundary:** use matching schema and procedure revisions. Schema version 1 can describe more infrastructure profiles than a selected provisioner supports; declaration does not supply provisioning capability. Use the selected provisioner's instructions to establish its supported profile. These procedures do not adopt older unversioned installation records.
+Temporary migration redirect: see [schema and validation boundaries](https://github.com/bartlapp/bartl-app/blob/main/docs/installation-contract.md#schema-and-validation-boundaries).
 
 ### Working files and protected storage
 
-The Operator manual owns [daily interactive operation](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-workstation.md#daily-operation) and [working with a service](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-workstation.md#work-with-a-service). [Installation access](https://github.com/bartlapp/bartl-app/blob/main/docs/installation-access.md#working-files-and-context) owns retained working inputs. Base owns [loader behavior](https://github.com/bartlapp/base-k3s/blob/main/README.md#selection-reload-and-failures) and [first workstation access](https://github.com/bartlapp/base-k3s/blob/main/docs/k3s.md#enable-workstation-access), not package-specific credential wrappers.
-
-Package READMEs create their direnv context files (`.envrc`) and accept supplied protected inputs; they must not require a particular Git or secret-store arrangement. The [supplied-kubeconfig procedure](https://github.com/bartlapp/bartl-app/blob/main/docs/installation-access.md#use-supplied-cluster-access) remains a standalone path without `pass`.
+Temporary migration redirect: see the [Operator manual](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-workstation.md) and [Installation access](https://github.com/bartlapp/bartl-app/blob/main/docs/installation-access.md).
 
 ### Helm configuration and connections
 
-In this architecture, Helm is the static service-configuration interface. Each chart accepts shared installation context, its own static settings under `services.<instance>` and its documented connection inputs under `resolved`. Independent releases consume the same absolute `VALUES` path to `installation.yaml`; they do not require an umbrella chart, generated per-service values files or recovery configuration copies. Live runtime changes belong to the application CR, not a Helm values update.
-
-The selected-deployment interface resolves the instance, namespace/release mapping and package version from the installation record. Connection declarations and static manifests use the same effective selection; operational running/replica overrides must not be applied through it. Direct `instance` selection remains available for standalone use without a deployment record.
-
-The package distinguishes required operator inputs, optional overrides and advanced settings normally left at their supported defaults. A value required by the application is not necessarily a required operator input. Derive it when the package has enough information. Shared context is supplied once; conditional inputs are required only for the selected configuration. Supported advanced settings remain accessible through the same Helm interface, not a second onboarding configuration language.
-
-For example, these choices connect Paperless to Keycloak and override Keycloak's conventional hostname:
-
-```yaml
-installation: acme
-dns:
-  root: acme.example
-services:
-  keycloak:
-    hostname: login2.acme.example
-  paperless:
-    identityProvider: keycloak
-```
-
-This excerpt shows service choices; package selection, target access and connection inputs complete the installation configuration. Selecting a consumer does not implicitly select its provider.
+Temporary migration redirect: see [service configuration and connections](https://github.com/bartlapp/bartl-app/blob/main/docs/installation-contract.md#service-configuration-and-connections) and the selected package README.
 
 #### Defaults and validation
 
-For static configuration, keep defaults in the chart and context-dependent derivation in its Helm helpers. Explicit values take precedence; omission restores inheritance, derivation or defaults. Preserve explicit `false`. Override individual map entries without replacing their siblings; replace lists as a whole. Validate explicit values against the supported configuration. JSON Schema describes types, constraints and conditional requirements; it does not execute derivation. These rules MUST NOT reset live runtime intent: running and replica defaults apply only when creating a new application CR, and omission during same-installation configuration changes does not restore runtime defaults. Replacement initializes its explicitly selected target intent.
-
-Each package validates the shared inputs it consumes and its own service and connection fields. It permits unrelated service and infrastructure sections in the same file without interpreting them. Reject unknown fields within the package-owned interface and report unresolved required inputs with their owner and reason. Installation preparation validates cross-service references, incompatible connections, ambiguity and dependency cycles.
-
-Do not copy expanded defaults into operator choices. Removing a hostname override must restore the package's naming rule, including after the root domain changes. Stable application identity remains distinct from chart version, Helm release name and placement.
+Temporary migration redirect: see [service configuration and connections](https://github.com/bartlapp/bartl-app/blob/main/docs/installation-contract.md#service-configuration-and-connections).
 
 #### Information exchanged between services
 
-Expose an offline Helm rendering procedure for nonsecret connection declarations alongside ordinary deployment rendering. Both use the same package-owned helpers. Declarations identify the provided or required interface, effective endpoints, consumer settings, credential requirements and runtime Secret bindings. Rendering declarations neither contacts infrastructure nor creates credentials; it must work before the connected services are running.
-
-For identity, the provider declares its issuer and the consumer its client and callback requirements. The consumer does not reproduce the provider's URL rules. For backup, the endpoint declares its repository interface, native username and credential bindings; each consumer declares its operation bindings. Preparation supplies the same repository-scoped append-only credential to capture and recovery while retaining an independent encryption key. Separate reader/writer field names, where retained for external compatibility, identify operations rather than a special restore-reader permission policy. Endpoint administration authority never reaches consumers.
-
-The chart documents the connection fields it consumes under `resolved` so an operator can supply them manually or through other tooling. Derived connection values must be refreshed when their source choices change, not treated as overrides. Actual operational results remain distinct from these calculations. Credential requirements distinguish generated, externally issued and recovered material; configuration rendering must not regenerate retained credentials or claim that an identity client or backup repository already exists.
-
-For [standalone operation](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#standalone-operation), the user supplies the documented service inputs, including any compatible external backup endpoint and protected access. The chart and its package procedure MUST perform the package-owned mapping and derivation. The user MUST NOT have to invent intermediate connection data, reproduce package calculations or assemble cross-service `resolved` data merely to operate one package. Installation-wide preparation is a convenience for composing services, not a prerequisite for this path.
-
-Package documentation includes the declaration command, field meanings, required native setup and the ordinary Helm command. Connection declarations travel with the selected chart release, not a separate onboarding-profile checkout. Bartl owns this package interface; an operator may maintain their own preparation workflow. Ordinary operation and configuration changes must not depend on private orchestration code or undocumented knowledge.
+Temporary migration redirect: see [service configuration and connections](https://github.com/bartlapp/bartl-app/blob/main/docs/installation-contract.md#service-configuration-and-connections).
 
 ## Operate and hand over an installation
 
-Use the selected package's procedures with the actual installation's inputs. The contract owns [service recovery and activation](application-contract.md#service-recovery-and-activation); [Installation access](installation-access.md#change-an-operators-access) owns access changes and independent retrieval for an operator transfer.
+Temporary migration redirect: see [service recovery and activation](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#service-recovery-and-activation) and [operator access changes](https://github.com/bartlapp/bartl-app/blob/main/docs/installation-access.md#change-an-operators-access).
 
 ## Worked example: Keycloak
 
-See [Keycloak's package design](https://github.com/bartlapp/bartl-keycloak/blob/0179b44dd5c8a0d41d699bde1cb10069b0c082cb/DESIGN.md) for its application-specific reconstruction path and qualification boundaries. The selected package README and release record own its operation and evidence.
+Temporary migration redirect: [Keycloak's design](https://github.com/bartlapp/bartl-keycloak/blob/main/DESIGN.md) and README own that package example.

@@ -2,7 +2,7 @@
 
 # Application contract
 
-This contract defines application behavior, independently usable procedures and their qualification. [Service recovery and activation](#service-recovery-and-activation) defines the technical handoff between the package and the operator when replacing an installation. The [philosophy](https://github.com/bartlapp/bartl-app/blob/main/docs/philosophy.md) explains the purpose; [How to bartlize](https://github.com/bartlapp/bartl-app/blob/main/docs/how-to-bartlize.md) explains implementation. Packages own their supported configurations, procedures and release evidence.
+This contract defines application behavior, independently usable procedures and their qualification. [Service recovery and activation](#service-recovery-and-activation) defines the technical handoff between the package and the operator when replacing an installation. The [philosophy](https://github.com/bartlapp/bartl-app/blob/main/docs/philosophy.md) explains the purpose; [How to bartlize](https://github.com/bartlapp/bartl-app/blob/main/docs/how-to-bartlize.md) explains general implementation and qualification. The [installation contract](https://github.com/bartlapp/bartl-app/blob/main/docs/installation-contract.md) owns installation-record semantics. Packages own their supported configurations, procedures and release evidence.
 
 ## Operating standard
 

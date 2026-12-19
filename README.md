@@ -4,17 +4,18 @@
 
 Source of [bartl.app](https://bartl.app), with English documentation and English/German landing and legal pages. Development, issues and pull requests belong on [GitHub](https://github.com/bartlapp/bartl-app).
 
-- [Operating philosophy](docs/philosophy.md): executable operator knowledge, independently usable procedures, and the same native startup and migration for existing and restored data.
+- [Operating philosophy](docs/philosophy.md): executable operator knowledge, independently usable procedures, and ownership of operating decisions.
 - [Application contract](docs/application-contract.md): required application behavior, qualification and the technical handoff for service recovery and activation.
-- [How to bartlize](docs/how-to-bartlize.md): native procedures, the selected Kubernetes package architecture, installation inputs and qualification.
-- [Installation schema](schemas/installation.schema.json): versioned shared resource structure; [resource and ownership rules](docs/how-to-bartlize.md#versioned-resource-contract) define its operating boundary.
+- [How to bartlize](docs/how-to-bartlize.md): native procedures, missing coordination, package delivery and qualification.
+- [Installation contract](docs/installation-contract.md): installation-record semantics, identity, protected inputs, recovery inputs and validation boundaries.
+- [Installation schema](schemas/installation.schema.json): versioned shared resource structure; [resource semantics](docs/installation-contract.md#desired-configuration-and-observed-state) and [ownership rules](docs/installation-contract.md#ownership-and-deletion-authority) define its operating boundary.
 - [Operator manual](docs/operator-workstation.md): workstation setup, daily native commands, adding a service and finding its selected package procedure.
 - [Installation access](docs/installation-access.md): supplied-cluster registration, protected inputs, retained repositories and operator access changes.
 - [ACME reference installation and qualification](docs/reference-installation/README.md): one defined service composition, its qualification checks and complete teardown.
 
 Application repositories own their supported configurations, operator instructions, design and release evidence. Historical experiments do not govern current implementation.
 
-For development, start with the contract and implementation guide, then the relevant package's design, source and release evidence. For operation, start with the [Operator manual](docs/operator-workstation.md) and the selected packages' procedures with the effective installation configuration. Handover requires independently available artifacts, protected inputs and infrastructure access, not a separate installation repository or chat history. The administrator coordinates cross-application work through documented interfaces.
+For development, start with the application contract and implementation guide, then the installation contract when working with installation records and the relevant package's design, source and release evidence. For operation, start with the [Operator manual](docs/operator-workstation.md) and the selected packages' procedures with the effective installation configuration. Handover requires independently available artifacts, protected inputs and infrastructure access, not a separate installation repository or chat history. The administrator coordinates cross-application work through documented interfaces.
 
 ## Validate an installation record
 
@@ -34,9 +35,9 @@ The validator is read-only and offline. It rejects duplicate YAML keys, invalid 
 
 ## Website maintenance
 
-Keep the philosophy and homepage focused on three subjects: the application-specific work Bartl executes using upstream procedures, the independently usable operator experience, and the shared startup/migration machinery for existing and restored data. Replacement is a short application example, not another upgrade mechanism. Do not expand this explanation into provider-exit planning, complete-service organization, procurement, fleet economics or a consulting offering. Their technical obligations remain in the contract and operating guide; narrowing the explanation does not weaken them. Preserve the causal argument and distinguish illustrative services from exact-version package evidence. The standalone operating story remains an application example, not the definition of Bartl.
+Keep the philosophy and homepage focused on three subjects: the application-specific work Bartl executes using upstream procedures, the independently usable operator experience, and the shared startup/migration machinery for existing and restored data. Replacement is a short application example, not another upgrade mechanism. Do not expand this explanation into provider-exit planning, complete-service organization, procurement, fleet economics or a consulting offering. Their technical obligations remain in the contracts and their owning procedures; narrowing the explanation does not weaken them. Preserve the causal argument and distinguish illustrative services from exact-version package evidence. The standalone operating story remains an application example, not the definition of Bartl.
 
-Maintain technical and explanatory documentation in English only. The [application contract's responsibility boundaries](docs/application-contract.md#responsibility-boundaries) are the authoritative definition of operator, package, upstream and controller responsibilities. The philosophy explains their purpose; the implementation guide applies them rather than defining another boundary. Approach, Contract and Implement render their English Markdown sources. The interactive decision uses the contract's pseudocode.
+Maintain technical and explanatory documentation in English only. The [application contract's responsibility boundaries](docs/application-contract.md#responsibility-boundaries) are the authoritative definition of operator, package, upstream and controller responsibilities. The philosophy explains their purpose; the implementation guide applies them rather than defining another boundary. Approach, Contract, Implement and Installation render their English Markdown sources. The interactive decision uses the contract's pseudocode.
 
 The German landing page remains an entry point with explicitly English documentation links; it does not define a separate scope. Legal translations and the standalone German design example are not technical documentation copies. Former German documentation routes redirect to their English equivalents, mapping old section anchors; exclude them from the sitemap and language alternates. The two former German Markdown paths contain links only because GitHub file URLs cannot redirect. Do not add translated requirements or abridged technical content there.
 
@@ -48,6 +49,7 @@ Apply the [documentation ownership rule](AGENTS.md#documentation-ownership) to e
 | Approach `/en/derivation/`       | `docs/philosophy.md`                                                        |
 | Implement `/en/implement/`       | `docs/how-to-bartlize.md`                                                   |
 | Contract `/en/spec/`             | `docs/application-contract.md`                                              |
+| Installation `/en/installation/` | `docs/installation-contract.md`                                             |
 | Shared document layout           | `src/components/DocumentArticle.astro`                                      |
 | Interactive decision             | `src/components/InteractivePseudoCode.astro`, `src/content/startup-code.ts` |
 | Legal content                    | `src/legal/`                                                                |

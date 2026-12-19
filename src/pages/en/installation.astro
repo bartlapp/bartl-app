@@ -1,0 +1,28 @@
+---
+// SPDX-License-Identifier: Apache-2.0
+import DocumentArticle from "@/components/DocumentArticle.astro";
+import MainLayout from "@/layouts/MainLayout.astro";
+import * as document from "../../../docs/installation-contract.md";
+
+const lang = "en";
+const { Content } = document;
+const headings = document.getHeadings();
+const title = "Installation contract";
+const description =
+  "Semantics and ownership boundaries for Bartl installation records, protected inputs and recovery inputs.";
+---
+
+<MainLayout title={title} lang={lang} description={description} documentation>
+  <DocumentArticle eyebrow={title} headings={headings}>
+    <Content />
+    <Fragment slot="after">
+      <p>
+        <a href="/en/derivation/">Operating philosophy</a>
+        {" · "}
+        <a href="/en/implement/">Implementation guide</a>
+        {" · "}
+        <a href="/en/spec/">Application contract</a>
+      </p>
+    </Fragment>
+  </DocumentArticle>
+</MainLayout>
