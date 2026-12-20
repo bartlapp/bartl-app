@@ -18,7 +18,7 @@ Separate owned mutable state, derived or disposable state, immutable software an
 
 ## Establish the native procedure
 
-For startup, capture, restore and the selected upgrade, identify the native commands and prerequisites, which processes must run, drain or stop, the state they may change, and their success signals. Establish what failure leaves behind and how an administrator can retry safely.
+For startup, capture, restore and the selected upgrade, identify the native commands and prerequisites, which processes must run, drain or stop, the state and external effects they may change, and their success signals. Establish what failure leaves behind and how an administrator can retry safely. Document the writers, external effects, stop boundaries and status commands required by the [service-authority boundary](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#service-authority-and-promotion).
 
 Use upstream documentation and source, then exercise uncertain behavior. Reuse exact-version evidence where it answers the question. A successful container start does not establish a usable application procedure. Native initialization or migration may need to run internally before ordinary access is permitted; observe enough to choose and complete that procedure, not to certify the entire schema.
 
@@ -52,7 +52,7 @@ Prefer the application's ordinary durable stop and explicit start for the source
 
 ## Qualify the delivered path
 
-Exercise the actual package and administrator interface against every applicable [contract evidence case](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#supported-configuration-and-catalogue-evidence). Qualification accounts and functional probes must not become startup dependencies.
+Exercise the actual package and administrator interface against every applicable [contract evidence case](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#supported-configuration-and-catalogue-evidence). Package qualification covers package-owned behavior and the agreed useful behavior, not every upstream feature. Qualification accounts and functional probes must not become startup dependencies.
 
 Keep qualification-only actions separate from the ordinary procedure being qualified. A backup-endpoint outage, retained-state reinstall or inspection of synthetic data in an archive can establish a particular capability without becoming a prerequisite for every restart or replacement. Preserve those cases in qualification where applicable, with explicit inputs and dependent checks; do not make an operator repeat them merely to use an already qualified procedure.
 
