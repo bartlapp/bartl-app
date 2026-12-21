@@ -4,9 +4,60 @@ Use the [reference plan](README.md#selected-test-objectives) for the order of wo
 
 Keep receipts, plaintext fixture inputs and comparisons in the protected, temporary `evidence/` workspace until the checks and authorized cleanup are complete.
 
+## Prepare the qualification workstation
+
+Start with the [operator workstation](../../docs/operator-manual.md#one-time-workstation-preparation). The full fixture and comparison procedures need the following additional clients. On backup host A, the negative probes need only existing SSH and curl, not Restic, Git fixtures or staged credentials.
+
+Use Bash 5 or later for arrays and uppercase expansion (not macOS system Bash 3.2), Restic, Git with Git LFS 3.x, SQLite 3 with read-only CLI support, and PostgreSQL 17 client tools. `pg_restore` must read the selected Paperless dump. On Apple Silicon select macOS arm64 binaries, not Linux amd64. On macOS with Homebrew:
+
+```bash
+brew install bash restic git git-lfs sqlite libpq@17
+export PATH="$(brew --prefix libpq@17)/bin:$(brew --prefix sqlite)/bin:$PATH"
+bash --version
+curl --version
+restic version
+git --version
+git lfs version
+sqlite3 --version
+pg_restore --version
+```
+
+If a formula does not meet the requirements, use an official distribution. Start the prepared Bash explicitly (`/opt/homebrew/bin/bash` on Apple Silicon), with the direnv hook. Run `git lfs install --local` only in run-owned clones, not globally. The reference uses `shasum -a 256` and `base64 | tr -d '\n'` on both macOS and Linux.
+
+### Staging TLS test clients
+
+For Let's Encrypt staging qualification, prepare trust once on the test workstation. Refresh it when the public or staging roots change, not for each installation. Fetch the [public roots distributed by curl](https://curl.se/docs/caextract.html) and the [Let's Encrypt staging roots](https://letsencrypt.org/docs/staging-environment/#root-cas) over verified HTTPS:
+
+```bash
+set -euo pipefail
+TRUST_DIR="$HOME/.local/share/bartl/test-trust"
+mkdir -p "$TRUST_DIR"
+curl --fail --silent --show-error https://curl.se/ca/cacert.pem -o "$TRUST_DIR/public.pem"
+curl --fail --silent --show-error https://letsencrypt.org/certs/staging/letsencrypt-stg-root-x1.pem -o "$TRUST_DIR/x1.pem"
+curl --fail --silent --show-error https://letsencrypt.org/certs/staging/letsencrypt-stg-root-x2.pem -o "$TRUST_DIR/x2.pem"
+curl --fail --silent --show-error https://letsencrypt.org/certs/staging/gen-y/root-ye.pem -o "$TRUST_DIR/ye.pem"
+curl --fail --silent --show-error https://letsencrypt.org/certs/staging/gen-y/root-yr.pem -o "$TRUST_DIR/yr.pem"
+for root in x1 x2 ye yr; do
+  openssl x509 -in "$TRUST_DIR/$root.pem" -noout -subject -dates
+done
+awk '/-----BEGIN CERTIFICATE-----/,/-----END CERTIFICATE-----/' \
+  "$TRUST_DIR/public.pem" "$TRUST_DIR/x1.pem" "$TRUST_DIR/x2.pem" \
+  "$TRUST_DIR/ye.pem" "$TRUST_DIR/yr.pem" > "$TRUST_DIR/ca-bundle.pem"
+openssl crl2pkcs7 -nocrl -certfile "$TRUST_DIR/ca-bundle.pem" -outform DER >/dev/null
+```
+
+Verify the prepared bundle:
+
+```bash
+curl --fail --silent --show-error --cacert "$TRUST_DIR/ca-bundle.pem" \
+  https://valid.x1.staging-test-certs.letsencrypt.org/ --output /dev/null
+```
+
+Use the test browser's workstation procedure to trust the staging roots without changing ordinary browser or OS trust. A separate profile alone does not isolate the CA store. Open the same test URL in that browser and require a valid connection without an exception or an HTTPS-error bypass. Reuse this trust configuration for disposable test sessions.
+
 ## Prepare test client trust
 
-Use the [prepared workstation and test browser](../../docs/operator-manual.md#staging-tls-test-clients). In the installation's Bash test terminal, select the reusable bundle for curl and Git; it includes public roots for provider APIs and downloads:
+After [preparing the staging clients](#staging-tls-test-clients), select the reusable bundle for curl and Git in the installation's Bash test terminal. It includes public roots for provider APIs and downloads:
 
 ```bash
 set -euo pipefail
@@ -23,7 +74,7 @@ Supply the bundle as the custom client CA to new [Paperless](https://github.com/
 
 ## Verify a repository
 
-Use the [prepared native clients](../../docs/operator-manual.md#verification-and-recovery-clients). In Restic's deployment terminal, select `REPOSITORY` at the package checkpoint. If working files are missing, use Restic's [retained bindings](https://github.com/bartlapp/bartl-restic/blob/main/README.md#prepare-repository-inputs) and [protected-input retrieval](../../docs/operator-manual.md#retrieve-protected-inputs). Keep the retained keys and declared username; do not generate replacements or use a personal store.
+Use the [prepared native clients](#prepare-the-qualification-workstation). In Restic's deployment terminal, select `REPOSITORY` at the package checkpoint. If working files are missing, use Restic's [retained bindings](https://github.com/bartlapp/bartl-restic/blob/main/README.md#prepare-repository-inputs) and [protected-input retrieval](../../docs/operator-manual.md#retrieve-protected-inputs). Keep the retained keys and declared username; do not generate replacements or use a personal store.
 
 ```bash
 export REPOSITORY="${REPOSITORY:-keycloak}"

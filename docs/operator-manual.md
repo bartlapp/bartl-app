@@ -1,19 +1,136 @@
-# Operator manual
+# Operating a Bartl installation
 
-- **Start here:** [Prepare the workstation](#one-time-workstation-preparation), then [retrieve an installation and its encrypted store](#retrieve-installation-repositories), [connect to a supplied cluster](#use-supplied-cluster-access) or [provision a cluster with Base](https://github.com/bartlapp/base-k3s/blob/main/README.md#prerequisites).
-- **Run an installation:** [Inspect the cluster or connect to a host](#daily-operation), [operate a deployed service](#work-with-a-service) or [add a service](#add-a-service).
-- **Recover or replace a service:** [Prepare for planned replacement or source loss](#service-recovery-and-activation) or [resume an interrupted cutover](#interrupted-cutover).
-- **Manage custody:** [Retain local repositories](#retain-local-repositories), [retain](#retain-a-protected-input) or [retrieve protected inputs](#retrieve-protected-inputs), or [change an operator's access](#change-an-operators-access).
+| I want to…                                                    | Start here                                              |
+| ------------------------------------------------------------- | ------------------------------------------------------- |
+| Take responsibility for an existing installation              | [Take over an installation](#take-over-an-installation) |
+| Find an application, its release and its dependencies         | [Explore the installation](#explore-the-installation)   |
+| Check, start, stop or back up a service                       | [Operate an application](#operate-an-application)       |
+| Add, connect, upgrade, move or remove an application          | [Change an installation](#change-an-installation)       |
+| Replace a deployment, recover after a loss or finish a switch | [Recover an installation](#recover-an-installation)     |
+| Transfer responsibility to another administrator              | [Hand over an installation](#hand-over-an-installation) |
 
-## Daily operation
+## Take over an installation
 
-For pass-backed Kubernetes access or installation SSH, enter the actual installation root in [prepared Bash](#one-time-workstation-preparation). Review `.envrc` before first `direnv allow` and before approving changes:
+Before changing anything, find out what users rely on, which operations you're authorized to perform and how much interruption and data loss they can accept. Ask about any replacement or recovery already in progress.
+
+Obtain the [installation record](installation-contract.md#what-must-we-remember), the exact release artifacts and instructions, and your own authorized access to the infrastructure, applications, backups and keys. You need to be able to retrieve them without the original workstation.
+
+1. [Prepare your workstation](#one-time-workstation-preparation) for the access method you received.
+2. With Git and `pass`, [retrieve and verify both repositories](#retrieve-installation-repositories). Otherwise use the supplied record, reviewed context files and protected inputs. For a supplied kubeconfig, [prepare native access](#use-supplied-cluster-access). Rebuild [missing context files](https://github.com/bartlapp/base-k3s/blob/main/README.md#reconstruct-direnv-context-files), not the cluster.
+3. [Identify the deployments](#explore-the-installation) and [check cluster access](#daily-operation) against the expected nodes and workloads. Use the [release instructions](#work-with-a-service) to check each service through its normal access path. Can a user sign in and open an existing document, for example? Respect intentional stops and access restrictions.
+4. For each backed-up service, confirm you can reach the repository, find the expected latest complete point and obtain its decryption key independently. Missing history needn't prevent unrelated work, but resolve it before relying on recovery or starting a planned replacement.
+
+For a **new** installation, start with [a supplied cluster](#use-supplied-cluster-access) or [provision one with Base](https://github.com/bartlapp/base-k3s/blob/main/README.md#prerequisites), then [add a service](#add-a-service).
+
+## Explore the installation
+
+### Open the installation
+
+In [prepared Bash](#one-time-workstation-preparation), enter the installation root. If you're already there after checkout, skip the `cd`. Review `.envrc` and its access bindings before the first `direnv allow` and before approving changes.
 
 ```bash
 cd /actual/path/to/customer-installation
 ```
 
-Wait for the next prompt. For pass-backed access, unlock your prepared GPG identity through Pinentry if prompted. Stop Kubernetes work if activation reports disabled access.
+Wait for the next prompt after each directory change so direnv can load the selection. Unlock your prepared identity through Pinentry if prompted. If activation fails or reports disabled access, stop the affected work. Never fall back to another installation's context.
+
+### List applications and deployments
+
+From the installation root, inspect the [recorded choices](installation-reference.md#deployments-and-recovery-points) without contacting a cluster. [Validate the record](#check-changes-to-installationyaml) before using a new or changed copy.
+
+```bash
+yq -o=json '.' "${VALUES:?Open the installation first}" | jq -er '
+  . as $record |
+  "Customer: \(.customer)  Installation: \(.installation)",
+  "Instances: \((.services // {}) | keys | join(", "))",
+  (["DEPLOYMENT","INSTANCE","CLUSTER","NAMESPACE","RELEASE","PACKAGE","VERSION"],
+   ((.deployments // {}) | to_entries[] |
+     .value as $d | [.key, $d.instance, $d.cluster, $d.namespace, $d.release,
+       $d.package, $record.packages[$d.package].version]) | @tsv)'
+```
+
+Check the customer and installation first. Each row describes a deployment, not necessarily a running service. `RELEASE` is the Helm release name and `VERSION` the package version. An instance without a row has no recorded deployment.
+
+During replacement, two rows may name the same instance. Neither the name nor the version tells you which one can accept production writes. If the switch is unclear, [check both deployments](#interrupted-cutover) before making changes.
+
+### Select a deployment
+
+Use one terminal per deployment. In the shell where you listed the installation, enter the **deployment** key from the first column. The command finds the ordinary directory or the nested replacement directory from that row.
+
+```bash
+read -r -p 'Deployment: ' SELECTED_DEPLOYMENT &&
+SERVICE_DIR=$(
+  yq -o=json '.deployments' "$VALUES" |
+    jq -er --arg id "$SELECTED_DEPLOYMENT" '
+      .[$id] // error("Unknown deployment") |
+      "clusters/\(.cluster)/applications/\(.instance)" +
+      (if .instance == $id then "" else "/deployments/\($id)" end)'
+) && {
+  if test -f "${WORK_DIR:?}/$SERVICE_DIR/.envrc"; then
+    cd -- "$WORK_DIR/$SERVICE_DIR"
+  else
+    printf 'Missing deployment context: %s/.envrc\n' "$SERVICE_DIR" >&2
+    false
+  fi
+}
+```
+
+If the directory change fails, stop. Check the key and [rebuild a missing selector](https://github.com/bartlapp/base-k3s/blob/main/README.md#reconstruct-direnv-context-files) from the verified record. Do not provision a replacement.
+
+On first use, inspect the directory's `.envrc` before approving it with `direnv allow`. At the next prompt [verify the selected deployment](#work-with-a-service).
+
+### Find connections and backups
+
+Once you've [checked the selection](#work-with-a-service), use the chart preparation step under **Resume an existing deployment** in the release instructions. It refreshes the connection declarations and calculates defaults such as hostnames. Skip this step for routine status, stop or start.
+
+Read the file that step produced in `$INSTALL_DIR`: `connections.yaml` for Keycloak, `paperless-connections.yaml`, `forgejo-connections.yaml` or `restic-connections.yaml` for the other packages. Look up the `INSTANCE` key, even for a replacement.
+
+| To find             | Read                                                                                                                                                              |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Application address | `services.<instance>.endpoints.https.url`. For Forgejo, also read `hostname` and `port` under `services.<instance>.endpoints.ssh`.                                |
+| Sign-in service     | The consumer's `oidc.requests.<instance>` names the external issuer or provider. For Keycloak, check `services.<provider>.oidc.issuer`.                           |
+| Backup destination  | `backup.requests.<instance>` identifies a direct repository or a Restic endpoint. Restic lists its repositories under `backup.providers.<endpoint>.repositories`. |
+
+For connections to other recorded services, check the selected providers, issuer and repository in `installation.yaml`:
+
+```bash
+yq -o=json '.resolved' "$VALUES" | jq -e --arg id "${INSTANCE:?Select a deployment first}" '
+  {provider: .oidc.bindings[$id].provider, issuer: .oidc.bindings[$id].issuer,
+   endpoint: .backup.bindings[$id].endpoint, repository: .backup.bindings[$id].repository}'
+```
+
+A `null` means the field is absent. Direct connections need no binding. Compare the recorded values with the current declarations on both sides. A configured address proves neither reachability nor a successful backup.
+
+## Operate an application
+
+### Work with a service
+
+If you know the retained deployment directory, enter it directly in direnv-hooked Bash. Otherwise [list the deployments](#list-applications-and-deployments) and [select one](#select-a-deployment). Packages without a deployment selector have their own entry procedure and limits, such as [Zammad's cluster-based procedure](https://github.com/bartlapp/bartl-zammad/blob/main/README.md#procedures).
+
+At the next prompt, compare the loaded settings with the deployment you intended:
+
+```bash
+printf 'deployment=%s instance=%s cluster=%s context=%s\n' \
+  "${DEPLOYMENT:?}" "${INSTANCE:?}" "${CLUSTER_ID:?}" "${KUBE_CONTEXT:?}"
+printf 'namespace=%s release=%s package=%s version=%s\n' \
+  "${NS:?}" "${RELEASE:?}" "${PACKAGE:?}" "${PACKAGE_VERSION:?}"
+```
+
+Stop on a mismatch. Package commands use this recorded context and namespace, not the interactive `kubectx` or `kubens` selection. Follow **Package instructions** printed by activation, or use the supplied instructions for that exact artifact. Start at **Resume an existing deployment**. You're already in its directory. [Find its connections](#find-connections-and-backups) if you need the address or backup destination.
+
+| Task                      | What to check in the release procedure                                                                                                                                                                                                                   |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Inspect status            | Compare the requested state with what actually runs. Verify useful work through the intended route when access is open.                                                                                                                                  |
+| Start, stop or restart    | Choose a whole-application operation or a component restart. Check completion. Zero serving replicas alone do not prove a full stop.                                                                                                                     |
+| Change configuration      | Follow the package's static update procedure. [Check the record](#check-changes-to-installationyaml) before applying it. Verify the change and the previous stop and replica settings.                                                                   |
+| Check or trigger a backup | Compare the latest complete point with the configured schedule. Investigate stale or failed backups through the package procedure. For a manual request, verify publication of **that** point. Healthy Pods don't prove backup health.                   |
+| Diagnose a failure        | Check the package's status, logs and [cluster events](https://github.com/bartlapp/base-k3s/blob/main/README.md#follow-kubernetes-events). After a timeout, establish what completed before retrying. Unexpected absence is not permission to initialize. |
+
+If the deployment is lost, [recover it](#service-recovery-and-activation).
+
+### Daily operation
+
+For cluster or host inspection, [open the installation](#open-the-installation). This is separate from selecting a deployment.
 
 For [independently supplied kubeconfig access](#prepare-supplied-native-access), enter the prepared cluster directory and use the explicit native checks there after the next prompt. For SSH only, skip the Kubernetes commands.
 
@@ -40,8 +157,6 @@ When finished, return from the remote shell:
 exit       # return from SSH to the workstation
 ```
 
-If the service has scheduled backups, use its package procedure to check that the latest complete recovery point is within the configured schedule. Healthy nodes and pods do not prove backup health. Resolve a stale or failed schedule through that procedure.
-
 Leave installation scope when finished:
 
 ```bash
@@ -50,9 +165,11 @@ cd "$HOME"
 
 At the next prompt direnv restores the previous environment. It does not delete working files or revoke credentials held by running clients.
 
-## Add a service
+## Change an installation
 
-If the cluster lacks retained access, [prepare it first](#use-supplied-cluster-access). Enter the installation root as in [daily operation](#daily-operation). At the next prompt, list its clusters and choose the target:
+### Add a service
+
+If the cluster lacks retained access, [prepare it first](#use-supplied-cluster-access). [Open the installation](#open-the-installation). At the next prompt, list its clusters and choose the target:
 
 ```bash
 yq -r '.clusters | keys | .[]' "$VALUES"
@@ -78,7 +195,7 @@ printf 'cluster=%s context=%s\n' "$CLUSTER_ID" "$KUBE_CONTEXT"
 kubectl --context "$KUBE_CONTEXT" get nodes,storageclass
 ```
 
-Stay in the selected cluster directory. Set up providers before their consumers. Check the package prerequisites before installing, then follow the instructions for the exact release you select:
+Stay in the selected cluster directory. Set up providers before their consumers. These links lead to the current package documentation. Check prerequisites and use the instructions matching the exact release you select:
 
 | Package   | New-service entry                                                                                                                                                                                                                                                           |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -90,25 +207,29 @@ Stay in the selected cluster directory. Set up providers before their consumers.
 
 For a `pass`-backed installation, [retain the required protected inputs](#retain-a-protected-input) before first use. Otherwise, follow the package's independent custody procedure. For Git-backed operation, [commit the changed inputs locally](#retain-local-repositories).
 
-Complete the package's acceptance over its real access path. For later operations, [enter the retained deployment](#work-with-a-service).
+Complete the package's acceptance over its real access path. For later operations, [resume the service](#work-with-a-service).
 
-## Work with a service
+### Connect applications
 
-For status, stop/start, capture, configuration, recovery or removal, enter the service's retained deployment directory in direnv-hooked Bash:
+1. In separate terminals, [identify the provider and consumer](#select-a-deployment). For an external provider, obtain the approved endpoint and access from its operator.
+2. Follow the consumer's connection procedure. Compare [what each side declares](#find-connections-and-backups). For example, Paperless needs Keycloak's issuer; Keycloak needs the client ID and callback address Paperless declares. Register the client and supply its credentials through the package procedures.
+3. [Validate the changed record](#check-changes-to-installationyaml), apply the consumer's settings and verify the result through the consumer. For login, sign in and check the linked account. For backup, verify a new point in the intended repository. [Keep the changed inputs](#retain-local-repositories) for the next operator.
 
-```bash
-cd /actual/path/to/customer-installation/clusters/cluster-1/applications/service
-```
+### Upgrade or move an application
 
-Use the actual retained directory; a replacement has its own `applications/<instance>/deployments/<deployment>` directory. Review its `.envrc` before first `direnv allow`. At the next prompt, follow the exact-version instructions shown by activation.
+Keep the instance identity. Choose a target release that supports the source data and backup format. For a move without an upgrade, use the same release. Follow [service recovery and activation](#service-recovery-and-activation) for a planned replacement on independent storage, not the static configuration procedure.
 
-Package commands use the deployment's recorded Kubernetes context, namespace and release, not the interactive `kubectx`/`kubens` selection. If context files are missing, use Base's [reconstruction procedure](https://github.com/bartlapp/base-k3s/blob/main/README.md#reconstruct-direnv-context-files).
+### Remove an application
 
-## Service recovery and activation
+Confirm authorization, the live deployment, remaining consumers and which data and backups must survive. Follow the release's removal procedure. Check what remains before updating the record: uninstalling a release may leave its storage intact. Preserve shared services and external resources. [Reassign any recovery points still needed](installation-reference.md#deployments-and-recovery-points) before removing a deployment entry, then [validate the record](#check-changes-to-installationyaml).
+
+## Recover an installation
+
+### Service recovery and activation
 
 Use this procedure to coordinate an independent replacement, including an upgrade on fresh infrastructure. For a restart with intact local data, [resume the existing deployment](#work-with-a-service). If a switch was interrupted, [establish the actual service state](#interrupted-cutover) before starting more work.
 
-Use the instructions matching the exact package release for commands, status checks and acceptance. Keep each deployment's shell and access context separate. Choose [planned replacement](#planned-replacement) or [loss of the source](#loss-of-the-source) and follow that path through [activation](#activate-the-target).
+Keep each deployment's shell and access context separate. Find the package procedure below and use the copy matching your release. For several applications, [establish the order](#recover-dependent-services) first. Then follow [planned replacement](#planned-replacement) or [loss of the source](#loss-of-the-source) through [activation](#activate-the-target).
 
 | Service   | Recovery procedure                                                                                                                                                                                                                                                                                     |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -117,6 +238,14 @@ Use the instructions matching the exact package release for commands, status che
 | Forgejo   | [Replacement upgrade and promotion](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#replacement-upgrade-and-promotion)                                                                                                                                                                   |
 | Restic    | [Retrieve data from the secondary](https://github.com/bartlapp/bartl-restic/blob/main/README.md#recover-from-the-secondary) or [replace the endpoint](https://github.com/bartlapp/bartl-restic/blob/main/README.md#replace-an-endpoint-on-fresh-storage)                                               |
 | Zammad    | Check the [development package limits](https://github.com/bartlapp/bartl-zammad) before [reconstruction](https://github.com/bartlapp/bartl-zammad/blob/main/README.md#reconstruct-from-a-capture) and [promotion](https://github.com/bartlapp/bartl-zammad/blob/main/README.md#replacement-promotion). |
+
+### Recover dependent services
+
+Identify dependencies from the record and [package declarations](#find-connections-and-backups). If the source is lost, use independently retained inputs and release artifacts. Don't wait for access to the old cluster.
+
+For planned work, close consumers before stopping their providers. Keep backup storage available until all final captures are verified. Separate captures are not an atomic snapshot of the installation.
+
+Recover providers first. If Paperless uses Keycloak and both back up to Restic, establish repository and key access without relying on Keycloak. Recover Keycloak, then Paperless. Under restricted access, check that the same user can sign in and open a previously saved document. Pause at each package's activation step until the dependent services are ready for the switch.
 
 ### Inputs and authorization
 
@@ -154,6 +283,20 @@ Reconstruct services in dependency order, using the package procedures for resto
 If the switch stops midway or an acknowledgement is lost, inspect actual writers, routes, access controls and background effects using the packages' native status commands. Do not infer [production authority](application-contract.md#service-authority-and-promotion) from a saved deployment or a timeout.
 
 If the target has neither accepted production work nor caused production effects, you may abandon the switch: confirm the target is stopped, then explicitly restart the intact source. If the target may have done either, do not automatically restart the source. Establish which installation can safely serve before proceeding.
+
+## Hand over an installation
+
+Give the successor the agreed scope and operating limits, the current record and instructions, and independent access to the exact releases, infrastructure, services, backups and keys. Identify any stopped services, open failures or interrupted changes. For Git and `pass`, [grant the successor access](#change-an-operators-access) and have them [retrieve and verify both repositories](#retrieve-installation-repositories).
+
+Have the successor [take over](#take-over-an-installation) on their own workstation. Can they identify the right deployment, check the service and locate the latest usable backup without your shell, notes or help? Record the observed recovery point or that no store is configured.
+
+To demonstrate recovery, have them reconstruct on an authorized, isolated target using the [release procedure](#service-recovery-and-activation). Verify useful work under restricted access. Stop before production activation.
+
+After independent access and the agreed checks succeed, [revoke outgoing access](#change-an-operators-access) as authorized.
+
+---
+
+**Technical procedures:** [Workstation](#one-time-workstation-preparation) · [Installation files](#working-files-and-context) · [Supplied cluster](#use-supplied-cluster-access) · [Retain](#retain-a-protected-input) or [retrieve protected inputs](#retrieve-protected-inputs) · [Retrieve repositories](#retrieve-installation-repositories) · [Operator access](#change-an-operators-access)
 
 ## One-time workstation preparation
 
@@ -197,7 +340,7 @@ To obtain the Base recipe or use Git-backed inputs, install Git (`brew install g
 
 For cert-manager administration and renewal tests, install `cmctl` (`brew install cmctl` on Homebrew), then run the [client checks](#cert-manager-administration-and-renewal-tests). On a managed workstation, add it to the existing tool configuration. Automatic renewal runs in the cluster and does not need `cmctl`.
 
-For interactive public-profile access, install `kubectx` (includes `kubens`) and `fzf` (`brew install kubectx fzf` on macOS). For direnv-backed work, add this block to interactive Bash startup (`~/.bashrc`, also sourced by `~/.bash_profile` for login Bash`). Set `BARTL_SHELL_SESSION` before the direnv hook. For pass-backed work, [select the authorized keyring](#select-the-operating-identity).
+For interactive public-profile access, install `kubectx` (includes `kubens`) and `fzf` (`brew install kubectx fzf` on macOS). For direnv-backed work, add this block to interactive Bash startup (`~/.bashrc`, also sourced by `~/.bash_profile` for login Bash). Set `BARTL_SHELL_SESSION` before the direnv hook. For pass-backed work, [select the authorized keyring](#select-the-operating-identity).
 
 ```bash
 if [[ $- == *i* ]]; then
@@ -219,54 +362,7 @@ export PATH="$(brew --prefix openssl@3)/bin:$PATH"
 
 ### Verification and recovery clients
 
-Install the native clients your package needs for repository acceptance and recovery on the workstation. The full reference [fixture and comparison procedures](../records/reference-installation/verification.md#prepare-workstation-fixture-inputs) need all the tools below. On reference backup host A, the negative probes need only existing SSH and curl, not Restic, Git fixtures or staged credentials.
-
-Use Bash 5 or later for the reference's arrays and uppercase expansion (not macOS system Bash 3.2), Restic, Git with Git LFS 3.x, SQLite 3 with read-only CLI support, and PostgreSQL 17 client tools. `pg_restore` must read the selected Paperless and Zammad dumps. On Apple Silicon select macOS arm64 binaries, not Linux amd64. On macOS with Homebrew:
-
-```bash
-brew install bash restic git git-lfs sqlite libpq@17
-export PATH="$(brew --prefix libpq@17)/bin:$(brew --prefix sqlite)/bin:$PATH"
-bash --version
-curl --version
-restic version
-git --version
-git lfs version
-sqlite3 --version
-pg_restore --version
-```
-
-If a formula does not meet the requirements, use an official distribution. Start the prepared Bash explicitly (`/opt/homebrew/bin/bash` on Apple Silicon), with the direnv hook. Run `git lfs install --local` only in run-owned clones, not globally. The reference uses `shasum -a 256` and `base64 | tr -d '\n'` on both macOS and Linux.
-
-### Staging TLS test clients
-
-For Let's Encrypt staging qualification, prepare trust once on the test workstation. Refresh it when the public or staging roots change, not for each installation. Fetch the [public roots distributed by curl](https://curl.se/docs/caextract.html) and the [Let's Encrypt staging roots](https://letsencrypt.org/docs/staging-environment/#root-cas) over verified HTTPS:
-
-```bash
-set -euo pipefail
-TRUST_DIR="$HOME/.local/share/bartl/test-trust"
-mkdir -p "$TRUST_DIR"
-curl --fail --silent --show-error https://curl.se/ca/cacert.pem -o "$TRUST_DIR/public.pem"
-curl --fail --silent --show-error https://letsencrypt.org/certs/staging/letsencrypt-stg-root-x1.pem -o "$TRUST_DIR/x1.pem"
-curl --fail --silent --show-error https://letsencrypt.org/certs/staging/letsencrypt-stg-root-x2.pem -o "$TRUST_DIR/x2.pem"
-curl --fail --silent --show-error https://letsencrypt.org/certs/staging/gen-y/root-ye.pem -o "$TRUST_DIR/ye.pem"
-curl --fail --silent --show-error https://letsencrypt.org/certs/staging/gen-y/root-yr.pem -o "$TRUST_DIR/yr.pem"
-for root in x1 x2 ye yr; do
-  openssl x509 -in "$TRUST_DIR/$root.pem" -noout -subject -dates
-done
-awk '/-----BEGIN CERTIFICATE-----/,/-----END CERTIFICATE-----/' \
-  "$TRUST_DIR/public.pem" "$TRUST_DIR/x1.pem" "$TRUST_DIR/x2.pem" \
-  "$TRUST_DIR/ye.pem" "$TRUST_DIR/yr.pem" > "$TRUST_DIR/ca-bundle.pem"
-openssl crl2pkcs7 -nocrl -certfile "$TRUST_DIR/ca-bundle.pem" -outform DER >/dev/null
-```
-
-Verify the prepared bundle:
-
-```bash
-curl --fail --silent --show-error --cacert "$TRUST_DIR/ca-bundle.pem" \
-  https://valid.x1.staging-test-certs.letsencrypt.org/ --output /dev/null
-```
-
-Use the test browser's workstation procedure to trust the staging roots without changing ordinary browser or OS trust. A separate profile alone does not isolate the CA store. Open the same test URL in that browser and require a valid connection without an exception or an HTTPS-error bypass. Reuse this trust configuration for disposable test sessions.
+Install only the native clients your package needs for acceptance and recovery. For a Restic repository, install the native Restic client (`brew install restic` on macOS) and check `restic version` against the release instructions. For database recovery, confirm the client can read the selected dump format.
 
 ### Select the operating identity
 
@@ -414,7 +510,7 @@ for tool in pass gpg gpg-agent; do
 done
 ```
 
-Verify silent decryption of a required retained entry with the selected store and keyring, as in [operational checkout verification](#verify-the-operational-checkout).
+Once you have the store, verify silent decryption of a required retained entry with the selected keyring during [operational checkout verification](#verify-the-operational-checkout).
 
 #### GitHub repository administration
 
@@ -774,37 +870,35 @@ For environment-only inputs, pipe the native producer into `pass insert --multil
 
 Use direnv-hooked Bash with the [prepared keyring and selected store](#select-the-operating-identity). File retrieval needs Bash 4 or later, not macOS system Bash 3.2. If the package instead uses standalone custody or independently supplied file or environment credentials, obtain the inputs from their custodian. Provider and cluster credentials stay at their recorded owners.
 
-Set the `REQUIRED_INPUTS` Bash array to this operation's complete list of binding names from `installation.yaml`, unless the package already did so. The fallback below is the Keycloak admin example, not a way to discover requirements. Run the [read-only validator](#check-changes-to-installationyaml) for references and safe destinations; it cannot tell whether the list is complete. Check every required binding before decrypting any, and keep decrypted values out of the terminal, logs and Git:
+Use the `REQUIRED_INPUTS` Bash array supplied by the package. Otherwise set it to the complete set of binding names for this operation. For a single input just retained, use `REQUIRED_INPUTS=("$INPUT_ID")`. Run the [read-only validator](#check-changes-to-installationyaml) for references and safe destinations; it cannot tell whether the list is complete.
+
+If you need to identify binding names, list those owned or consumed by the selected service. For another kind of owner, use its recorded kind and ID instead. Match the names to the package's required set; don't retrieve everything listed.
+
+```bash
+yq -o=json '.protectedInputs // {}' "$VALUES" |
+  jq -r --arg kind service --arg id "${INSTANCE:?Select a service first}" '
+    to_entries[] | select(.value.owner == {kind:$kind,id:$id} or
+      any(.value.consumers[]?; .kind == $kind and .id == $id)) | .key'
+```
+
+Check all required bindings before decrypting any. Keep decrypted values out of the terminal, logs and Git:
 
 ```bash
 set +x
 set -euo pipefail
-if ! declare -p REQUIRED_INPUTS >/dev/null 2>&1; then
-  REQUIRED_INPUTS=(keycloak-admin-username keycloak-admin-password)
-fi
+declare -p REQUIRED_INPUTS >/dev/null
 test "${#REQUIRED_INPUTS[@]}" -gt 0
-for INPUT in "${REQUIRED_INPUTS[@]}"; do
-  export INPUT
-  yq -e '.protectedInputs[strenv(INPUT)] |
+for binding in "${REQUIRED_INPUTS[@]}"; do
+  INPUT="$binding" yq -e '.protectedInputs[strenv(INPUT)] |
     select(.owner != null) | select(.purpose != null) | select(.credential != null)' "$VALUES" >/dev/null || exit 1
 done
-```
-
-If you need to identify binding names before setting `REQUIRED_INPUTS`, list those for the relevant owner or consumer (Keycloak is the example). Match the result to the package's required set; a directory or inventory listing alone cannot establish completeness:
-
-```bash
-export INPUT_OWNER_KIND=service INPUT_OWNER_ID=keycloak
-yq -o=json '.protectedInputs' "$VALUES" |
-  jq -r --arg kind "$INPUT_OWNER_KIND" --arg id "$INPUT_OWNER_ID" '
-    to_entries[] | select(.value.owner == {kind:$kind,id:$id} or
-      any(.value.consumers[]?; .kind == $kind and .id == $id)) | .key'
 ```
 
 For each required file binding, set `INPUT` explicitly to its name before running both file blocks. The first reads the recorded entry and destination:
 
 ```bash
 set -euo pipefail
-export INPUT="${INPUT:-keycloak-admin-password}"
+export INPUT="${INPUT:?Select a required file binding}"
 ENTRY=$(yq -er '.protectedInputs[strenv(INPUT)].credential.passEntry' "$VALUES")
 RELATIVE_FILE=$(yq -er '.protectedInputs[strenv(INPUT)].destination.file' "$VALUES")
 case "${RELATIVE_FILE,,}" in ssh.config|ssh.config/*|known_hosts|known_hosts/*) exit 1 ;; esac
@@ -842,12 +936,12 @@ Now verify the existing file or decrypt a new one privately. This refuses direct
 )
 ```
 
-Repeat both file blocks for each required file. For an environment binding, replace the example `INPUT` below with its name and load the value into the recorded variable without displaying it:
+Repeat both file blocks for each required file. For an environment binding, set `INPUT` to its name and load the value into the recorded variable without displaying it:
 
 ```bash
 set +x
 set -euo pipefail
-export INPUT=dns-administration
+export INPUT="${INPUT:?Select a required environment binding}"
 ENTRY=$(yq -er '.protectedInputs[strenv(INPUT)].credential.passEntry' "$VALUES")
 DESTINATION=$(yq -er '.protectedInputs[strenv(INPUT)].destination.environment' "$VALUES")
 STORE=$(yq -er '.credentials.passStore' "$VALUES")
@@ -946,17 +1040,20 @@ set -euo pipefail
 PASSWORD_STORE_DIR="$PASSWORD_STORE_DIR" pass show "$ENTRY" >/dev/null
 ```
 
-After those checks pass, enter this checkout. Run these commands separately: review the displayed root loader and inventory access bindings before running `direnv allow`:
+After those checks pass, enter the checkout and inspect the root loader:
 
 ```bash
 cd "$WORK_DIR"
 cat .envrc
+```
+
+Review the loader and the record's access bindings before approving them:
+
+```bash
 direnv allow
 ```
 
-At the next prompt, check the intended nodes and workloads through [daily operation](#daily-operation) and perform the agreed [service acceptance](#work-with-a-service). [Retrieve protected inputs](#retrieve-protected-inputs) where the package needs native files. If context files are missing, use Base's [local reconstruction](https://github.com/bartlapp/base-k3s/blob/main/README.md#reconstruct-direnv-context-files), not provisioning.
-
-For each backed-up service, use its package procedure with this checkout's credentials to confirm the repository is reachable and the expected latest complete point is present. Record the observed point, or confirm that no store is configured, at handover. Unreachable or missing history does not block unrelated daily access; it does block reliance on [restore on startup](application-contract.md#startup-decision) or a [planned replacement](#planned-replacement) until resolved.
+At the next prompt, resume [takeover](#take-over-an-installation) at step 3. [Retrieve protected inputs](#retrieve-protected-inputs) where the package needs native files. If context files are missing, use Base's [local reconstruction](https://github.com/bartlapp/base-k3s/blob/main/README.md#reconstruct-direnv-context-files), not provisioning.
 
 ## Change an operator's access
 

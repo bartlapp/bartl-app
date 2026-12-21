@@ -119,15 +119,15 @@ test('the operator manual runs the offline validator against the selected instal
 });
 
 test('ordinary entry points are separate from one-time preparation and use native headings', () => {
-  assert.match(manual, /^# Operator manual$/m);
+  assert.match(manual, /^# Operating a Bartl installation$/m);
   assert.doesNotMatch(manual, /<a\b[^>]*\bid=/);
   const setup = section('One-time workstation preparation');
   for (const heading of ['Tools', 'Install and configure', 'Select the operating identity',
     'Native installation SSH', 'Check the workstation']) {
     assert.ok(setup.includes(`### ${heading}\n`), heading);
   }
-  for (const heading of ['Daily operation', 'Add a service', 'Work with a service']) {
-    assert.ok(manual.indexOf(`## ${heading}\n`) < manual.indexOf('## One-time workstation preparation\n'));
+  for (const heading of ['Explore the installation', 'Daily operation', 'Add a service', 'Work with a service']) {
+    assert.ok(manual.indexOf(section(heading)) < manual.indexOf('## One-time workstation preparation\n'));
     for (const script of blocks(heading)) {
       assert.doesNotMatch(script, /brew install|pass init|git clone|gpg --import/);
     }
@@ -142,7 +142,8 @@ test('ordinary entry points are separate from one-time preparation and use nativ
 
 test('daily interactive work is distinct from explicit package selection', () => {
   const daily = section('Daily operation');
-  assert.match(daily, /cd \/actual\/path\/to\/customer-installation/);
+  assert.match(section('Open the installation'), /cd \/actual\/path\/to\/customer-installation/);
+  assert.ok(daily.includes('](#open-the-installation)'));
   assert.doesNotMatch(section('Select the operating identity'), /dedicated shell|KUBECONFIG=\/dev\/null|select `PASSWORD_STORE_DIR` explicitly/);
   assert.match(daily, /kubectx\nkubens\nkubectl config get-contexts/);
   const supplied = daily.indexOf('(#prepare-supplied-native-access)');
@@ -295,13 +296,82 @@ for (const [repo, heading, key] of [
   });
 }
 
-test('service operation enters the retained directory and follows activation instructions directly', () => {
-  const service = section('Work with a service');
-  assert.deepEqual(blocks('Work with a service'), [
-    'cd /actual/path/to/customer-installation/clusters/cluster-1/applications/service\n',
-  ]);
-  assert.match(service, /applications\/<instance>\/deployments\/<deployment>/);
-  assert.doesNotMatch(service, /TARGET_DEPLOYMENT|TARGET_DIR|yq |printf |read -r|load_deployment/);
+test('discovery selects either placement of an instance without exposing other settings or assuming authority', t => {
+  const work = join(realpathSync(temporary(t)), 'installation with spaces');
+  const values = join(work, 'installation.yaml');
+  const env = { WORK_DIR: work, VALUES: values, DEPLOYMENT: 'unrelated', KUBE_CONTEXT: 'unrelated' };
+  const inventory = {
+    schemaVersion: 1, customer: 'example', installation: 'production',
+    services: { archive: { setting: 'not-for-listing' }, unplaced: {} },
+    clusters: Object.fromEntries(['east', 'west'].map(id => [id, {
+      management: 'external', ownership: 'external', kubeconfig: { context: id },
+      observed: { api: { endpoint: `https://${id}.example.org` } },
+    }])),
+    packages: {
+      old: { chart: 'oci://registry.example.org/documents', version: '1.0.0' },
+      next: { chart: 'oci://registry.example.org/documents', version: '2.0.0' },
+    },
+    deployments: {
+      archive: { instance: 'archive', cluster: 'east', namespace: 'one', release: 'files', package: 'old' },
+      replacement: { instance: 'archive', cluster: 'west', namespace: 'two', release: 'files', package: 'next' },
+    },
+  };
+  assert.deepEqual(validateInstallation(inventory), { valid: true, errors: [] });
+  const list = snippet('List applications and deployments', 'jq ');
+  const select = snippet('Select a deployment', 'read -r');
+  const pick = id => run(`{\n${select}\n} <<< "$PICK" && pwd`, { ...env, PICK: id }, work);
+  put(values, JSON.stringify(inventory));
+  const listing = run(list, env, work);
+  success(listing);
+  assert.match(listing.stdout, /example.*production/);
+  assert.match(listing.stdout, /unplaced/);
+  assert.doesNotMatch(listing.stdout, /not-for-listing|unrelated/);
+  for (const [id, d] of Object.entries(inventory.deployments)) {
+    const row = [id, d.instance, d.cluster, d.namespace, d.release, d.package, inventory.packages[d.package].version];
+    assert.ok(listing.stdout.split('\n').includes(row.join('\t')));
+    const ordinary = join(work, 'clusters', d.cluster, 'applications', d.instance);
+    const destination = id === d.instance ? ordinary : join(ordinary, 'deployments', id);
+    mkdirSync(destination, { recursive: true });
+    const missing = pick(id);
+    assert.notEqual(missing.status, 0, 'a directory without a selector is not a deployment context');
+    assert.match(missing.stderr, /Missing deployment context/);
+    put(join(destination, '.envrc'), 'exit 1\n');
+    const entered = pick(id);
+    success(entered);
+    assert.equal(entered.stdout.trim(), destination, 'selection changes directory without sourcing .envrc');
+  }
+  for (const id of ['', 'unplaced', 'unknown', '../archive']) assert.notEqual(pick(id).status, 0);
+  assert.equal(readFileSync(values, 'utf8'), JSON.stringify(inventory));
+  put(values, 'schemaVersion: 1\ncustomer: example\ninstallation: empty\n');
+  const empty = run(list, env, work);
+  success(empty);
+  assert.match(empty.stdout, /example.*empty/);
+  assert.notEqual(pick('archive').status, 0);
+});
+
+test('operation checks the selected release and looks up provider bindings by instance, not deployment', t => {
+  const work = temporary(t);
+  const env = { VALUES: join(work, 'installation.yaml'), DEPLOYMENT: 'replacement', INSTANCE: 'archive',
+    CLUSTER_ID: 'west', KUBE_CONTEXT: 'target', NS: 'two', RELEASE: 'files', PACKAGE: 'next', PACKAGE_VERSION: '2.0.0' };
+  const inspect = snippet('Work with a service', 'PACKAGE_VERSION');
+  const result = run(inspect, env);
+  success(result);
+  for (const key of ['DEPLOYMENT', 'INSTANCE', 'CLUSTER_ID', 'KUBE_CONTEXT', 'NS', 'RELEASE', 'PACKAGE', 'PACKAGE_VERSION']) {
+    assert.ok(result.stdout.includes(env[key]), key);
+    assert.notEqual(run(inspect, { ...env, [key]: '' }).status, 0, key);
+  }
+  const lookup = snippet('Find connections and backups', '.resolved');
+  const oidc = { provider: 'login', issuer: 'https://login.example.org/realms/staff' };
+  const backup = { endpoint: 'store', repository: 'rest:https://backup.example.org/files/' };
+  const bindings = archive => ({ bindings: { archive, replacement: { repository: 'wrong', issuer: 'wrong' } } });
+  put(env.VALUES, JSON.stringify({ resolved: { oidc: bindings(oidc), backup: bindings(backup) } }));
+  const connections = run(lookup, env);
+  success(connections);
+  assert.deepEqual(JSON.parse(connections.stdout), { ...oidc, ...backup });
+  put(env.VALUES, 'services:\n  archive: {}\n');
+  const direct = run(lookup, env);
+  success(direct);
+  assert.deepEqual(JSON.parse(direct.stdout), { provider: null, issuer: null, endpoint: null, repository: null });
 });
 
 test('one-time workstation trust bundling preserves every certificate and supplies certificate-only inventory trust', t => {
@@ -319,7 +389,8 @@ test('one-time workstation trust bundling preserves every certificate and suppli
     ...Object.fromEntries(['x1', 'x2', 'ye', 'yr'].map((name, index) => [`${name}.pem`, certificates[index + 2]])),
   };
   for (const [name, content] of Object.entries(sources)) put(join(trust, name), content);
-  const preparation = snippet('Staging TLS test clients', 'TRUST_DIR=');
+  const verification = readFileSync(join(root, 'records/reference-installation/verification.md'), 'utf8');
+  const preparation = verification.split('### Staging TLS test clients\n')[1].match(/```bash\n([\s\S]*?)```/)[1];
   const bundling = preparation.slice(preparation.indexOf("awk '/-----BEGIN CERTIFICATE-----/"));
   assert.ok(bundling.startsWith('awk '));
   success(run(`set -euo pipefail\n${bundling}`, { TRUST_DIR: trust }));
@@ -604,7 +675,7 @@ test('complete-set retrieval verifies existing repository inputs and reconstruct
     if (name.startsWith('alpha-')) put(join(work, `protected/${name}`), `retained-${name}`);
   }
   put(values, JSON.stringify({ credentials: { passStore: 'store' }, protectedInputs }));
-  const complete = blocks('Retrieve protected inputs')[0];
+  const complete = snippet('Retrieve protected inputs', 'declare -p REQUIRED_INPUTS');
   const resolveSource = blocks('Retrieve protected inputs')[2];
   const retrieve = blocks('Retrieve protected inputs')[3];
   const script = `REQUIRED_INPUTS=(${names.join(' ')})\n${complete}\nfor INPUT in "\${REQUIRED_INPUTS[@]}"; do\n${resolveSource}\n${retrieve}\ndone`;
@@ -687,7 +758,8 @@ test('required operation bindings fail missing inputs before retrieval, without 
   const work = join(path, 'installation');
   mkdirSync(work);
   const selected = { ...env, VALUES: values, WORK_DIR: work };
-  const script = blocks('Retrieve protected inputs')[0];
+  const complete = snippet('Retrieve protected inputs', 'declare -p REQUIRED_INPUTS');
+  const script = `REQUIRED_INPUTS=(keycloak-admin-username keycloak-admin-password)\n${complete}`;
   for (const protectedInputs of [{}, { 'keycloak-admin-username': inputs['keycloak-admin-username'] }, inputs]) {
     put(values, JSON.stringify({ protectedInputs }));
     const result = run(script, selected);
@@ -695,11 +767,16 @@ test('required operation bindings fail missing inputs before retrieval, without 
     assert.equal(result.stdout, '');
     assert.deepEqual(readdirSync(store), [], 'completeness does not enumerate/decrypt store content');
   }
-  const candidates = run(blocks('Retrieve protected inputs')[1], selected);
+  assert.notEqual(run(`unset REQUIRED_INPUTS\n${complete}`, selected).status, 0);
+  assert.notEqual(run(`REQUIRED_INPUTS=()\n${complete}`, selected).status, 0);
+  const find = snippet('Retrieve protected inputs', 'to_entries[]');
+  const candidates = run(find, { ...selected, INSTANCE: 'keycloak' });
   success(candidates);
   assert.deepEqual(candidates.stdout.trim().split('\n').sort(), Object.keys(inputs).sort());
   const source = blocks('Retrieve protected inputs')[2];
   put(values, JSON.stringify({ credentials: { passStore: 'store' }, protectedInputs: inputs }));
+  assert.notEqual(run(`unset INPUT\n${source}`, selected).status, 0);
+  selected.INPUT = 'keycloak-admin-password';
   const resolved = run(`set -e\n${source}\nprintf '%s|%s' "$ENTRY" "$FILE"`, selected);
   success(resolved);
   assert.equal(resolved.stdout, `admin/password|${work}/protected/password`);
@@ -722,6 +799,26 @@ test('required operation bindings fail missing inputs before retrieval, without 
   assert.notEqual(run(source, selected).status, 0, 'missing pass references stop the block itself');
   rmSync(values);
   assert.notEqual(run(`set -e\n${source}`, selected).status, 0);
+});
+
+test('environment retrieval uses only the requested binding and never displays the value', t => {
+  const { path, store, env } = passFixture(t);
+  const work = join(path, 'installation');
+  const selected = { ...env, VALUES: join(work, 'installation.yaml'), WORK_DIR: work, INPUT: 'chosen' };
+  put(selected.VALUES, JSON.stringify({
+    credentials: { passStore: 'store' },
+    protectedInputs: { chosen: { credential: { passEntry: 'example' }, destination: { environment: 'FIXTURE_VALUE' } } },
+  }));
+  put(join(store, 'example.gpg'), 'synthetic input');
+  const load = snippet('Retrieve protected inputs', 'destination.environment');
+  const result = run(`${load}\ntest "$FIXTURE_VALUE" = 'synthetic input'`, selected);
+  success(result);
+  assert.equal(result.stdout, '');
+  for (const change of [{ INPUT: '' }, { INPUT: 'unknown' }, { FAIL_ENTRY: 'example' }]) {
+    const refused = run(load, { ...selected, ...change });
+    assert.notEqual(refused.status, 0);
+    assert.doesNotMatch(refused.stdout + refused.stderr, /synthetic/);
+  }
 });
 
 test('documented SSH adapter preserves native selection, overrides and offline Git precedence', t => {
@@ -1279,7 +1376,11 @@ export KUBECONFIG="$WORK_DIR/fixture-public.json"
       { APPROVED_RECIPIENTS_FILE: differentRecipients },
     ]) assert.notEqual(run(checks[0], { ...operational, ...changed }).status, 0);
     assert.notEqual(run(checks[1], { ...operational, FAIL_ENTRY: 'required/credential' }).status, 0);
-    success(run(`direnv() { "$NATIVE_DIRENV" "$@"; }\n${checks[2]}`, operational));
+    const review = run(checks[2], operational);
+    success(review);
+    assert.equal(review.stdout, loader);
+    assert.equal(existsSync(selected.ACTIVATION_MARKER), false);
+    success(run(`direnv() { "$NATIVE_DIRENV" "$@"; }\n${checks[3]}`, operational, work));
     const activated = run(`"$NATIVE_DIRENV" exec "$WORK_DIR" bash -c '
       test "$WORK_DIR" = "$EXPECTED_WORK_DIR" &&
       test "$PASSWORD_STORE_DIR" = "$EXPECTED_STORE" &&

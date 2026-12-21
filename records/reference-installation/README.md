@@ -39,7 +39,7 @@ Use [Base DNS-01 issuance](https://github.com/bartlapp/base-k3s/blob/main/docs/k
 
 ### Prepare test client trust
 
-Follow [Prepare test client trust](verification.md#prepare-test-client-trust) to reuse workstation/browser trust and supply the bundle to new applications.
+[Prepare the qualification workstation](verification.md#prepare-the-qualification-workstation) once, including staging TLS trust. Then [select the test client trust](verification.md#prepare-test-client-trust) for this run and supply the bundle to new applications.
 
 ## Selected test objectives
 
