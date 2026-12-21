@@ -493,6 +493,8 @@ set -euo pipefail
 PASSWORD_STORE_DIR="$PASSWORD_STORE_DIR" pass show "$ENTRY" >/dev/null
 ```
 
+Verify each backed-up service's recovery reachability through its package's backup procedure before relying on restore: with this checkout's credentials, its backup repository is reachable and the expected latest complete point is present. Unreachable or missing backup history does not block unrelated daily access, but it MUST block relying on [restore on startup](application-contract.md#how-the-application-starts) or a planned replacement until resolved; record the observed point, or the confirmed absence of a configured store, with the handover.
+
 Review the root loader and inventory access bindings, then approve this same checkout:
 
 ```bash

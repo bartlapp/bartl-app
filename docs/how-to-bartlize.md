@@ -12,7 +12,7 @@ The [installation contract](https://github.com/bartlapp/bartl-app/blob/main/docs
 
 ## Start with one supported configuration
 
-Name the release, persistence, dependencies, target requirements and supported source backup/data versions. Support reconstruction and replacement on an independent target through the same reconstruction procedure used for disaster recovery. Whether data is already present or restored, run the same native startup and data-upgrade procedure for the selected release. Establish the useful behavior that must survive reconstruction, covered failures, permitted interruption and data loss, and the dependencies and operating effort the team can accept.
+Name the release, persistence, the routine-capture profile, dependencies, target requirements and supported source backup/data versions. Support reconstruction and replacement on an independent target through the same reconstruction procedure used for disaster recovery. Whether data is already present or restored, run the same native startup and data-upgrade procedure for the selected release. Establish the useful behavior that must survive reconstruction, covered failures, permitted interruption and data loss, and the dependencies and operating effort the team can accept.
 
 Separate owned mutable state, derived or disposable state, immutable software and target configuration. Identify external keys and dependencies needed for recovery.
 
@@ -43,6 +43,8 @@ Name the shell and working directory, including remote-shell exits and prompt bo
 Each operation has one owning procedure. Link shared prerequisites rather than duplicate them. A handoff names its entry point, required inputs, expected outputs and continuation; the operator must not assemble fragments from unrelated sections. Package recipes remain usable without the company Customer Journey. Release, installation identity, effective configuration and protected-input references must suffice to invoke the ordinary interface.
 
 A deliberately broad qualification exercise is not excessive merely because it covers many cases; its checks do not become obligations of ordinary operation.
+
+State the package's compliance with the [applicable contract cases](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#supported-configuration-and-catalogue-evidence) in its README: for each case, whether the package implements and qualifies it, implements it without qualification, or leaves it outstanding, and which release evidence covers it. An applicable case missing from that list is a documentation defect, not a neutral omission; a governing requirement the package cannot yet meet is named there with its operating consequence rather than left silent.
 
 Define stop and removal alongside installation. If removal retains state for reuse, exercise authorized reinstall without admitting a competing predecessor. Retained data alone does not establish that procedure. Keep the coordination needed to finish removal available until its work is done.
 

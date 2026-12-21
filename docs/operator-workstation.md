@@ -24,6 +24,8 @@ ssh c1n1    # pattern is cNnM
 exit       # return from SSH to the workstation
 ```
 
+When a service supports scheduled capture, check its backup health through that package's backup procedure before leaving scope: the latest complete recovery point must be recent within the configured schedule. Healthy nodes and pods do not establish backup health; a stale or failed schedule is an operating failure to resolve through the package's procedure.
+
 Leave installation scope when finished:
 
 ```bash
@@ -68,6 +70,7 @@ Continue with the selected package's new-deployment procedure:
 | Restic    | [Prerequisites and release](https://github.com/bartlapp/bartl-restic/blob/main/README.md#prerequisites-and-release)                                          |
 | Paperless | [Select cluster access and obtain the release](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#select-cluster-access-and-obtain-the-release) |
 | Forgejo   | [Supported profile and release](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#supported-profile-and-release)                                 |
+| Zammad    | [Install a new deployment](https://github.com/bartlapp/bartl-zammad/blob/main/README.md#install-a-new-deployment)                                            |
 
 Continue from this selected cluster directory; the package entry preserves the installation and cluster selection.
 
@@ -153,7 +156,7 @@ export PATH="$(brew --prefix openssl@3)/bin:$PATH"
 
 Install native clients once on the operator workstation for the selected package's repository acceptance and the reference qualification's [additional fixtures and comparisons](reference-installation/verification.md#prepare-workstation-fixture-inputs). A remains the reference backup host, not a second root client.
 
-Install only the clients needed by the selected operation; the full reference uses all tools below. Use Bash 5 or later for the reference's arrays and uppercase expansion; macOS's system Bash 3.2 is insufficient. Use Restic, Git with Git LFS 3.x, SQLite 3 with read-only CLI support and PostgreSQL 17 client tools (`pg_restore` must read the selected Paperless dump version). Obtain native macOS arm64 distributions on Apple Silicon, not Linux amd64 binaries. On macOS, install missing tools:
+Install only the clients needed by the selected operation; the full reference uses all tools below. Use Bash 5 or later for the reference's arrays and uppercase expansion; macOS's system Bash 3.2 is insufficient. Use Restic, Git with Git LFS 3.x, SQLite 3 with read-only CLI support and PostgreSQL 17 client tools (`pg_restore` must read the selected Paperless and Zammad dump versions). Obtain native macOS arm64 distributions on Apple Silicon, not Linux amd64 binaries. On macOS, install missing tools:
 
 ```bash
 brew install bash restic git git-lfs sqlite libpq@17
