@@ -1,14 +1,12 @@
 # Reference qualification: setup, fixtures and service checks
 
-For the [full composed qualification](README.md#selected-test-objectives), use the prepared operator workstation for native clients and comparisons. Ordinary runtime, HTTPS and repository round-trip acceptance remains with each package's matching release procedure. This chapter adds synthetic fixtures and recovery comparisons. Keep plaintext fixtures and comparison files protected on the workstation, outside application storage.
+Use the [reference plan](README.md#selected-test-objectives) for the order of work. The matching package releases own ordinary runtime, HTTPS, repository and Git acceptance. Run the extra fixtures and comparisons below on the prepared workstation. Use the named deployment terminal for package commands and the dedicated Bash test terminal for fixtures.
 
-The local `evidence/` directory is temporary test workspace. Keep source observations, fixtures and comparison output until their dependent checks and authorized cleanup are complete. Before disposal, retain a compact secret-free result with versions, exercised cases, outcomes and untested limits at the existing [qualification record](README.md#qualification), following the [release/integration recording policy](../../docs/application-contract.md#package-delivery-and-qualification-method). An existing recorded test result with these details is sufficient; link it rather than creating a second report. Do not retain credentials, database restores or log dumps as that result.
-
-Use each package's selected deployment terminal and matching release procedure at its checkpoints.
+Keep receipts, plaintext fixture inputs and comparisons in the protected, temporary `evidence/` workspace until the checks and authorized cleanup are complete.
 
 ## Prepare test client trust
 
-Use the [prepared workstation and test browser](../../docs/operator-manual.md#staging-tls-test-clients). In the installation's test terminal, select the reusable bundle for curl and Git; its public roots also support provider APIs and artifact downloads:
+Use the [prepared workstation and test browser](../../docs/operator-manual.md#staging-tls-test-clients). In the installation's Bash test terminal, select the reusable bundle for curl and Git; it includes public roots for provider APIs and downloads:
 
 ```bash
 set -euo pipefail
@@ -21,11 +19,11 @@ export CURL_CA_BUNDLE="$TEST_CA_BUNDLE" GIT_SSL_CAINFO="$TEST_CA_BUNDLE"
 mkdir -p "$WORK_DIR/evidence"
 ```
 
-Use this bundle as the custom client CA input to [Paperless](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#custom-client-ca-trust), [Forgejo](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#custom-client-ca-trust) and [Restic](https://github.com/bartlapp/bartl-restic/blob/main/README.md#prepare-the-endpoint-certificate). Newly created applications need this trust provisioned; the workstation and browser do not need another download or import. Keep certificate and hostname verification enabled.
+Supply the bundle as the custom client CA to new [Paperless](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#custom-client-ca-trust), [Forgejo](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#custom-client-ca-trust) and [Restic](https://github.com/bartlapp/bartl-restic/blob/main/README.md#prepare-the-endpoint-certificate) deployments. Keep certificate and hostname verification enabled. Do not repeat the workstation or browser import.
 
 ## Verify a repository
 
-Use the [one-time native client preparation](../../docs/operator-manual.md#verification-and-recovery-clients). In the selected Restic deployment terminal, retrieve missing repository working inputs through its [retained bindings](https://github.com/bartlapp/bartl-restic/blob/main/README.md#prepare-repository-inputs) and shared [protected-input retrieval](../../docs/operator-manual.md#retrieve-protected-inputs). Existing encrypted entries remain authoritative; never regenerate keys or use a personal store. The package derives the nonsecret username from its declaration. Choose `REPOSITORY` once at the package's repository checkpoint:
+Use the [prepared native clients](../../docs/operator-manual.md#verification-and-recovery-clients). In Restic's deployment terminal, select `REPOSITORY` at the package checkpoint. If working files are missing, use Restic's [retained bindings](https://github.com/bartlapp/bartl-restic/blob/main/README.md#prepare-repository-inputs) and [protected-input retrieval](../../docs/operator-manual.md#retrieve-protected-inputs). Keep the retained keys and declared username; do not generate replacements or use a personal store.
 
 ```bash
 export REPOSITORY="${REPOSITORY:-keycloak}"
@@ -39,11 +37,11 @@ test -s "$INSTALL_DIR/protected/ca.crt"
 cp "$INSTALL_DIR/protected/ca.crt" "$REPOSITORY_INPUTS/ca.crt"
 ```
 
-The copied `ca.crt` is public endpoint trust from the package's retained CA working input, not another credential authority. Run Restic's [Verify repository access from a client](https://github.com/bartlapp/bartl-restic/blob/main/README.md#verify-repository-access-from-a-client) on this workstation, retaining these supplied variables. Require authenticated backup, restore with the same append-only account and byte equality over HTTPS. Do not copy credentials to A, read its backend volume or grant the client endpoint administration authority. Repeat only when the package checkpoint calls for it.
+With these variables, run Restic's [client check](https://github.com/bartlapp/bartl-restic/blob/main/README.md#verify-repository-access-from-a-client) on the workstation. Require authenticated backup and a byte-identical restore over HTTPS using the same append-only account. Only the public CA is copied. Do not copy credentials to A, read its volume or grant the client endpoint administration. Repeat only when a later checkpoint calls for it.
 
 ## Prepare workstation fixture inputs
 
-After all four source declarations exist, read their endpoints in a dedicated Bash test terminal. On resumption rerun this read-only block; do not maintain an exported endpoint file:
+After all four source declarations exist, run this in the dedicated Bash test terminal at the installation root. Rerun it on resumption instead of saving an endpoint file:
 
 ```bash
 set -euo pipefail
@@ -73,19 +71,11 @@ export PAPERLESS_READER=reference-user PAPERLESS_DENIED=reference-denied
 mkdir -p "$REFERENCE_DIR/forgejo" "$REFERENCE_DIR/paperless/tokens"
 ```
 
-Keep the source declarations unchanged through recovery. They retain the advertised identity against which target endpoints and SSH trust are compared. Configuration, placement, protected-input references and teardown still come from `VALUES`.
-
-## Verify browser access
-
-First [pause source captures for acceptance](#pause-source-captures-for-acceptance). Keep those schedules paused through browser and service-data checks; restore them at the coordinator's source schedule checkpoint. Scheduled capture interruption is not a reason to replay an uncertain mutation.
-
-In the provider realm selected by Keycloak's declaration, create a synthetic enabled user `reference-user` with verified email `reference-user@example.invalid`, a retained password and no pending required action. Use native Keycloak administration, not consumer-side email linking. Retain the realm/user/client IDs as temporary comparison inputs; they must survive recovery.
-
-Open `https://$FORGEJO_HOST`, choose “Sign in with keycloak”, authenticate as that user and verify a distinct Forgejo `reference-user` account. Check logout and new login through the real HTTPS endpoint. Do not grant this user administration. Verify local administrator login separately using the retained `protected/bootstrap/username` and password. Keep comparison IDs under the exercise's ignored `evidence/` directory, without passwords or tokens.
+Keep the source declarations unchanged for the target endpoint and SSH trust comparisons; use `VALUES` for placement, protected-input references and teardown.
 
 ## Pause source captures for acceptance
 
-Forgejo and Paperless captures interrupt intake. Their five-minute test schedules must not race browser administration, Git pushes or API mutations. In each package's own direnv-hooked terminal, load its retained deployment context and inspect status through the selected package's procedure. Complete any admitted capture/publication before continuing; do not cancel active work or retry an uncertain write. Retain that deployment's actual schedule and pause new scheduled admission:
+In each consumer's own direnv-hooked deployment terminal, use its package status checks to finish any admitted capture/publication before pausing the schedule. Do not cancel active work or replay an uncertain write. Save the actual schedule before pausing new scheduled admission:
 
 ```bash
 set -euo pipefail
@@ -97,19 +87,27 @@ fi
 yq -i '.services[strenv(INSTANCE)].backup.schedule = ""' "$VALUES"
 ```
 
-Apply the change through [Forgejo's Apply static configuration](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#apply-static-configuration) or [Paperless's Apply changes to a running deployment](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#apply-changes-to-a-running-deployment), using the procedures matching the recorded releases, including chart-backed preparation and current-generation status/drain checks. Then check this test's effective schedule:
+Apply through [Forgejo's static configuration](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#apply-static-configuration) or [Paperless's running-deployment change](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#apply-changes-to-a-running-deployment), using the matching releases, chart-backed preparation and current-generation status/drain checks. Verify the effective schedule:
 
 ```bash
 test -z "$(kubectl --context "$KUBE_CONTEXT" -n "$NS" get "${INSTANCE}application/$INSTANCE" -o jsonpath='{.spec.backup.schedule}')"
 ```
 
-Require no executing capture/publication work, and complete this pause for both consumers before acceptance. If a precondition fails, finish the admitted operation through its package procedure before returning here. If a prior write failed, inspect its native result before deciding whether any write remains necessary. Keep these temporary schedule inputs until source acceptance is complete; restore them at [the source schedule checkpoint](#restore-source-schedules-after-acceptance).
+Once both schedules are empty and both consumers have drained capture/publication work, continue with [browser access](#verify-browser-access). Keep the saved schedules until [source acceptance finishes](#restore-source-schedules-after-acceptance).
+
+## Verify browser access
+
+Start only after both [consumer schedules are paused](#pause-source-captures-for-acceptance).
+
+In Keycloak's declared realm, use native administration to create the enabled synthetic user `reference-user` with verified email `reference-user@example.invalid`, a retained password and no pending required action. Save the realm/user/client IDs under `evidence/` for the recovery comparison, without passwords or tokens.
+
+At `https://$FORGEJO_HOST`, choose “Sign in with keycloak”. Verify that `reference-user` gets a distinct nonadministrator account, then log out and sign in again over HTTPS. Do not link by email. Separately verify local administrator login with the retained bootstrap username and password. Continue with [Forgejo fixture access](#prepare-forgejo-fixture-access).
 
 ## Prepare Forgejo fixture access
 
-Use the workstation's dedicated test terminal after ordinary package acceptance. Retrieve the retained current administrator password through its existing `protectedInputs` binding and the selected sibling store using [protected-input retrieval](../../docs/operator-manual.md#retrieve-protected-inputs), to the binding's recorded destination. For this unchanged synthetic administrator that is the original bootstrap password. Keep the package-created username/email; changing bootstrap files does not reset a restored administrator. Missing or rotated credentials must be resolved through their current retained binding before continuing.
+After ordinary Forgejo acceptance, use [protected-input retrieval](../../docs/operator-manual.md#retrieve-protected-inputs) to retrieve the current administrator password to its retained `protectedInputs` destination. For this unchanged synthetic administrator, that is the original bootstrap password. Keep the package-created username and email; editing bootstrap files does not reset a restored administrator. Resolve missing or rotated credentials through the current binding.
 
-Run this block whenever resuming Forgejo fixture checks, after [reading workstation fixture inputs](#prepare-workstation-fixture-inputs):
+In the workstation test terminal, [read fixture inputs](#prepare-workstation-fixture-inputs), then run this block again whenever you resume Forgejo checks:
 
 ```bash
 set -euo pipefail
@@ -143,13 +141,15 @@ export GIT_SSH_COMMAND="ssh -i \"$CLIENT/client-key\" -o IdentitiesOnly=yes -o B
 cd "$CLIENT"
 ```
 
-The creation response below supplies canonical `owner.login`. After creation read it from `repository.json`; later sessions use this same receipt, not a second configured owner.
+Continue with [source data creation](#create-data-before-recovery) on the first run. Its `repository.json` supplies the canonical owner for later sessions.
 
 ## Create data before recovery
 
-Use K3s ServiceLB for the package's default SSH Service through Forgejo's [DNS, TLS and SSH exposure](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#dns-tls-and-ssh-exposure). Its host port must be free. After installation, verify serving endpoints and resolution of the declared SSH hostname to B's public node address from the workstation. Admit **only the verified workstation/administrator public IPv4 `/32`** to the declared Git SSH port through the provider firewall; preserve the existing HTTP/HTTPS and VM administration rules.
+Follow Forgejo's [DNS, TLS and SSH exposure](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#dns-tls-and-ssh-exposure). Require a free host port for the default K3s ServiceLB SSH Service, serving endpoints and workstation resolution of the declared SSH hostname to B's public node address. Admit **only the verified workstation/administrator public IPv4 `/32`** to the declared Git SSH port. Keep HTTP/HTTPS and VM administration rules unchanged.
 
-The first SSH check below deliberately runs interactively. Match `$FORGEJO_SSH_HOST:$FORGEJO_SSH_PORT` with the retained source declaration, then accept the first presented host key using the [Operator manual's prepared SSH policy](../../docs/operator-manual.md#native-installation-ssh). The dedicated test terminal remains in the installation's direnv scope, so the selected installation-root SSH configuration stores trust in `$WORK_DIR/known_hosts`, including for these Git destinations. Subsequent Git checks use batch mode and refuse unknown or changed keys. Do not export or copy host keys or known_hosts trust into the fixture directory.
+Stay in the installation's direnv scope. Under the [Operator manual's prepared SSH policy](../../docs/operator-manual.md#native-installation-ssh), the selected installation-root SSH configuration stores trust in `$WORK_DIR/known_hosts`.
+
+At the first prompt, match `$FORGEJO_SSH_HOST:$FORGEJO_SSH_PORT` to the retained declaration before you accept the first presented host key. Later commands require that entry without prompting. Do not export keys or copy trust into the fixture directory.
 
 ```bash
 test ! -e repository.json
@@ -183,7 +183,7 @@ git push origin review
 cd ..
 ```
 
-The checks below must confirm a nonempty, non-mirror repository with admin access, pull requests enabled and both branches present. Stop on failure; do not mask a rejected request with delays or automatic write retries.
+Before creating API artifacts, require a nonempty, non-mirror repository with admin access, pull requests enabled and both branches present:
 
 ```bash
 forgejo_api "$FORGEJO_URL/api/v1/repos/$FORGEJO_OWNER/reference" |
@@ -221,81 +221,17 @@ case "$code" in
 esac
 ```
 
-The authenticated checks above establish that this private route exists and works. Anonymous access must be denied; Forgejo may conceal the repository with 404 rather than return 403. A server failure is not denial evidence.
+The private route must work when authenticated and deny anonymous access. A 404 may conceal the repository; a server error is not denial. If a write fails, inspect the HTTP status and native state with the responsible operator before deciding whether any write remains necessary. Do not retry blindly.
 
-If any write fails, inspect its HTTP status and actual state, then resolve the cause with the responsible operator before proceeding.
-
-Complete [Paperless source acceptance](#paperless-source-acceptance) below before continuing with [Lifecycle and recovery](recovery.md). Return to the relevant recovered-data checkpoints when directed there.
-
-## Verify the same data after recovery
-
-At the recovery chapter's restricted-acceptance checkpoint, after controlled hostname takeover and target endpoint comparison but before activation, resume workstation fixture inputs and Forgejo fixture access. Admit the workstation/administrator through HTTPS and Git SSH restrictions; preserve independent VM administration. Fresh working copies, not old client data, prove recovery.
-
-```bash
-set -euo pipefail
-set +x
-cd "$REFERENCE_DIR/forgejo"
-GIT_LFS_SKIP_SMUDGE=1 git clone "$FORGEJO_URL/$FORGEJO_OWNER/reference.git" recovered-http
-cd recovered-http
-git lfs install --local
-git lfs pull
-shasum -a 256 --check ../payload.sha256
-git merge-base --is-ancestor "$(cat ../initial-head)" HEAD
-cat README.md ssh.txt
-cd ..
-ISSUE=$(jq -er .number issue.json)
-PULL=$(jq -er .number pull.json)
-forgejo_api "$FORGEJO_URL/api/v1/repos/$FORGEJO_OWNER/reference/issues/$ISSUE" |
-  jq -e '.title=="Reference issue" and .body=="Must survive recovery"'
-forgejo_api "$FORGEJO_URL/api/v1/repos/$FORGEJO_OWNER/reference/pulls/$PULL" |
-  jq -e '.title=="Reference review" and .head.ref=="review" and .base.ref=="main"'
-forgejo_api "$FORGEJO_URL/api/v1/repos/$FORGEJO_OWNER/reference/issues/$ISSUE/assets" |
-  jq -e --slurpfile expected attachment.json 'any(.[]; .uuid==$expected[0].uuid)'
-forgejo_api "$(jq -er .browser_download_url attachment.json)" > recovered-attachment.txt
-cmp attachment.txt recovered-attachment.txt
-forgejo_api "$FORGEJO_URL/api/packages/$FORGEJO_OWNER/generic/reference/1.0.0/package.txt" > recovered-package.txt
-cmp package.txt recovered-package.txt
-forgejo_api "$FORGEJO_URL/api/v1/repos/$FORGEJO_OWNER/reference/releases/tags/v1.0.0" |
-  jq -e '.name=="Reference release"'
-```
-
-Use the previously accepted entry in the selected installation's `$WORK_DIR/known_hosts`; do not accept a new key after recovery. The SSH clone below must authenticate the preserved Forgejo server identity without a prompt or any exported host-key comparison file.
-
-```bash
-GIT_LFS_SKIP_SMUDGE=1 git clone \
-  "ssh://git@$FORGEJO_SSH_HOST:$FORGEJO_SSH_PORT/$FORGEJO_OWNER/reference.git" recovered-ssh
-cd recovered-ssh
-git checkout -b verify-recovered-write
-printf 'New write on recovered C\n' > recovered.txt
-git add recovered.txt
-git commit -m 'Verify recovered write authority'
-git push origin HEAD:main
-git rev-parse HEAD > ../recovered-head
-cd ..
-cd recovered-http
-git fetch origin main
-git merge-base --is-ancestor "$(cat ../recovered-head)" origin/main
-git show origin/main:recovered.txt
-cd ..
-code=$(curl --silent --show-error -o /dev/null -w '%{http_code}' \
-  "$FORGEJO_URL/api/v1/repos/$FORGEJO_OWNER/reference")
-case "$code" in
-  401|403|404) ;;
-  *) printf 'Expected anonymous access denial, got HTTP %s\n' "$code" >&2; exit 1 ;;
-esac
-```
-
-Clear old Forgejo and Keycloak browser cookies and sign in through “Sign in with keycloak”. Confirm that `reference-user` still reads the private repository without administration rights. Compare the realm/user/client IDs with the retained source record through native Keycloak administration. Keep ordinary access restricted until these checks and each package's new-work/subsequent-backup acceptance pass. Only then may the recovery coordinator execute the package activation steps. After the new write on C, switching back to B is no longer a lossless rollback.
-
-Resume [Lifecycle and recovery](recovery.md) on the workstation.
+In a fresh browser session as `reference-user`, verify the collaborator can read the private repository without admin or write rights. Continue with [Paperless source acceptance](#paperless-source-acceptance).
 
 ## Paperless source acceptance
 
-In the administrator's browser, log in to `https://$PAPERLESS_HOST` through Keycloak as the synthetic `reference-user`. In native Paperless administration select the resulting account; do not link accounts merely by matching email. Grant the [package's native reader permissions](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#oidc-mfa-and-token-recovery), without staff/superuser status or document-change permission. Create a second synthetic active account `reference-denied` with the same model-level reader permissions but no document grants. The document grant below distinguishes the two.
+Sign in at `https://$PAPERLESS_HOST` through Keycloak as `reference-user`. In native Paperless administration select the resulting account, not an email match. Grant the [native reader permissions](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#oidc-mfa-and-token-recovery), without staff/superuser status or document-change permission. Create active `reference-denied` with the same model permissions and no document grant.
 
-Use a clean browser profile when changing test roles, or close prior pages and clear all origin storage before the next login. Clearing cookies alone can leave the previous reader's open-document titles in client state; that is not evidence from a fresh denied-user session.
+When switching roles, use a clean browser profile or close old pages and clear all origin storage. Clearing cookies alone can leave document titles from the previous reader.
 
-In the resumed source Paperless deployment terminal on the workstation, select their actual native usernames. Its loader supplies `KUBE_CONTEXT` and `NS`; do not borrow another package's context. The administrator name comes from the retained bootstrap input:
+In the resumed source Paperless deployment terminal, use its own `KUBE_CONTEXT` and `NS`. The block reads the retained administrator name and selects the two fixture usernames:
 
 ```bash
 set -euo pipefail
@@ -323,7 +259,7 @@ done
 
 ### Resume Paperless fixture access
 
-In the workstation test terminal, rerun [workstation fixture inputs](#prepare-workstation-fixture-inputs), then prepare the [native API client](https://github.com/paperless-ngx/paperless-ngx/blob/c4d1b0c7325ea8782d87c64b6738ac39d313df2e/docs/api.md). This block is read-only and can be repeated after recovery; do not rerun token generation or source uploads:
+In the workstation test terminal, rerun [fixture inputs](#prepare-workstation-fixture-inputs), then load this [native API client](https://github.com/paperless-ngx/paperless-ngx/blob/c4d1b0c7325ea8782d87c64b6738ac39d313df2e/docs/api.md) and its read-only proof helper. Repeat on C with the original tokens; do not recreate tokens or source uploads.
 
 ```bash
 set -euo pipefail
@@ -394,11 +330,11 @@ paperless_prove_consumed() {
 }
 ```
 
-Search observation has a finite **600-second qualification budget**, starting after direct document/byte verification; this is not a runtime SLA or a service configuration. Each attempt retains its UTC timestamp, HTTP code, raw body, curl exit code and stderr in a new protected `*-search-observation.*` directory. Only a valid HTTP 200 response missing the expected document permits another read, with each request bounded by the remaining budget. Invalid JSON/schema, HTTP/transport failure, an unexpected identity, title, content or owner, and deadline exhaustion stop the proof with evidence retained. Do not re-upload, reindex, restart or regenerate tokens to make it pass. Keep the existing input files and all receipts until the dependent readback and authorized cleanup are complete.
+After task, direct document and byte verification, search has **600 seconds** to return the same document. This is a qualification budget, not an SLA or service setting. Only HTTP 200 with a valid empty result permits another read. Invalid responses, unexpected data, HTTP or transport errors and deadline exhaustion stop the proof; do not re-upload, reindex, restart or regenerate tokens. Keep each attempt's UTC timestamp, HTTP code, raw body, curl exit code and stderr in its protected `*-search-observation.*` directory through readback and authorized cleanup.
 
 ### Create Paperless documents
 
-Run once from the workstation against B, with source captures paused, to prepare two small PDFs and upload the baseline:
+Run once in the workstation test terminal against B with source captures paused. Generate both PDFs, but upload only the baseline:
 
 ```bash
 for phase in baseline recovered; do
@@ -430,7 +366,7 @@ TASK_ID=$(jq -er 'select(type=="string")' baseline-task.json)
 paperless_api admin --get --data-urlencode "task_id=$TASK_ID" "$PAPERLESS_URL/api/tasks/"
 ```
 
-Wait for successful consumption in the native task result/browser before continuing; an accepted upload is not a processed document. Diagnose a failed task rather than re-uploading it. The read-only helper retains the settled native receipt and derives the document ID only from its matching successful task, then verifies direct metadata, content, owner and original bytes before observing independent search visibility. It uses the [v3.3.1 task serializer](https://github.com/paperless-ngx/paperless-ngx/blob/c4d1b0c7325ea8782d87c64b6738ac39d313df2e/src/documents/serialisers.py) and [paginated v10 task endpoint](https://github.com/paperless-ngx/paperless-ngx/blob/c4d1b0c7325ea8782d87c64b6738ac39d313df2e/src/documents/views.py), with lowercase `success` and `result_data.document_id`.
+Wait for the native task/browser to show successful consumption; an accepted upload is not a processed document. Diagnose failure without re-uploading. The helper uses the matching task's lowercase `success` and `result_data.document_id` as defined by the [v3.3.1 serializer](https://github.com/paperless-ngx/paperless-ngx/blob/c4d1b0c7325ea8782d87c64b6738ac39d313df2e/src/documents/serialisers.py) and [paginated v10 endpoint](https://github.com/paperless-ngx/paperless-ngx/blob/c4d1b0c7325ea8782d87c64b6738ac39d313df2e/src/documents/views.py). It saves that receipt, checks direct metadata, content, owner and original bytes, then checks search independently.
 
 ```bash
 set -euo pipefail
@@ -454,11 +390,11 @@ jq --arg reader "$PAPERLESS_READER" --arg denied "$PAPERLESS_DENIED" '.results |
 jq -e 'length==2 and all(.[]; .is_active and (.is_staff|not) and (.is_superuser|not))' baseline-users.json
 ```
 
-Run the next read/permission checks now and again after reconstruction with the retained tokens. They compare the restored service, not cached client files.
+Run the permission checks below now. Repeat them after reconstruction with the original tokens.
 
 ### Paperless retained-data checks
 
-In the workstation test terminal, resume workstation fixture inputs and [Paperless fixture access](#resume-paperless-fixture-access) before running the comparisons.
+In the workstation test terminal, [resume Paperless fixture access](#resume-paperless-fixture-access).
 
 ```bash
 set -euo pipefail
@@ -491,11 +427,11 @@ paperless_api admin "$PAPERLESS_URL/api/documents/$DOC_ID/" |
   jq -e '.title=="Synthetic Baseline"'
 ```
 
-In a fresh browser session verify reader OIDC login, visible baseline content, search and original download without document modification or administrator access. Confirm the denied account cannot see the document. Before source retirement, restore source schedules below and continue with [Lifecycle and recovery](recovery.md). After reconstruction, return directly to its Paperless checkpoint; do not restore source schedules on behalf of a restricted replacement.
+In a fresh browser, verify the reader can sign in through OIDC, view and search for the baseline and download the original, but cannot modify it or administer Paperless. Verify the denied user cannot see it. At initial source acceptance only, [restore the source schedules](#restore-source-schedules-after-acceptance). During the source restart or restricted recovery exercise, return to its calling checkpoint without changing schedules.
 
 ### Restore source schedules after acceptance
 
-Only after all source browser, data and permission checks pass, return to each source's retained deployment in its own package terminal and restore that deployment's saved schedule:
+After all source browser, data and permission checks pass, restore each consumer's saved schedule in its own source deployment terminal:
 
 ```bash
 set -euo pipefail
@@ -512,11 +448,11 @@ kubectl --context "$KUBE_CONTEXT" -n "$NS" get "${INSTANCE}application/$INSTANCE
   jq '.status.backup' > "$INSTALL_DIR/backup-before-schedule-resume.json"
 ```
 
-Observe a subsequent successful scheduled capture for each source through its package status commands, with a new request and full snapshot identity compared with `backup-before-schedule-resume.json`. Then remove those two temporary inputs from each source directory. Do not treat the restored schedule field or an earlier completed capture as proof that scheduling resumed.
+Require a successful scheduled capture with a new request and full point ID for each consumer, compared with `backup-before-schedule-resume.json`. Then remove both temporary inputs from each source directory and start [lifecycle and recovery](recovery.md).
 
 ### Paperless new work after recovery
 
-Only on accepted C under restricted access, resume workstation fixture inputs and [Paperless fixture access](#resume-paperless-fixture-access) in the test terminal:
+On accepted C, with ordinary access still closed, [resume Paperless fixture access](#resume-paperless-fixture-access) in the workstation test terminal. Upload the second PDF once:
 
 ```bash
 set -euo pipefail
@@ -537,14 +473,86 @@ paperless_prove_consumed recovered 'Synthetic Recovered' BARTLRECOVERED
 NEW_ID=$(cat recovered-id)
 ```
 
-Return to the package terminal and let the recovery coordinator request the subsequent capture. Keep ordinary access closed until its independent backup-readback check passes.
+Return to [Paperless restricted acceptance](recovery.md#recover-paperless-before-forgejo) for the subsequent capture and independent readback.
+
+## Verify the same data after recovery
+
+In restricted acceptance on C, after hostname takeover and target endpoint comparison, resume [Forgejo fixture access](#prepare-forgejo-fixture-access). Use allowed workstation HTTPS and Git SSH with independent VM administration. Clone fresh copies; old clients do not prove recovery.
+
+```bash
+set -euo pipefail
+set +x
+cd "$REFERENCE_DIR/forgejo"
+GIT_LFS_SKIP_SMUDGE=1 git clone "$FORGEJO_URL/$FORGEJO_OWNER/reference.git" recovered-http
+cd recovered-http
+git lfs install --local
+git lfs pull
+shasum -a 256 --check ../payload.sha256
+git merge-base --is-ancestor "$(cat ../initial-head)" HEAD
+cat README.md ssh.txt
+cd ..
+ISSUE=$(jq -er .number issue.json)
+PULL=$(jq -er .number pull.json)
+forgejo_api "$FORGEJO_URL/api/v1/repos/$FORGEJO_OWNER/reference/issues/$ISSUE" |
+  jq -e '.title=="Reference issue" and .body=="Must survive recovery"'
+forgejo_api "$FORGEJO_URL/api/v1/repos/$FORGEJO_OWNER/reference/pulls/$PULL" |
+  jq -e '.title=="Reference review" and .head.ref=="review" and .base.ref=="main"'
+forgejo_api "$FORGEJO_URL/api/v1/repos/$FORGEJO_OWNER/reference/issues/$ISSUE/assets" |
+  jq -e --slurpfile expected attachment.json 'any(.[]; .uuid==$expected[0].uuid)'
+forgejo_api "$(jq -er .browser_download_url attachment.json)" > recovered-attachment.txt
+cmp attachment.txt recovered-attachment.txt
+forgejo_api "$FORGEJO_URL/api/packages/$FORGEJO_OWNER/generic/reference/1.0.0/package.txt" > recovered-package.txt
+cmp package.txt recovered-package.txt
+forgejo_api "$FORGEJO_URL/api/v1/repos/$FORGEJO_OWNER/reference/releases/tags/v1.0.0" |
+  jq -e '.name=="Reference release"'
+```
+
+Use the pre-recovery `$WORK_DIR/known_hosts` entry. The SSH clone must authenticate the same Forgejo key without prompting; do not accept a replacement key.
+
+```bash
+GIT_LFS_SKIP_SMUDGE=1 git clone \
+  "ssh://git@$FORGEJO_SSH_HOST:$FORGEJO_SSH_PORT/$FORGEJO_OWNER/reference.git" recovered-ssh
+cd recovered-ssh
+git checkout -b verify-recovered-write
+printf 'New write on recovered C\n' > recovered.txt
+git add recovered.txt
+git commit -m 'Verify recovered write authority'
+git push origin HEAD:main
+git rev-parse HEAD > ../recovered-head
+cd ..
+cd recovered-http
+git fetch origin main
+git merge-base --is-ancestor "$(cat ../recovered-head)" origin/main
+git show origin/main:recovered.txt
+cd ..
+code=$(curl --silent --show-error -o /dev/null -w '%{http_code}' \
+  "$FORGEJO_URL/api/v1/repos/$FORGEJO_OWNER/reference")
+case "$code" in
+  401|403|404) ;;
+  *) printf 'Expected anonymous access denial, got HTTP %s\n' "$code" >&2; exit 1 ;;
+esac
+```
+
+Clear old Forgejo and Keycloak browser cookies and sign in with Keycloak. Verify that `reference-user` can still read the private repository without write or admin rights. Compare realm/user/client IDs in native Keycloak administration. Keep ordinary access restricted. After the new write on C, switching back to B loses work.
+
+Return to [Forgejo restricted acceptance](recovery.md#recover-forgejo-while-all-applications-remain-restricted) for the acceptance capture.
+
+## Verify local retrieval
+
+After [activation and scheduled captures](recovery.md#open-the-dependency-before-its-consumer), use [local repository retrieval](../../docs/operator-manual.md#retrieve-local-repositories) in a separate workstation terminal to obtain a fresh sibling pair. Use the committed run revisions and recipients, and [verify the operational checkout](../../docs/operator-manual.md#verify-the-operational-checkout) with its own references, recovered working files and trust. Do not borrow the original checkout's working files or administrator fixture key.
+
+Verify actual SSH and Kubernetes access to A and C, the four service contexts, authentication and useful data, and ordinary-user private Forgejo clone/fetch and native LFS transfer with an empty cache. Do not contact B. This is retrieval on the prepared workstation, not recovery after losing it. Keep both pairs until [cleanup](README.md#cleanup).
+
+## Record the qualification result
+
+Before teardown, retain a compact, secret-free result outside the run-owned repositories: exact versions, cases exercised, outcomes and untested limits. Link it from the [qualification record](README.md#qualification) under the [release/integration policy](../../docs/application-contract.md#package-delivery-and-qualification-method), or link an existing result with these details instead of writing another report. For authorized early teardown, mark omitted cases as untested. Do not retain credentials, database restores or log dumps as the result.
 
 ## Dispose of qualification clients and fixtures
 
-After the final readback and scheduled-capture checks, retain only the compact result described above. If teardown is authorized before full qualification, record the missing cases rather than marking them passed or retaining the test workspace indefinitely. Then dispose of the run's test material within the authorized cleanup scope:
+After the result is safe and the checks that use these files are complete, dispose of test material within the authorized cleanup scope:
 
 1. Close run-owned browser sessions, SSH sessions, dedicated test shells and port forwards. Dispose of temporary browser data through the browser's procedure; preserve reusable browser trust and workstation preparation.
 2. Remove run-owned fixture keys, synthetic API tokens, comparison files and plaintext restore trees under `evidence/reference/` on the workstation. Revoke test tokens through native administration if retaining the applications. No client credentials or fixture directory are installed on A.
-3. Remove temporary comparison/receipt files under `evidence/`, plus the package-local test schedule and status files named in these checks. Preserve the reusable CA bundle outside the installation. Keep configuration and protected inputs until resource removal is verified; the final [installation cleanup](README.md#cleanup) then deletes both sibling repositories.
+3. Remove temporary receipts and comparisons under `evidence/` and the package-local schedule and status files named in these checks. Preserve the reusable CA bundle, installation configuration and protected inputs until resource removal is verified.
 
-Return to [installation cleanup](README.md#cleanup).
+Return to [installation cleanup](README.md#cleanup) for cluster removal and deletion of the sibling repositories.

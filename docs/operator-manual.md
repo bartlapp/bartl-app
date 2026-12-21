@@ -1,18 +1,22 @@
 # Operator manual
 
-One manual for the operator workstation: daily operation, adding and working with a service, one-time preparation, supplied cluster access, protected inputs, retained repositories and access changes.
+- **Start here:** [Prepare the workstation](#one-time-workstation-preparation), then [retrieve an installation and its encrypted store](#retrieve-installation-repositories), [connect to a supplied cluster](#use-supplied-cluster-access) or [provision a cluster with Base](https://github.com/bartlapp/base-k3s/blob/main/README.md#prerequisites).
+- **Run an installation:** [Inspect the cluster or connect to a host](#daily-operation), [operate a deployed service](#work-with-a-service) or [add a service](#add-a-service).
+- **Manage custody:** [Retain local repositories](#retain-local-repositories), [retain](#retain-a-protected-input) or [retrieve protected inputs](#retrieve-protected-inputs), or [change an operator's access](#change-an-operators-access).
 
 ## Daily operation
 
-In an ordinary Bash terminal on a prepared workstation, enter the installation's actual directory. Review direnv context files (`.envrc`) before first `direnv allow` and before approving changes:
+For pass-backed Kubernetes access or installation SSH, enter the actual installation root in [prepared Bash](#one-time-workstation-preparation). Review `.envrc` before first `direnv allow` and before approving changes:
 
 ```bash
 cd /actual/path/to/customer-installation
 ```
 
-Wait for the next prompt so direnv activates the installation. It checks the retained Kubernetes credentials; unlock your prepared GPG identity through Pinentry if prompted.
+Wait for the next prompt. For pass-backed access, unlock your prepared GPG identity through Pinentry if prompted. Stop Kubernetes work if activation reports disabled access.
 
-For [independently supplied kubeconfig access](#prepare-supplied-native-access), enter its already prepared cluster directory and wait for the next prompt before the Kubernetes commands below.
+For [independently supplied kubeconfig access](#prepare-supplied-native-access), enter the prepared cluster directory and use the explicit native checks there after the next prompt. For SSH only, skip the Kubernetes commands.
+
+For pass-backed Kubernetes access, select the context and namespace, then inspect the intended cluster:
 
 ```bash
 kubectx
@@ -21,12 +25,21 @@ kubectl config get-contexts
 kubectl get nodes
 kubectl get pods
 kubectl get pods -A
+```
 
+If you need host access, [check the SSH endpoint and trust](#native-installation-ssh) before first contact. Connect to the intended alias:
+
+```bash
 ssh c1n1    # pattern is cNnM
+```
+
+When finished, return from the remote shell:
+
+```bash
 exit       # return from SSH to the workstation
 ```
 
-When a service supports scheduled capture, check its backup health through that package's backup procedure before leaving scope: the latest complete recovery point must be recent within the configured schedule. Healthy nodes and pods do not establish backup health; a stale or failed schedule is an operating failure to resolve through the package's procedure.
+If the service has scheduled backups, use its package procedure to check that the latest complete recovery point is within the configured schedule. Healthy nodes and pods do not prove backup health. Resolve a stale or failed schedule through that procedure.
 
 Leave installation scope when finished:
 
@@ -34,11 +47,11 @@ Leave installation scope when finished:
 cd "$HOME"
 ```
 
-At the next prompt direnv restores the previous environment. Leaving neither deletes working files nor revokes running clients' credentials.
+At the next prompt direnv restores the previous environment. It does not delete working files or revoke credentials held by running clients.
 
 ## Add a service
 
-Enter the installation root as in [daily operation](#daily-operation). At the next prompt, list its clusters and choose the target:
+If the cluster lacks retained access, [prepare it first](#use-supplied-cluster-access). Enter the installation root as in [daily operation](#daily-operation). At the next prompt, list its clusters and choose the target:
 
 ```bash
 yq -r '.clusters | keys | .[]' "$VALUES"
@@ -57,84 +70,82 @@ TARGET_DIR=$(
 ) && cd "$TARGET_DIR"
 ```
 
-At the next prompt, check the selected context, nodes and storage against the package's cluster requirements:
+At the next prompt, confirm the cluster and context match your selection, and check nodes and storage against the package requirements:
 
 ```bash
 printf 'cluster=%s context=%s\n' "$CLUSTER_ID" "$KUBE_CONTEXT"
 kubectl --context "$KUBE_CONTEXT" get nodes,storageclass
 ```
 
-Continue with the selected package's new-deployment procedure:
+Stay in the selected cluster directory. Set up providers before their consumers. Check the package prerequisites before installing, then follow the instructions for the exact release you select:
 
-| Package   | New-service entry                                                                                                                                            |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Keycloak  | [Install a new deployment](https://github.com/bartlapp/bartl-keycloak/blob/main/README.md#install-a-new-deployment)                                          |
-| Restic    | [Prerequisites and release](https://github.com/bartlapp/bartl-restic/blob/main/README.md#prerequisites-and-release)                                          |
-| Paperless | [Select cluster access and obtain the release](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#select-cluster-access-and-obtain-the-release) |
-| Forgejo   | [Supported profile and release](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#supported-profile-and-release)                                 |
-| Zammad    | [Install a new deployment](https://github.com/bartlapp/bartl-zammad/blob/main/README.md#install-a-new-deployment)                                            |
+| Package   | New-service entry                                                                                                                                                                                                                                                           |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Keycloak  | [Prerequisites](https://github.com/bartlapp/bartl-keycloak/blob/main/README.md#prerequisites), then [install a new deployment](https://github.com/bartlapp/bartl-keycloak/blob/main/README.md#install-a-new-deployment)                                                     |
+| Restic    | [Prerequisites and release](https://github.com/bartlapp/bartl-restic/blob/main/README.md#prerequisites-and-release)                                                                                                                                                         |
+| Paperless | [Package and target](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#package-and-target), then [select cluster access and obtain the release](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#select-cluster-access-and-obtain-the-release) |
+| Forgejo   | [Supported profile and release](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#supported-profile-and-release)                                                                                                                                                |
+| Zammad    | [Development package limits](https://github.com/bartlapp/bartl-zammad), then [install a new deployment](https://github.com/bartlapp/bartl-zammad/blob/main/README.md#install-a-new-deployment)                                                                              |
 
-Continue from this selected cluster directory; the package entry preserves the installation and cluster selection.
+For a `pass`-backed installation, [retain the required protected inputs](#retain-a-protected-input) before first use. Otherwise, follow the package's independent custody procedure. For Git-backed operation, [commit the changed inputs locally](#retain-local-repositories).
 
-Prepare providers before consumers. Continue with the resolved release's matching instructions. For a `pass`-backed installation, [retain its required protected inputs](#retain-a-protected-input) before first use; otherwise follow the package's independent custody procedure. For Git-backed operation, [commit the changed inputs locally](#retain-local-repositories).
-
-Finish the package's acceptance over its real access path, then [work with the service](#work-with-a-service). Prepare [missing cluster access](#use-supplied-cluster-access) before installing.
+Complete the package's acceptance over its real access path. For later operations, [enter the retained deployment](#work-with-a-service).
 
 ## Work with a service
 
-Enter the service's retained deployment directory in direnv-hooked Bash:
+For status, stop/start, capture, configuration, recovery or removal, enter the service's retained deployment directory in direnv-hooked Bash:
 
 ```bash
 cd /actual/path/to/customer-installation/clusters/cluster-1/applications/service
 ```
 
-Use the retained directory; replacements have their own `applications/<instance>/deployments/<deployment>` directory. Review the deployment context file before first `direnv allow`. At the next prompt, activation selects the recorded target and shows its exact-version instructions. Follow them for status, stop/start, capture, configuration, recovery or removal.
+Use the actual retained directory; a replacement has its own `applications/<instance>/deployments/<deployment>` directory. Review its `.envrc` before first `direnv allow`. At the next prompt, follow the exact-version instructions shown by activation.
 
-Package commands use the retained explicit context, namespace and release independently of daily `kubectx`/`kubens` selection. Rebuild missing context files through Base's [reconstruction procedure](https://github.com/bartlapp/base-k3s/blob/main/README.md#reconstruct-direnv-context-files).
+Package commands use the deployment's recorded Kubernetes context, namespace and release, not the interactive `kubectx`/`kubens` selection. If context files are missing, use Base's [reconstruction procedure](https://github.com/bartlapp/base-k3s/blob/main/README.md#reconstruct-direnv-context-files).
 
 ## One-time workstation preparation
 
-Prepare tools, shell configuration, identity and applicable SSH access once, then run the checks below.
+Select the tools for your task, configure Bash and any required identities or SSH access, then [check the workstation](#check-the-workstation).
 
 ### Tools
 
-Install only the dependencies needed by the selected access path.
+Install only what your access path and package require. Package-specific prerequisites are in the package README.
 
-| Tool                                                     | Purpose                                                               | Requirement                                                                                                                                                                                    |
-| -------------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Git                                                      | Obtain source or clone/synchronize configuration and encrypted stores | Only for Git-backed operations                                                                                                                                                                 |
-| OpenSSH                                                  | Access hosts or SSH Git remotes                                       | Only for those connections, with an authorized identity                                                                                                                                        |
-| GitHub CLI (`gh`)                                        | Create private repositories and inspect access and repository rules   | Only for optional GitHub repository administration; cloning and using repositories needs Git, not `gh`                                                                                         |
-| Bash and standard Unix utilities                         | Run explicit access preparation and commissioning commands            | Bash, including when the interactive shell is Zsh                                                                                                                                              |
-| direnv                                                   | Select installation and package context                               | Required for the Base recipe; use the [normal shell hook](https://direnv.net/docs/hook.html)                                                                                                   |
-| pass                                                     | Read, generate and update encrypted credentials                       | Only when using a `pass` store                                                                                                                                                                 |
-| GnuPG, gpg-agent and pinentry                            | Encrypt/decrypt entries and unlock the operator key                   | Only for GPG-backed custody; usable private key and local prompt                                                                                                                               |
-| [Mike Farah yq](https://github.com/mikefarah/yq#install) | Read YAML inventory as JSON                                           | Go-based yq v4, not the Python tool of the same name                                                                                                                                           |
-| jq                                                       | Query JSON and check operation results                                | jq 1.6 or later                                                                                                                                                                                |
-| Node.js and npm                                          | Run the offline installation validator                                | For [inventory validation](../README.md#validate-an-installation-record); satisfy the retained [package.json](../package.json) `engines.node` range, not the exact development/CI `.nvmrc` pin |
-| kubectl                                                  | Prepare access files and operate Kubernetes                           | Within one minor version of the target API server                                                                                                                                              |
-| kubectx, kubens and fzf                                  | Select interactive Kubernetes context and namespace                   | For interactive public-profile access; native selectors with fuzzy selection                                                                                                                   |
-| Helm                                                     | Install and operate application packages                              | Helm 4.x, minimum supported version 4.3.0; select 4.3.2 for new workstation installations                                                                                                      |
-| [cmctl](https://cert-manager.io/docs/reference/cmctl/)   | Administer cert-manager and request certificate renewal               | For cert-manager administration and deliberate renewal tests, including the full ACME reference qualification                                                                                  |
-| OpenSSL / LibreSSL                                       | Generate credentials and inspect certificates                         | `rand -hex`, `x509` and `crl2pkcs7`                                                                                                                                                            |
-| hcloud                                                   | Hetzner project operations                                            | Only when creating or administering Hetzner resources                                                                                                                                          |
-| curl and dig                                             | HTTPS client calls and DNS checks                                     | `curl` 7.82 or later for `--json` and `--fail-with-body`; DNS administration uses the selected provider's interface                                                                            |
+| Tool                                                     | When needed or required version                                                                                                                                                   |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Git                                                      | Obtain the Base recipe; clone or synchronize installation and store repositories                                                                                                  |
+| OpenSSH                                                  | Connect to hosts or SSH Git remotes with an authorized identity                                                                                                                   |
+| GitHub CLI (`gh`)                                        | Optional GitHub repository administration, not cloning or operating a checkout                                                                                                    |
+| Bash and standard Unix utilities                         | Run workstation procedures in Bash even if your usual shell is Zsh                                                                                                                |
+| direnv                                                   | Required for Base and its installation and package contexts; use the [normal shell hook](https://direnv.net/docs/hook.html)                                                       |
+| pass                                                     | Read and retain inputs in the encrypted store                                                                                                                                     |
+| GnuPG, gpg-agent and pinentry                            | For GPG-backed custody; requires a usable private key and local unlock prompt                                                                                                     |
+| [Mike Farah yq](https://github.com/mikefarah/yq#install) | Go-based yq v4, not the Python tool                                                                                                                                               |
+| jq                                                       | Version 1.6 or later                                                                                                                                                              |
+| Node.js and npm                                          | For [inventory validation](../README.md#validate-an-installation-record), use the [package.json](../package.json) `engines.node` range, not the exact development/CI `.nvmrc` pin |
+| kubectl                                                  | Within one minor version of the target API server                                                                                                                                 |
+| kubectx, kubens and fzf                                  | Interactive public-profile context and namespace selection                                                                                                                        |
+| Helm                                                     | Helm 4.x, at least 4.3.0; use 4.3.2 for new workstations                                                                                                                          |
+| [cmctl](https://cert-manager.io/docs/reference/cmctl/)   | cert-manager administration and deliberate renewal tests, including full ACME reference qualification                                                                             |
+| OpenSSL / LibreSSL                                       | Must support `rand -hex`, `x509` and `crl2pkcs7`                                                                                                                                  |
+| hcloud                                                   | Create or administer Hetzner resources                                                                                                                                            |
+| curl and dig                                             | HTTPS and DNS checks; curl 7.82 or later for `--json` and `--fail-with-body`. Administer DNS through the selected provider's interface.                                           |
 
 ### Install and configure
 
-Use the platform package manager or official distributions. On macOS with Homebrew, install missing tools without blindly upgrading a qualified toolchain:
+Use the platform package manager or official distributions. On macOS with Homebrew, install missing tools; do not upgrade a qualified toolchain just to run setup:
 
 ```bash
 brew install bash direnv yq jq kubernetes-cli
 ```
 
-This command does not pin versions. Select [Helm 4.3.2](https://github.com/helm/helm/releases/tag/v4.3.2) and a [kubectl version compatible with the target cluster](https://kubernetes.io/docs/tasks/tools/) explicitly. macOS supplies SSH, curl, dig and LibreSSL. On Linux, use distribution packages where they meet the requirements, otherwise use official release binaries.
+Homebrew does not pin the versions in this command. Select [Helm 4.3.2](https://github.com/helm/helm/releases/tag/v4.3.2) and a [kubectl version compatible with the target cluster](https://kubernetes.io/docs/tasks/tools/) explicitly. macOS supplies SSH, curl, dig and LibreSSL. On Linux, use distribution packages if they meet the requirements, otherwise use official binaries.
 
-For Git-backed operations, install Git (`brew install git`) and check `git --version`; for SSH connections, check `ssh -V`. For Hetzner resource operations, install `hcloud` (`brew install hcloud`). For a `pass` store, install `pass`, GnuPG and a usable pinentry (`brew install pass gnupg pinentry-mac` on macOS).
+To obtain the Base recipe or use Git-backed inputs, install Git (`brew install git`) and check `git --version`. For SSH connections, check `ssh -V`. For Hetzner operations, install `hcloud` (`brew install hcloud`). For a `pass` store, install `pass`, GnuPG and a usable pinentry (`brew install pass gnupg pinentry-mac` on macOS).
 
-For cert-manager administration and renewal tests, install `cmctl` once through the workstation's existing package management (`brew install cmctl` on Homebrew), then run the [client checks](#cert-manager-administration-and-renewal-tests). On a declaratively managed workstation, add it to that configuration rather than a separate Bartl tools directory. Ordinary automatic renewal is performed by cert-manager in the cluster and does not require this workstation client.
+For cert-manager administration and renewal tests, install `cmctl` (`brew install cmctl` on Homebrew), then run the [client checks](#cert-manager-administration-and-renewal-tests). On a managed workstation, add it to the existing tool configuration. Automatic renewal runs in the cluster and does not need `cmctl`.
 
-For interactive public-profile access, install `kubectx` (which includes `kubens`) and `fzf` (`brew install kubectx fzf` on macOS). Configure the following once in the interactive Bash startup (`~/.bashrc`, also sourced by `~/.bash_profile` for login Bash). For pass-backed access, configure `GNUPGHOME` there to the actual authorized keyring selected below. The shell identifier must be initialized before the normal direnv hook:
+For interactive public-profile access, install `kubectx` (includes `kubens`) and `fzf` (`brew install kubectx fzf` on macOS). For direnv-backed work, add this block to interactive Bash startup (`~/.bashrc`, also sourced by `~/.bash_profile` for login Bash`). Set `BARTL_SHELL_SESSION` before the direnv hook. For pass-backed work, [select the authorized keyring](#select-the-operating-identity).
 
 ```bash
 if [[ $- == *i* ]]; then
@@ -143,7 +154,7 @@ if [[ $- == *i* ]]; then
 fi
 ```
 
-On managed workstations update the authoritative Bash startup, not generated dotfiles. Start a new Bash or tmux pane to load the configuration.
+On a managed workstation, update the source of the Bash configuration, not generated dotfiles. Open a new Bash or tmux pane to load the configuration.
 
 For optional GitHub repository administration, install `gh` if missing (`brew install gh` on macOS). Supply `GH_TOKEN`/`GITHUB_TOKEN`, or authenticate with `gh auth login --hostname github.com`.
 
@@ -156,9 +167,9 @@ export PATH="$(brew --prefix openssl@3)/bin:$PATH"
 
 ### Verification and recovery clients
 
-Install native clients once on the operator workstation for the selected package's repository acceptance and the reference qualification's [additional fixtures and comparisons](../records/reference-installation/verification.md#prepare-workstation-fixture-inputs). A remains the reference backup host, not a second root client.
+Install the native clients your package needs for repository acceptance and recovery on the workstation. The full reference [fixture and comparison procedures](../records/reference-installation/verification.md#prepare-workstation-fixture-inputs) need all the tools below. On reference backup host A, the negative probes need only existing SSH and curl, not Restic, Git fixtures or staged credentials.
 
-Install only the clients needed by the selected operation; the full reference uses all tools below. Use Bash 5 or later for the reference's arrays and uppercase expansion; macOS's system Bash 3.2 is insufficient. Use Restic, Git with Git LFS 3.x, SQLite 3 with read-only CLI support and PostgreSQL 17 client tools (`pg_restore` must read the selected Paperless and Zammad dump versions). Obtain native macOS arm64 distributions on Apple Silicon, not Linux amd64 binaries. On macOS, install missing tools:
+Use Bash 5 or later for the reference's arrays and uppercase expansion (not macOS system Bash 3.2), Restic, Git with Git LFS 3.x, SQLite 3 with read-only CLI support, and PostgreSQL 17 client tools. `pg_restore` must read the selected Paperless and Zammad dumps. On Apple Silicon select macOS arm64 binaries, not Linux amd64. On macOS with Homebrew:
 
 ```bash
 brew install bash restic git git-lfs sqlite libpq@17
@@ -172,11 +183,11 @@ sqlite3 --version
 pg_restore --version
 ```
 
-Use an official distribution if the current Homebrew formula does not meet these requirements. Start the prepared Bash explicitly (`/opt/homebrew/bin/bash` on Apple Silicon), with the normal direnv hook. Use `git lfs install --local` only in run-owned clones, not a global Git configuration change. The reference uses portable `shasum -a 256` and `base64 | tr -d '\n'`, available on macOS and Linux, rather than GNU-only command flags. A needs only its existing SSH and curl for credential-free negative probes; no Restic, Git fixtures or credential staging is required there.
+If a formula does not meet the requirements, use an official distribution. Start the prepared Bash explicitly (`/opt/homebrew/bin/bash` on Apple Silicon), with the direnv hook. Run `git lfs install --local` only in run-owned clones, not globally. The reference uses `shasum -a 256` and `base64 | tr -d '\n'` on both macOS and Linux.
 
 ### Staging TLS test clients
 
-For LE-staging qualification, prepare client trust once on the test workstation and reuse it across installations. Refresh it when the required staging CAs or public roots change, not when starting another installation. Fetch the [public roots distributed by curl](https://curl.se/docs/caextract.html) and the roots from [LE's staging documentation](https://letsencrypt.org/docs/staging-environment/#root-cas) over ordinary verified HTTPS:
+For Let's Encrypt staging qualification, prepare trust once on the test workstation. Refresh it when the public or staging roots change, not for each installation. Fetch the [public roots distributed by curl](https://curl.se/docs/caextract.html) and the [Let's Encrypt staging roots](https://letsencrypt.org/docs/staging-environment/#root-cas) over verified HTTPS:
 
 ```bash
 set -euo pipefail
@@ -203,17 +214,17 @@ curl --fail --silent --show-error --cacert "$TRUST_DIR/ca-bundle.pem" \
   https://valid.x1.staging-test-certs.letsencrypt.org/ --output /dev/null
 ```
 
-Use your test browser's supported workstation procedure to trust these staging roots without changing ordinary browser or OS trust. A separate browser profile alone does not establish a separate CA store. Verify the same test URL in that browser without a warning exception or HTTPS-error bypass. Reuse this preparation across runs; disposable browser sessions use the prepared trust configuration. Browser-specific import and automation setup belong to that browser's workstation procedure.
+Use the test browser's workstation procedure to trust the staging roots without changing ordinary browser or OS trust. A separate profile alone does not isolate the CA store. Open the same test URL in that browser and require a valid connection without an exception or an HTTPS-error bypass. Reuse this trust configuration for disposable test sessions.
 
 ### Select the operating identity
 
-Base selects installation access while preserving your GPG keyring and SSH agent. Enter the selected machine's `base/` directory for provider administration; Kubernetes and SSH scopes do not load provider credentials.
+Base preserves your GPG keyring and SSH agent. For provider administration, enter the selected machine's `base/` directory; ordinary Kubernetes and SSH scopes do not load provider credentials.
 
-Select your authorized GPG keyring for `pass`. If it is not GnuPG’s default home, export `GNUPGHOME` in Bash startup. Dedicated tooling identities MUST set `GNUPGHOME` explicitly. Verify the selected home with `gpgconf --list-dirs homedir`, then import the approved recipient public keys. On macOS, set `pinentry-program` in that keyring's `gpg-agent.conf` to the installed terminal-independent prompt (commonly `/opt/homebrew/bin/pinentry-mac`), then reload its dedicated agent. A sandbox needs access to this keyring and its sockets.
+For `pass`, use the authorized GPG keyring. Export `GNUPGHOME` in Bash startup if the keyring is not the GnuPG default; dedicated tooling identities must set it explicitly. Confirm the selected home with `gpgconf --list-dirs homedir`. On macOS, set `pinentry-program` in that keyring's `gpg-agent.conf` to the installed terminal-independent prompt (commonly `/opt/homebrew/bin/pinentry-mac`), then reload its agent. A sandbox needs access to that keyring and its sockets.
 
-The loader selects the sibling store from `credentials.passStore`; use retained `passEntry` references, not personal-store defaults. Keep private GPG/SSH keys outside both repositories and application data/backups on their designated storage.
+Use the sibling store selected by `credentials.passStore` and the recorded `passEntry` references, never your personal defaults. Keep private GPG and SSH keys in their designated storage, outside both repositories and application data or backups.
 
-When first accepting a recipient key, or when its fingerprint changes, obtain the approved public-key file and independently confirmed full fingerprint as `RECIPIENT_PUBLIC_KEY_FILE` and `RECIPIENT_FINGERPRINT`. Import and inspect that key in the selected keyring:
+For a new recipient or changed fingerprint, obtain the approved public-key file and independently confirmed full fingerprint as `RECIPIENT_PUBLIC_KEY_FILE` and `RECIPIENT_FINGERPRINT`. Import and inspect the key in the selected keyring:
 
 ```bash
 gpg --import "$RECIPIENT_PUBLIC_KEY_FILE"
@@ -228,13 +239,13 @@ read -r -p 'Your certification-key fingerprint: ' SIGNING_FINGERPRINT
 gpg --local-user "$SIGNING_FINGERPRINT" --quick-lsign-key "$RECIPIENT_FINGERPRINT"
 ```
 
-Reuse unchanged, already verified keys for subsequent installations. Each installation still needs its approved recipient set; verify encryption and decryption when retaining its first real input and during handover.
+Reuse unchanged, verified keys. Check the installation's approved recipient set, and verify encryption and decryption when retaining its first real input and during handover.
 
 ### Native installation SSH
 
-Base derives one root `ssh.config` from recorded `sshAccess` endpoints, including installation-wide trust defaults before any cluster exists. Review the inventory, loader, generated config and referenced files before approving the installation's `.envrc`: OpenSSH configuration can execute commands.
+Base generates a root `ssh.config` from recorded endpoints, even before a cluster exists. Review the inventory, loader, generated configuration and referenced files before approving `.envrc`: OpenSSH configuration can execute commands.
 
-On an unmanaged workstation, install this tiny executable once from Bash, **before** prepending its directory to `PATH`. It captures the current absolute native SSH executable; it refuses an existing destination or another Bartl adapter rather than capturing itself on reinstallation. A declaratively managed workstation should render the same conditional adapter with its platform-native SSH path instead.
+On an unmanaged workstation, install the adapter once from Bash, **before** adding its directory to `PATH`. It records the absolute path of native OpenSSH and refuses to replace an existing adapter. On a managed workstation, render the same adapter with the platform's native SSH path.
 
 ```bash
 (
@@ -261,13 +272,13 @@ On an unmanaged workstation, install this tiny executable once from Bash, **befo
 )
 ```
 
-In the persistent Bash startup (`~/.bashrc`, also sourced by `~/.bash_profile` for login Bash), put this before the direnv hook, outside any installation `.envrc`. Git subprocesses inherit this `PATH`; no shell alias, function or Git-specific wrapper is needed:
+In Bash startup (`~/.bashrc`, also sourced by `~/.bash_profile` for login Bash), add this before the direnv hook, not in an installation `.envrc`. Git subprocesses inherit this `PATH`:
 
 ```bash
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
-Do not include installation configs from `~/.ssh/config` or its included files: the selected installation config already includes user defaults, so a reverse Include recurses. Preserve unrelated user settings and relative user Includes. Add the following fallback once to `~/.ssh/config` before generic `Host *` defaults; it rejects reserved aliases when no installation is selected:
+Do not include installation configs from `~/.ssh/config` or its included files: the installation config already includes your user defaults, so the reverse include would recurse. Keep unrelated settings and relative user Includes. Add this fallback once before generic `Host *` defaults in `~/.ssh/config` to reject reserved aliases when no installation is selected:
 
 ```sshconfig
 Match originalhost c*n* exec "printf '%%s' '%n' | grep -Eq '^c[0-9]+n[0-9]+$'"
@@ -276,29 +287,32 @@ Match originalhost c*n* exec "printf '%%s' '%n' | grep -Eq '^c[0-9]+n[0-9]+$'"
 Match all
 ```
 
-Start a new Bash after changing startup configuration, then check `type -P ssh` points to the installed adapter (or the managed equivalent).
+Open a new Bash. Check that `type -P ssh` resolves to the adapter (or managed equivalent) and `ssh-add -l` shows your authorized identity. Base owns [endpoint generation and path rebinding](https://github.com/bartlapp/base-k3s/blob/main/README.md#native-ssh-and-public-trust), including explicitly selected private-key paths. The installation does not impose a default `IdentityFile` or `IdentitiesOnly`.
 
-Use your prepared authorized SSH agent (`ssh-add -l`). No default `IdentityFile` or `IdentitiesOnly` is imposed. Base owns [endpoint generation and path rebinding](https://github.com/bartlapp/base-k3s/blob/main/README.md#native-ssh-and-public-trust), including deliberately selected independent private-key access. In the actual installation root, inspect `.envrc` and run `direnv allow` initially; wait for the next prompt. Successful generation selects its absolute config through `BARTL_SSH_CONFIG`, without selecting a cluster and independently of Kubernetes/pass access. Inventory changes trigger regeneration; an error clears the selection instead of retaining a previous installation.
+Enter the actual installation root. Review and approve `.envrc`, then wait for the next prompt. Successful generation sets `BARTL_SSH_CONFIG` independently of cluster selection or `pass`; a generation failure clears it. Leaving the installation restores the previous selection.
 
-With a nonempty selection, the adapter executes native SSH with `-F "$BARTL_SSH_CONFIG"` before the original arguments. Known aliases bind to their recorded endpoint; unknown reserved `c<digits>n<digits>` aliases fail closed. All destinations receive installation trust defaults, followed by `Match all` and `Include ~/.ssh/config` for common user defaults. Relative Includes there retain OpenSSH's normal user-config semantics. OpenSSH's system `ssh_config` is intentionally **not loaded** under `-F`; place required common defaults in the user config. Without a selection, native SSH runs unchanged, including its ordinary user/system configuration and the global reserved-alias fallback; no installation endpoint or trust is selected.
+With a selection, the adapter passes `-F "$BARTL_SSH_CONFIG"` to native SSH. The config applies installation trust defaults to all destinations and includes `~/.ssh/config`, with normal relative Include semantics. OpenSSH skips system `ssh_config` under `-F`; put required common defaults in the user config. Without a selection, native SSH uses its ordinary user and system configuration, including the reserved-alias fallback.
 
-An unreadable or missing selected config is a native SSH error, not a fallback. Explicit command-line options remain authoritative: a later explicit `-F` wins even if the selected file is missing. Git's explicit `GIT_SSH`, `core.sshCommand` and `GIT_SSH_COMMAND` settings are preserved with native Git precedence; a setting that invokes `ssh` by name still uses `PATH`, while an absolute executable can bypass the adapter.
+A missing or unreadable selected config fails; SSH does not fall back. A later explicit `-F` still wins. Git's native precedence for `GIT_SSH`, `core.sshCommand` and `GIT_SSH_COMMAND` is unchanged: an `ssh` command uses `PATH`, but an absolute path can bypass the adapter. The adapter does not wrap `scp`, `sftp` or absolute SSH invocations; pass `-F "$BARTL_SSH_CONFIG"` explicitly when using those clients for the installation.
 
-The adapter selects only the executable named `ssh`. It does not wrap `scp`, `sftp` or an absolute native SSH invocation; pass `-F "$BARTL_SSH_CONFIG"` explicitly to those clients when installation access is intended.
-
-After entering the installation and waiting for direnv, inspect effective configuration before connecting:
+Before connecting, inspect the effective configuration for a known alias and an unknown reserved alias:
 
 ```bash
 ssh -G c1n1 | grep -E '^(hostname|user|identityfile|userknownhostsfile|stricthostkeychecking|proxycommand) '
 ssh -G c999999n999999 | grep -E '^(hostname|proxycommand) '
+```
+
+Require the intended host and user, absolute `$WORK_DIR/known_hosts` and `StrictHostKeyChecking accept-new`. The unknown alias must show `installation-alias-unavailable.invalid` and `/usr/bin/false`. Stop on mismatch. Before first contact, match the endpoint and resource to the intended target. The first presented key is accepted automatically (TOFU), so initial impersonation remains possible. SSH rejects changed keys; investigate instead of resetting trust.
+
+```bash
 ssh c1n1
 ```
 
-Require the intended host/user, absolute `$WORK_DIR/known_hosts` and `StrictHostKeyChecking accept-new`; the unknown reserved alias must show `installation-alias-unavailable.invalid` and `/usr/bin/false`. Stop on mismatch. Before first contact, match the endpoint/resource with the intended target. The selected installation automatically retains the first presented key (TOFU); initial man-in-the-middle risk remains. Changed keys are rejected and require investigation, not a trust reset. Reload preserves this one installation trust file. Ignore `/ssh.config` and `/known_hosts` in installation Git; do not export or synchronize host keys. Leaving installation scope restores the prior selection through direnv.
+Keep the local `$WORK_DIR/known_hosts` across reloads. Ignore `/ssh.config` and `/known_hosts` in installation Git; do not export or synchronize host keys.
 
 ### Check the workstation
 
-Run the common check, then the additional checks needed for your selected access and provider:
+Run the common checks, then those for your access path or provider:
 
 ```bash
 for tool in bash direnv jq yq kubectl helm openssl curl dig; do
@@ -313,9 +327,9 @@ openssl rand -hex 32 >/dev/null
 printf 'name: workstation-check\n' | yq -o=json '.' | jq -e '.name == "workstation-check"'
 ```
 
-Verify the displayed yq implementation and major version, Helm version and kubectl compatibility against the tool requirements.
+Check the reported versions against the [tool requirements](#tools). The final command must confirm that `yq` output is readable by `jq`.
 
-For interactive public-profile access, also check `command -v kubectx`, `command -v kubens` and `command -v fzf`, then perform [daily context selection and API checks](#daily-operation).
+For interactive public-profile access, also check `command -v kubectx`, `command -v kubens` and `command -v fzf`. Once access is ready, run the [daily context and API checks](#daily-operation).
 
 #### cert-manager administration and renewal tests
 
@@ -327,7 +341,7 @@ cmctl version --client
 cmctl renew --help
 ```
 
-These checks do not contact a cluster or request renewal.
+This checks the client only; it does not request renewal.
 
 #### Hetzner operations
 
@@ -348,42 +362,40 @@ for tool in pass gpg gpg-agent; do
 done
 ```
 
-Verify decryption of a required retained entry through the installation's access procedure with the selected store and keyring.
+Verify silent decryption of a required retained entry with the selected store and keyring, as in [operational checkout verification](#verify-the-operational-checkout).
 
 #### GitHub repository administration
 
-For GitHub repository administration:
+Confirm the CLI version and the signed-in account:
 
 ```bash
 gh --version
 gh api user --jq .login
 ```
 
-Continue with [supplied native access](#use-supplied-cluster-access) or [repository retrieval](#retrieve-installation-repositories), then [daily operation](#daily-operation).
-
 ## Working files and context
 
-Use the retained absolute `WORK_DIR`; the loader derives `VALUES="$WORK_DIR/installation.yaml"`. Base owns [initial directory/record creation](https://github.com/bartlapp/base-k3s/blob/main/README.md#create-a-new-installation), [missing-context-file reconstruction](https://github.com/bartlapp/base-k3s/blob/main/README.md#reconstruct-direnv-context-files), [loader behavior](https://github.com/bartlapp/base-k3s/blob/main/README.md#selection-reload-and-failures) and [native SSH derivation](https://github.com/bartlapp/base-k3s/blob/main/README.md#native-ssh-and-public-trust).
+Use the actual installation root (`WORK_DIR`); the loader sets `VALUES="$WORK_DIR/installation.yaml"`. Base documents [creating the record and directory](https://github.com/bartlapp/base-k3s/blob/main/README.md#create-a-new-installation), [rebuilding context files](https://github.com/bartlapp/base-k3s/blob/main/README.md#reconstruct-direnv-context-files), [selection and reload failures](https://github.com/bartlapp/base-k3s/blob/main/README.md#selection-reload-and-failures) and [generated SSH configuration](https://github.com/bartlapp/base-k3s/blob/main/README.md#native-ssh-and-public-trust).
 
-Retain `installation.yaml`, the reviewed delivery code needed to activate it, and required native repository/store metadata. The current delivery includes the root loader and cluster/administration/deployment direnv context files (`.envrc`); these may select recorded IDs but MUST NOT maintain separate installation values. Rendered connections, generated access configuration and package caches remain reconstructible working copies; OpenSSH's local `known_hosts` is preserved, not reconstructed or retained in Git. A customer README provides entry points and links, not supplemental configuration.
+Keep `installation.yaml`, the reviewed root loader and retained cluster, administration and deployment `.envrc` files, plus required repository and store metadata. Context files select recorded IDs; they do not supply separate settings. Rendered connections, generated access files and package caches are reconstructible. Keep local SSH trust as described in [native SSH setup](#native-installation-ssh).
 
 ### Retain local repositories
 
-For local Git/pass operation, retain the installation and its encrypted `pass` store as separate sibling Git repositories, with the store selected by `credentials.passStore`. Both must exist before provisioning; neither needs a remote or `repositoryLocations`. Independently supplied inputs remain an alternative.
+The optional Git and `pass` procedure assumes two prepared sibling repositories before provisioning: the installation and its encrypted store with approved recipients. The installation's `credentials.passStore` selects the store by directory name. Neither repository needs a remote or `repositoryLocations`. For independently supplied inputs, follow the package's custody instructions instead.
 
-After an input-producing operation, review the changes against the [installation-input contract](installation-contract.md#authoritative-records-and-scope). Commit only required inputs recorded in their canonical fields, their referenced encrypted entries, and required changes to reviewed delivery code or repository metadata. Retain resource observations only when they become inputs to a later operation. Native responses, working copies and progress notes are not additional configuration. Native `pass` operations may already commit store changes; verify both repositories contain the intended committed inputs without plaintext credentials, private keys or disposable working files. Publishing or synchronizing either repository requires separate authorization.
+After an operation creates or changes inputs, review the changes against the [installation-input contract](installation-contract.md#authoritative-records-and-scope). Commit required changes to the record, reviewed delivery code and repository metadata in the installation repository, and referenced encrypted entries in the store repository. `pass` may already have committed its changes. Check both commits for the intended inputs and keep plaintext credentials, private keys and disposable working files out. Publishing or synchronizing either repository requires separate authorization.
 
-At handover, verify both repositories through [repository retrieval](#retrieve-installation-repositories), using the agreed local or remote source. Custody and backup must satisfy the agreed failure and data-loss boundary; another directory or Git history on the same host is not an independent backup.
+At handover, [retrieve and verify both repositories](#retrieve-installation-repositories) from the agreed source. Keep custody and backup within the agreed failure and data-loss limits; a same-host copy or Git history does not protect against host loss.
 
 ### Optional pass-backed public profiles
 
-Optionally follow Base's [Enable public Kubernetes profiles](https://github.com/bartlapp/base-k3s/blob/main/README.md#enable-public-kubernetes-profiles) once to retain public access and encrypted authentication, then use [daily operation](#daily-operation). Before approval, review the server, CA and credential references: they determine where credentials are sent. Base owns the schema, generated files, authentication binding and failure behavior. The [supplied-kubeconfig path](#use-supplied-cluster-access) does not require `pass`.
+For pass-backed Kubernetes access, follow Base's [Enable public Kubernetes profiles](https://github.com/bartlapp/base-k3s/blob/main/README.md#enable-public-kubernetes-profiles) once. Before approval, check the API server, CA and credential references; they determine where credentials are sent. Then use [daily operation](#daily-operation). The [supplied-kubeconfig path](#use-supplied-cluster-access) does not require `pass`.
 
 ## Use supplied cluster access
 
-For a compatible existing cluster, obtain the administrator's native kubeconfig and [Base loader](https://github.com/bartlapp/base-k3s/blob/main/README.md#get-the-base-recipe), stopping once `BASE_REPO` is set. Do not provision or adopt infrastructure: runtime, storage, ingress/TLS, capacity and installation permissions remain with the administrator; Kubernetes access grants no provider authority.
+Use this path when an administrator supplies native kubeconfig access to a compatible existing cluster. The administrator retains control of runtime, storage, ingress/TLS, capacity, permissions and infrastructure changes; registering access does not adopt the cluster.
 
-In direnv-hooked Bash, select the installation directory, cluster key and supplied access file:
+In direnv-hooked Bash, [obtain the Base loader](https://github.com/bartlapp/base-k3s/blob/main/README.md#get-the-base-recipe) and stop when `BASE_REPO` is set. Set the actual installation directory, cluster key and path to the supplied kubeconfig:
 
 ```bash
 export WORK_DIR="$HOME/bartl/acme/acme-installation"
@@ -393,7 +405,7 @@ export SUPPLIED_KUBECONFIG=/protected/supplied-kubeconfig
 
 ### Register a supplied cluster
 
-For a complete existing cluster/context record, skip to [native access preparation](#prepare-supplied-native-access). Otherwise register a new entry below. Create the initial record only for a new installation, using its chosen identities and authorized DNS suffix; keep an existing record and skip this block:
+If the record already has the cluster and its context, skip to [native access preparation](#prepare-supplied-native-access). If the installation exists but the cluster is new, skip this first block only. For a new installation, set the chosen identities and authorized DNS suffix and create the initial record:
 
 ```bash
 set -euo pipefail
@@ -412,12 +424,14 @@ yq -n '
 ' > "$WORK_DIR/installation.yaml"
 ```
 
-Inspect the supplied contexts, then choose one. Registration reads its endpoint and public CA trust without inferring infrastructure. It supports token or certificate/key authentication; unsupported authentication, impersonation, proxy and TLS overrides stop before record changes. Request supported access from the administrator:
+Inspect the supplied contexts and select the administrator's intended context. Registration records access, not infrastructure. It requires HTTPS with CA trust and token or certificate/key authentication. If the file needs any unsupported authentication, impersonation, proxy or TLS override, request supported access from the administrator:
 
 ```bash
 kubectl --kubeconfig "$SUPPLIED_KUBECONFIG" config get-contexts
 export SUPPLIED_CONTEXT=administrator-context
 ```
+
+Register the selected context. This refuses an existing cluster entry or a duplicate retained context:
 
 ```bash
 set -euo pipefail
@@ -453,11 +467,11 @@ yq -i '
 unset SUPPLIED_PUBLIC
 ```
 
-Derived context names avoid collisions between supplied `default` contexts; original access and unrelated inventory entries remain unchanged. Run the [installation validator](../README.md#validate-an-installation-record).
+The derived name avoids collisions between supplied contexts named `default`. The supplied file and unrelated entries stay unchanged. Run the [installation validator](../README.md#validate-an-installation-record) before preparing access.
 
 ### Prepare supplied native access
 
-For an installation not yet prepared on this workstation, copy the loader once. If its retained `.envrc` is already present, keep it instead:
+If native access is already prepared, enter its cluster directory, wait for the next prompt and run the explicit checks below. Otherwise install the root loader once; skip this block if the retained root `.envrc` exists:
 
 ```bash
 set -euo pipefail
@@ -467,15 +481,20 @@ cp "$BASE_REPO/installation.envrc" "$WORK_DIR/.envrc"
 printf '/ssh.config\n/known_hosts\n' >> "$WORK_DIR/.gitignore"
 ```
 
-Review and approve the installation context:
+Enter the installation root and display its `.envrc`:
 
 ```bash
 cd "$WORK_DIR"
 cat .envrc
+```
+
+Approve only after reviewing the file:
+
+```bash
 direnv allow
 ```
 
-At the next prompt, create the cluster context file and flatten the selected context into a protected working copy, embedding referenced certificates/keys. Registration retains `SUPPLIED_CONTEXT`; otherwise the source already uses its recorded name. Existing context files/access copies are refused:
+At the next prompt, create the cluster `.envrc` and a protected kubeconfig copy with embedded certificates and keys. Use the `SUPPLIED_CONTEXT` selected during registration. When reusing an existing record, the supplied context must use the recorded name unless you set `SUPPLIED_CONTEXT` to its actual name. This refuses existing cluster context files or kubeconfig copies:
 
 ```bash
 set -euo pipefail
@@ -503,30 +522,35 @@ unset SUPPLIED_CONTEXT
 printf 'source_env ../../.envrc\nload_cluster "${PWD##*/}"\n' \
   > "$WORK_DIR/clusters/$TARGET_CLUSTER/.envrc"
 cat "$WORK_DIR/clusters/$TARGET_CLUSTER/.envrc"
+```
+
+Confirm the displayed file sources the root `.envrc` and selects this cluster. Then approve it and enter the cluster directory:
+
+```bash
 direnv allow "$WORK_DIR/clusters/$TARGET_CLUSTER"
 cd "$WORK_DIR/clusters/$TARGET_CLUSTER"
 ```
 
-At the next prompt, check the native copy explicitly (the public profile may not yet include this cluster):
+At the next prompt, confirm the API reports ready and shows the intended nodes and required storage classes. These commands use the native file explicitly, even if the public profile does not include this cluster:
 
 ```bash
 kubectl --kubeconfig "$CLUSTER_WORK_DIR/kubeconfig" --context "$KUBE_CONTEXT" get --raw=/readyz
 kubectl --kubeconfig "$CLUSTER_WORK_DIR/kubeconfig" --context "$KUBE_CONTEXT" get nodes,storageclass
 ```
 
-For prepared native access, enter its cluster directory and run these checks without repeating preparation. For retained pass-backed access use [daily operation](#daily-operation), not a recreated plaintext kubeconfig. Continue with package prerequisites, including preservation of real client addresses for source-IP allowlists. Provisioning/networking/removal remain with the administrator.
+Check the package prerequisites, including preservation of real client addresses for source-IP allowlists. Before running package commands, confirm the cluster's recorded context is available through the active `KUBECONFIG`. If the public profile omits this cluster, the explicit native checks can pass but package commands cannot select the context. With an approved `pass` store, use native-access retention below to add the context to the profile; otherwise stop before running package commands.
 
-For local two-repository handover, use the [prepared sibling store/keyring](#select-the-operating-identity) and Base's [native-access retention](https://github.com/bartlapp/base-k3s/blob/main/README.md#retain-first-or-existing-native-access) with `SOURCE_KUBECONFIG="$CLUSTER_WORK_DIR/kubeconfig"`. Verify daily access before removing the disposable plaintext copy and [retaining both repositories](#retain-local-repositories).
+For local two-repository handover, use the [approved sibling store and keyring](#select-the-operating-identity) and Base's [native-access retention](https://github.com/bartlapp/base-k3s/blob/main/README.md#retain-first-or-existing-native-access) with `SOURCE_KUBECONFIG="$CLUSTER_WORK_DIR/kubeconfig"`. Verify [daily pass-backed access](#daily-operation) before removing the disposable plaintext copy. [Retain both repositories](#retain-local-repositories); on resumption use pass-backed access, not a new plaintext copy.
 
-For standalone operation without Git/`pass`, retain the supplied record, reviewed context files and protected native kubeconfig. Keep that kubeconfig until a supported replacement is retained and verified.
+Without Git or `pass`, keep the record, reviewed context files and protected native kubeconfig. Keep that kubeconfig until a supported replacement is retained and verified.
 
 ## Retain a protected input
 
-Declare the package's complete required input set before preparing credentials or changing resources. Provider/cluster credentials stay at their canonical owners and public CA bundles belong in `certificateAuthorities`. Bind genuinely new secrets before generating them; import externally supplied files without replacing their values.
+In the installation's direnv-hooked Bash, identify every input the package requires before generating credentials or changing resources. Use the [installation contract's protected-input boundary](installation-contract.md#protected-inputs) to decide what belongs here: package-declared inputs and explicitly approved installation-owned shared credentials only. Keep provider and cluster credentials at their recorded owners and public CA bundles under `certificateAuthorities`.
 
-Before declaring or generating an input, classify its owner and lifetime under the [installation contract's protected-input boundary](installation-contract.md#protected-inputs). This procedure is only for package-declared inputs and explicitly approved installation-owned shared credentials. Personal user credentials and temporary acceptance credentials MUST NOT be added to `protectedInputs` or an installation secrets store. Use the named user's own credential store or a disposable acceptance identity instead. Approval to create a native user does not authorize credential retention or repository changes.
+Do not retain personal or temporary acceptance credentials in `protectedInputs` or the installation store. Use the person's credential store or a disposable acceptance identity. Approval to create a user does not authorize credential retention or repository changes.
 
-In the installation's direnv-hooked Bash, select the binding, existing owner, purpose, explicit pass entry and absolute working-file destination. The file may be absent. First confirm approved recipients and usable decryption with the [selected store/keyring](#select-the-operating-identity). For each input selected directly here, run the following selection block afresh. If the calling package supplies all six `INPUT_*` variables, skip this selection block and continue with binding validation below:
+Check the approved recipients and usable decryption with the [selected store and keyring](#select-the-operating-identity). Run the prompts afresh for each input unless the package has already supplied all six `INPUT_*` variables. The absolute working-file destination is inside the installation and need not exist yet:
 
 ```bash
 set +x
@@ -539,7 +563,7 @@ read -r -p 'Pass entry (without .gpg): ' INPUT_ENTRY
 read -r -p 'Protected working file (absolute path, may be absent): ' INPUT_FILE
 ```
 
-Validate the selected binding and retain it before generating or importing its credential:
+Check the owner, store and paths, and retain the binding before generating or importing its credential. A matching binding is reused; stop on a conflict:
 
 ```bash
 set +x
@@ -583,11 +607,11 @@ fi
 unset INPUT_BINDING
 ```
 
-Run the [validator](../README.md#validate-an-installation-record); invalid owners, paths or references block retention/use. Add `consumers` only for actual additional users. Repeat for the package's required inputs, not every file in a directory.
+Run the [validator](../README.md#validate-an-installation-record) before retaining or using the value. Add `consumers` only for actual additional users. For each required binding, choose the matching path below: generate a new secret, retain a provider value or import an existing file.
 
 ### Generate a genuinely new secret
 
-Only for a new credential, after declaring and validating its binding above. Recovered history always uses its retained encryption key. Read the selected entry from the binding, not a directory convention. `SECRET_FORMAT` defaults to `hex` (64 lowercase hex characters); callers requiring unpadded base64url select `base64url` (43 characters). Both encode exactly 32 random bytes, without a plaintext file or trailing newline:
+Generate only for a new credential whose binding has passed validation. Recover existing history with its retained key; do not generate replacements for deterministic usernames, certificates or supplied values. Use the package's `SECRET_FORMAT`: `hex` is the default (64 lowercase characters); `base64url` is unpadded (43 characters). Both encode 32 random bytes without a plaintext file or trailing newline:
 
 ```bash
 set +x
@@ -616,13 +640,13 @@ test ! -e "$PASSWORD_STORE_DIR/$ENTRY.gpg" && test ! -L "$PASSWORD_STORE_DIR/$EN
 )
 ```
 
-Failed generation or decryption blocks use. Retain the encrypted entry and binding before [retrieving the selected input](#retrieve-protected-inputs) into its declared working file. Do not retry by overwriting an existing entry; retrieve it or resolve the conflicting selection. Do not generate deterministic usernames, certificates or externally supplied values.
+Continue only after exact readback. Retain the encrypted entry and binding before [retrieving the input](#retrieve-protected-inputs) into its recorded working file. If the entry already exists, retrieve it or resolve the conflicting selection; do not overwrite it to retry.
 
 ### Retain a supplied secret
 
-Use the already declared and validated `INPUT_ID` binding for a value returned by a native provider command, such as Keycloak's actual OIDC client secret. The calling package preselects the same six `INPUT_*` binding variables, skips the generic selection prompts, and binds before fetching. With tracing disabled, **unset `INPUT_VALUE` before assignment** to remove any inherited export attribute, then assign the provider result to the unexported shell variable. Do not generate a substitute, export the value, pass it as an external command argument, print it or require a persistent plaintext staging file. Shell variables cannot retain NUL bytes; command substitution strips trailing newlines, so the provider's extraction command must return the credential string, not an arbitrary binary file.
+Use the validated `INPUT_ID` for the actual provider value (for example, Keycloak's OIDC client secret). Bind it before fetching. Follow the package's native extraction command with tracing off. **Unset `INPUT_VALUE` before assignment** to clear any inherited export attribute. Assign the result to that unexported variable; do not print it, export it, pass it as an external command argument or stage it in a plaintext file.
 
-After the caller sets `INPUT_VALUE`, run:
+This path is for credential strings, not binary files: Bash variables cannot hold NUL bytes and command substitution strips trailing newlines. After the package sets `INPUT_VALUE`, compare it with the existing entry or insert and read it back:
 
 ```bash
 set +x
@@ -643,11 +667,11 @@ fi
 unset INPUT_VALUE
 ```
 
-Unset `INPUT_VALUE` after a failed attempt too, before resolving the failure. Only successful exact readback permits [retrieval](#retrieve-protected-inputs) into the consumer's declared runtime working file. File import below and standalone operation without `pass` remain separate supported paths.
+On failure, unset `INPUT_VALUE` before investigating. Do not overwrite a mismatch. Only after exact readback, [retrieve the input](#retrieve-protected-inputs) into the consumer's recorded working file. Use file import below for an existing file, or the package's own custody procedure without `pass`.
 
 ### Import an existing protected file
 
-For a file-destination binding whose protected working file already exists:
+For the validated `INPUT_ID` whose working file already exists at its recorded destination, compare the existing encrypted copy or import and verify the exact bytes:
 
 ```bash
 set +x
@@ -674,13 +698,13 @@ else
 fi
 ```
 
-For environment-only inputs, pipe the native producer into `pass insert --multiline` and compare against the source silently. Remove unneeded plaintext only after comparison and the custody decision; retention neither rotates credentials nor authorizes publication.
+For environment-only inputs, pipe the native producer into `pass insert --multiline` and compare against the source without printing it. Remove unneeded plaintext only after comparison and the custody decision. Retention does not rotate credentials or authorize publication.
 
 ## Retrieve protected inputs
 
-Select the package operation's complete required set of named `protectedInputs` from `installation.yaml`. Missing bindings block use; an empty selection or pass-directory listing cannot establish completeness. Provider/cluster credentials stay at their canonical owners.
+Use direnv-hooked Bash with the [prepared keyring and selected store](#select-the-operating-identity). File retrieval needs Bash 4 or later, not macOS system Bash 3.2. If the package instead uses standalone custody or independently supplied file or environment credentials, obtain the inputs from their custodian. Provider and cluster credentials stay at their recorded owners.
 
-Run the [read-only validator](../README.md#validate-an-installation-record) for references and safe destinations; it cannot establish package input completeness. Use the [prepared keyring and selected store](#select-the-operating-identity); never print decrypted values to terminal, logs or Git. Check all required names before retrieving any:
+Set the `REQUIRED_INPUTS` Bash array to this operation's complete list of binding names from `installation.yaml`, unless the package already did so. The fallback below is the Keycloak admin example, not a way to discover requirements. Run the [read-only validator](../README.md#validate-an-installation-record) for references and safe destinations; it cannot tell whether the list is complete. Check every required binding before decrypting any, and keep decrypted values out of the terminal, logs and Git:
 
 ```bash
 set +x
@@ -696,7 +720,7 @@ for INPUT in "${REQUIRED_INPUTS[@]}"; do
 done
 ```
 
-To find candidate names, match the owner/consumer and compare with the package's required set before selecting:
+If you need to identify binding names before setting `REQUIRED_INPUTS`, list those for the relevant owner or consumer (Keycloak is the example). Match the result to the package's required set; a directory or inventory listing alone cannot establish completeness:
 
 ```bash
 export INPUT_OWNER_KIND=service INPUT_OWNER_ID=keycloak
@@ -706,7 +730,7 @@ yq -o=json '.protectedInputs' "$VALUES" |
       any(.value.consumers[]?; .kind == $kind and .id == $id)) | .key'
 ```
 
-For each required file binding, select its name as `INPUT` and read its recorded source and destination:
+For each required file binding, set `INPUT` explicitly to its name before running both file blocks. The first reads the recorded entry and destination:
 
 ```bash
 set -euo pipefail
@@ -725,7 +749,7 @@ while [ "$PARENT" != "$WORK_DIR" ]; do
 done
 ```
 
-Run this Bash block. It verifies and reuses an existing regular file only when it matches the retained bytes, refuses directories/symlinks and publishes only a completed decryption for a missing working file:
+Now verify the existing file or decrypt a new one privately. This refuses directories and symlinks, never replaces an existing file, and leaves no partial target if decryption fails:
 
 ```bash
 (
@@ -748,7 +772,7 @@ Run this Bash block. It verifies and reuses an existing regular file only when i
 )
 ```
 
-Repeat only for the selected required file bindings. For an environment binding, read the destination and decrypt into that variable without displaying it:
+Repeat both file blocks for each required file. For an environment binding, replace the example `INPUT` below with its name and load the value into the recorded variable without displaying it:
 
 ```bash
 set +x
@@ -764,19 +788,19 @@ export "$DESTINATION"
 unset SECRET_VALUE
 ```
 
-Unset the destination variable after use. Bindings without destinations are administrator/recovery inputs consumed through their owning interface, not guessed working files. For file/environment credential references or standalone operation, obtain the package's declared protected inputs from their custodian rather than assuming `pass`.
+Unset the destination variable after use. Bindings without destinations are administrator or recovery inputs; use them through their owning interface rather than inventing working files.
 
-Continue only on success. Failed decryption leaves no partial target; differing existing copies need an explicit replacement/disposal decision. Verify required files through the package without printing them; leaving direnv does not delete them.
+Continue only on success. A differing existing copy needs an explicit replacement or disposal decision. Verify the inputs through the package without printing them; leaving direnv does not delete the files.
 
-In [public-profile mode](#optional-pass-backed-public-profiles), Kubernetes invokes `pass` directly: do not decrypt ExecCredential entries into kubeconfig files. Base derives public CA trust files without secret retrieval; [native SSH setup](#native-installation-ssh) selects root `ssh.config` and preserves root `known_hosts`. Exclude both from installation Git.
+In [public-profile mode](#optional-pass-backed-public-profiles), Kubernetes invokes `pass` directly; do not decrypt ExecCredential entries into kubeconfig files. Base generates public CA trust files without secret retrieval.
 
 ## Retrieve installation repositories
 
-Handover supplies sources, branches, full expected revisions, approved recipient identities and required input references; do not infer them from forge namespaces or default branches. Retrieve one sibling pair through the local or optional remote path below, then [verify it](#verify-the-operational-checkout) before activation. Retrieval authorizes neither provisioning nor remote writes.
+Start in prepared Bash, outside the installation's direnv scope. Handover supplies the sources, branches, full expected revisions, approved recipients and required input references. Do not guess from forge namespaces or default branches. Retrieve one sibling pair using the local or remote path, then [verify it](#verify-the-operational-checkout) before activation. Neither path overwrites an existing destination or authorizes provisioning or remote writes.
 
 ### Retrieve local repositories
 
-Select the supplied absolute `INSTALLATION_SOURCE`/`SECRETS_SOURCE`, explicit `INSTALLATION_BRANCH`/`SECRETS_BRANCH`, and an absent absolute destination `WORK_DIR`. Sources need complete committed inputs, not remotes or `repositoryLocations`. When preparing a local handover, capture source revisions and recipients before retrieval:
+Set the supplied absolute `INSTALLATION_SOURCE` and `SECRETS_SOURCE`, their `INSTALLATION_BRANCH` and `SECRETS_BRANCH`, and an absent absolute destination `WORK_DIR`. Both sources must contain the complete committed inputs; remotes and `repositoryLocations` are not needed. If you are preparing the handover, capture the revisions and the source recipient file after confirming it matches the approved recipients:
 
 ```bash
 set -euo pipefail
@@ -787,7 +811,7 @@ APPROVED_RECIPIENTS_FILE="$SECRETS_SOURCE/.gpg-id"
 
 #### Local operational checkout
 
-Clone independent Git objects, remove clone-created remotes and derive the sibling store name from the copied inventory:
+Copy the repositories without sharing Git objects or keeping clone-created remotes. The copied inventory selects the new sibling store's name:
 
 ```bash
 [[ "$WORK_DIR" = /* && "$INSTALLATION_SOURCE" = /* && "$SECRETS_SOURCE" = /* ]] &&
@@ -807,11 +831,11 @@ After both copies succeed, [verify the operational checkout](#verify-the-operati
 
 ### Retrieve remote repositories
 
-For optional remote retrieval, handover supplies the authorized `INSTALLATION_REMOTE` and `INSTALLATION_BRANCH`; inventory must retain matching `repositoryLocations.installation` and `repositoryLocations.secrets`, each with an exact `url` and `branch`. Authenticate with your own authorized Git identity. A mismatched location, unavailable selected remote or missing branch stops this path; do not substitute another source.
+Set the authorized `INSTALLATION_REMOTE` and `INSTALLATION_BRANCH` supplied at handover. Use your own authorized Git identity. The inventory must record exact URLs and branches in both `repositoryLocations.installation` and `repositoryLocations.secrets`. Stop if the location does not match, the remote is unavailable or the branch is missing. Do not substitute another source.
 
 #### Remote operational checkout
 
-Select an absent absolute `WORK_DIR`. Use the supplied installation remote/branch and derive the sibling store and its remote/branch from the retrieved inventory:
+Set an absent absolute `WORK_DIR`. The retrieved inventory supplies the sibling store name, remote and branch:
 
 ```bash
 [[ "$WORK_DIR" = /* ]] &&
@@ -829,11 +853,11 @@ git clone --branch "$SECRETS_BRANCH" --single-branch "$SECRETS_REMOTE" "$PASSWOR
 export PASSWORD_STORE_DIR
 ```
 
-After both clones succeed, [verify the operational checkout](#verify-the-operational-checkout). Preserve successful copies on failure. Neither path overwrites or adopts existing destinations; same-host clones or remotes do not protect against losing that host.
+After both clones succeed, [verify the operational checkout](#verify-the-operational-checkout). Preserve successful copies if a later step fails.
 
 ### Verify the operational checkout
 
-Keep this `WORK_DIR` and exported `PASSWORD_STORE_DIR`. Set the handover's full `EXPECTED_INSTALLATION_REVISION`, `EXPECTED_SECRETS_REVISION` and public `APPROVED_RECIPIENTS_FILE`, or use the local source values captured above. Use your prepared `GNUPGHOME`; do not activate the loader until revisions, recipients and required decryption have passed:
+Keep the retrieved `WORK_DIR` and exported `PASSWORD_STORE_DIR`, and use the [prepared keyring](#select-the-operating-identity). Set `EXPECTED_INSTALLATION_REVISION`, `EXPECTED_SECRETS_REVISION` and `APPROVED_RECIPIENTS_FILE` from handover, or use the verified local source values above. Check revisions and recipients, then decryption, before approving the loader:
 
 ```bash
 set +x
@@ -844,7 +868,7 @@ test "$(git -C "$PASSWORD_STORE_DIR" rev-parse HEAD)" = "$EXPECTED_SECRETS_REVIS
 cmp -- "$APPROVED_RECIPIENTS_FILE" "$PASSWORD_STORE_DIR/.gpg-id"
 ```
 
-Set `ENTRY` from each credential reference required for the intended operation and decrypt from this operational store without printing it:
+For each credential needed for the intended operation, set `ENTRY` to its recorded pass reference and check decryption from the retrieved store without printing the value:
 
 ```bash
 set +x
@@ -852,9 +876,7 @@ set -euo pipefail
 PASSWORD_STORE_DIR="$PASSWORD_STORE_DIR" pass show "$ENTRY" >/dev/null
 ```
 
-Verify each backed-up service's recovery reachability through its package's backup procedure before relying on restore: with this checkout's credentials, its backup repository is reachable and the expected latest complete point is present. Unreachable or missing backup history does not block unrelated daily access, but it MUST block relying on [restore on startup](application-contract.md#how-the-application-starts) or a planned replacement until resolved; record the observed point, or the confirmed absence of a configured store, with the handover.
-
-Review the root loader and inventory access bindings, then approve this same checkout:
+After those checks pass, enter this checkout. Run these commands separately: review the displayed root loader and inventory access bindings before running `direnv allow`:
 
 ```bash
 cd "$WORK_DIR"
@@ -862,17 +884,19 @@ cat .envrc
 direnv allow
 ```
 
-At the next prompt, follow [daily operation](#daily-operation) for actual node/workload checks, [work with the service](#work-with-a-service) for agreed service acceptance and use [protected-input retrieval](#retrieve-protected-inputs) where native files are required. If context files were not retained, use Base's [local reconstruction](https://github.com/bartlapp/base-k3s/blob/main/README.md#reconstruct-direnv-context-files), not provisioning.
+At the next prompt, check the intended nodes and workloads through [daily operation](#daily-operation) and perform the agreed [service acceptance](#work-with-a-service). [Retrieve protected inputs](#retrieve-protected-inputs) where the package needs native files. If context files are missing, use Base's [local reconstruction](https://github.com/bartlapp/base-k3s/blob/main/README.md#reconstruct-direnv-context-files), not provisioning.
+
+For each backed-up service, use its package procedure with this checkout's credentials to confirm the repository is reachable and the expected latest complete point is present. Record the observed point, or confirm that no store is configured, at handover. Unreachable or missing history does not block unrelated daily access; it does block reliance on [restore on startup](application-contract.md#how-the-application-starts) or a planned replacement until resolved.
 
 ## Change an operator's access
 
-Obtain authorization for the exact grant or revocation and its installation/store scope first. Git repository permissions, GPG recipients and live service identities are separate grants; changing one does not change the others. Keep the remaining operator's independently usable private key and recovery access in their own custody. Before changing recipients, select the intended `PASSWORD_STORE_DIR` and `GNUPGHOME` and decrypt a required retained `ENTRY` without printing it:
+Obtain authorization for the exact grant or revocation and installation or store scope. Git permissions, GPG recipients and live service identities are separate grants. Keep the remaining operator's private key and recovery access in their own custody. Before changing recipients, select the intended `PASSWORD_STORE_DIR` and `GNUPGHOME`, set `ENTRY` to a required retained entry and check decryption without printing it:
 
 ```bash
 pass show "$ENTRY" >/dev/null
 ```
 
-For a newly accepted recipient key or a changed fingerprint, complete [operating-identity setup](#select-the-operating-identity) first. Reuse an unchanged key already verified in this keyring. Set `RECIPIENT_FILE="$PASSWORD_STORE_DIR/.gpg-id"` and edit only approved additions/revocations, preserving all other full recipient fingerprints. At least one remaining recipient must have demonstrated usable private-key access.
+For a new recipient or changed fingerprint, follow [operating-identity setup](#select-the-operating-identity). Reuse unchanged keys already verified in this keyring. Set `RECIPIENT_FILE="$PASSWORD_STORE_DIR/.gpg-id"` and edit only the authorized additions or removals, preserving other full fingerprints. At least one remaining recipient must have demonstrated usable private-key access.
 
 On the selected store's authorized work branch, re-encrypt through native `pass`; it may create local Git commits:
 
@@ -881,8 +905,8 @@ RECIPIENTS=($(cat "$RECIPIENT_FILE"))
 test "${#RECIPIENTS[@]}" -gt 0 && pass init "${RECIPIENTS[@]}"
 ```
 
-Continue only after re-encryption succeeds. If the store has nested `.gpg-id` files, review their separate grants too: they override the root recipients. For an approved nested change, read that scope's recipient file into the array and use `pass init --path "$PASS_SCOPE" "${RECIPIENTS[@]}"`, with `PASS_SCOPE` the store-relative directory. Do not silently replace separate scoped grants with the root grant.
+Continue only after re-encryption succeeds. Nested `.gpg-id` files override the root recipients; review those grants separately, without replacing them with the root grant. For an approved nested change, read that scope's recipient file into the array and use `pass init --path "$PASS_SCOPE" "${RECIPIENTS[@]}"`, with `PASS_SCOPE` the store-relative directory.
 
-Verify the remaining operator can still decrypt required entries and retain the changed encrypted store through its established authorized repository procedure. For an actual operator transfer, grant Git access separately and have the successor perform [independent retrieval](#retrieve-installation-repositories), decryption with their own keyring and the selected package's useful acceptance before revoking outgoing access.
+Verify that the remaining operator can decrypt required entries and retain the changed store through its authorized repository procedure. For a transfer, grant Git access separately and have the successor [retrieve independently](#retrieve-installation-repositories), decrypt with their own keyring and pass the package's useful acceptance before revoking outgoing access.
 
-Removing a GPG recipient or Git grant cannot revoke plaintext or old encrypted history already received. Revoke outgoing live identities and rotate affected credentials/keys through their owning procedures as authorized; account for retained clones, backups and running clients. Preserve decryption keys needed by retained backup history.
+Revoking Git or GPG access cannot take back plaintext or old encrypted history. Revoke outgoing live identities and rotate affected credentials and keys through their owning procedures as authorized. Account for retained clones, backups and running clients, and preserve keys needed to decrypt retained backups.

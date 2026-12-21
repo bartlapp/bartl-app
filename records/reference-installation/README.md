@@ -1,12 +1,12 @@
 # ACME reference installation
 
-An ACME reference run covers the installation defined below, all qualification checks and complete teardown. The Customer Journey uses these fixed values and resolves only missing external inputs and approvals. Reducing this scope requires an explicit decision; identify omitted cases and do not report the narrower exercise as full reference qualification.
+This exercise installs four services, recovers three of them on a separate cluster and removes the installation. Use the fixed inputs below and obtain the missing external inputs and approvals. Full qualification requires every [selected check](#selected-test-objectives) and [cleanup](#cleanup). A narrower run requires an explicit decision: record the omitted cases and do not call it full qualification.
 
-Use `customer=acme`, `installation=acme` and `dns.root=acme.fke.systems`. The installation has two [local sibling Git repositories](../../docs/operator-manual.md#retain-local-repositories): `acme-installation` and the encrypted store `acme-secrets`, selected by `credentials.passStore=acme-secrets`. Provision the clusters below through [Base](https://github.com/bartlapp/base-k3s/blob/main/README.md), then install the services through [Add a service](../../docs/operator-manual.md#add-a-service) using each package's matching release instructions.
+Use `customer=acme`, `installation=acme` and `dns.root=acme.fke.systems`. Retain two [local sibling Git repositories](../../docs/operator-manual.md#retain-local-repositories): `acme-installation` and the encrypted `acme-secrets`, selected by `credentials.passStore=acme-secrets`.
 
 ## Composed services
 
-Install Restic, then Keycloak, then Paperless and Forgejo.
+Provision the three clusters through [Base](https://github.com/bartlapp/base-k3s/blob/main/README.md). Each is single-node K3s on Debian 13 amd64 at Hetzner in `hel1`. Prepare A and B for installation and keep C empty for reconstruction.
 
 | Placement | Cluster / machine    | Role                              | Host  |
 | --------- | -------------------- | --------------------------------- | ----- |
@@ -14,7 +14,7 @@ Install Restic, then Keycloak, then Paperless and Forgejo.
 | B         | `cluster-2` / `vm-2` | Keycloak, Forgejo and Paperless   | CPX42 |
 | C         | `cluster-3` / `vm-3` | Independent empty recovery target | CPX42 |
 
-Each cluster is single-node K3s on Debian 13 amd64, hosted at Hetzner in `hel1`. Prepare A/B for service installation and C for reconstruction.
+Prepare [staging TLS and client trust](#test-tls-profile) before service installation. Follow [Add a service](../../docs/operator-manual.md#add-a-service) in table order, including each package's prerequisites. Use the selected release's instructions for storage capacity, installation and ordinary acceptance.
 
 | Package / new-service owner                                                                                               | Cluster | `DEPLOYMENT` / `INSTANCE` / initial `PACKAGE` | `NS` / `RELEASE`             | Selected configuration                                                     |
 | ------------------------------------------------------------------------------------------------------------------------- | ------- | --------------------------------------------- | ---------------------------- | -------------------------------------------------------------------------- |
@@ -23,7 +23,7 @@ Each cluster is single-node K3s on Debian 13 amd64, hosted at Hetzner in `hel1`.
 | [Paperless](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#select-cluster-access-and-obtain-the-release) | B       | `paperless`                                   | `paperless` / `paperless`    | Keycloak OIDC; composed Restic repository `paperless`                      |
 | [Forgejo](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#supported-profile-and-release)                    | B       | `forgejo`                                     | `forgejo` / `forgejo`        | Keycloak OIDC; composed Restic repository `forgejo`                        |
 
-Use the storage capacity values in the owning package procedures. All three applications use `backup.schedule="*/5 * * * *"` and `backup.timeZone=Europe/Berlin` for this qualification. Paperless captures intentionally stop the whole application HTTP service, not just intake; Forgejo's stopped-copy captures interrupt HTTP and Git service. Keycloak uses an online database dump without an intentional service stop. The five-minute qualification interval therefore deliberately repeats Paperless and Forgejo service interruptions; it is not an availability or runtime scheduling recommendation.
+For all three applications, set `backup.schedule="*/5 * * * *"` and `backup.timeZone=Europe/Berlin`. This test interval repeatedly interrupts Paperless's entire HTTP service and Forgejo's HTTP and Git service for captures. Keycloak takes an online database dump without an intentional service stop. Do not treat this interval as an operating recommendation.
 
 | Network input         | Selection                                                                                                                    |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
@@ -31,7 +31,7 @@ Use the storage capacity values in the owning package procedures. All three appl
 | Source HTTPS routes   | Restic to A's ingress; Keycloak, Paperless and Forgejo to B's ingress                                                        |
 | Forgejo SSH admission | Verified workstation/administrator IPv4 `/32` only, at Forgejo's declared hostname/port; separate from VM SSH administration |
 
-In each package's workstation shell, set `DNS_ZONE=acme.fke.systems` and `DNS_TTL=300` before its linked [initial service-DNS procedure](https://github.com/bartlapp/base-k3s/blob/main/README.md#prepare-service-dns). Supply the separate authorized operator credential as `HOSTINGDE_OPERATOR_API_KEY`; never use the certificate-runtime key. Existing matching records retain their actual TTL.
+In each package's workstation shell, set `DNS_ZONE=acme.fke.systems` and `DNS_TTL=300` before [initial service DNS](https://github.com/bartlapp/base-k3s/blob/main/README.md#prepare-service-dns). Supply the separate authorized `HOSTINGDE_OPERATOR_API_KEY`, not the certificate-runtime key. Keep the actual TTL on existing matching records.
 
 ## Test TLS profile
 
@@ -39,34 +39,37 @@ Use [Base DNS-01 issuance](https://github.com/bartlapp/base-k3s/blob/main/docs/k
 
 ### Prepare test client trust
 
-Use the workstation's [one-time staging trust preparation](../../docs/operator-manual.md#staging-tls-test-clients), then [select the bundle and supply it to this installation's clients](verification.md#prepare-test-client-trust). Reuse prepared workstation/browser trust; provision it for new applications; native test clients run on the workstation.
+Follow [Prepare test client trust](verification.md#prepare-test-client-trust) to reuse workstation/browser trust and supply the bundle to new applications.
 
 ## Selected test objectives
 
-The full reference qualification uses identical source and target releases. During B→C recovery, A and the provider remain available. Recovery inputs remain independently usable outside B/C and Keycloak, with recovery keys also available outside A.
+This is planned B→C recovery on identical releases, not an upgrade or a test of provider loss or source-independent fencing. Keep A and the provider available, with recovery inputs usable independently of B, C and Keycloak, and recovery keys available outside A.
 
-Complete each package's ordinary runtime, HTTPS, repository and Git acceptance on the prepared workstation. Then create [additional reference fixtures](verification.md#prepare-workstation-fixture-inputs) and continue with [lifecycle and recovery](recovery.md). A remains the backup host and a credential-free negative HTTPS probe vantage, not a second operator client.
+Finish ordinary package acceptance on the workstation, including the Restic client round trips. Exercise [deliberate renewal on Restic](https://github.com/bartlapp/base-k3s/blob/main/docs/k3s.md#check-renewal-and-endpoint-adoption), then follow the [source fixture checks](verification.md#prepare-workstation-fixture-inputs) and [lifecycle and recovery](recovery.md). Run native clients on the workstation; A is the backup host and a credential-free HTTPS probe, not another operator client.
 
 | Case                                      | Evidence purpose / owner                                                                                                                                                                                                                              |
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | DNS-01 issuance and renewal               | [Base renewal and endpoint adoption](https://github.com/bartlapp/base-k3s/blob/main/docs/k3s.md#check-renewal-and-endpoint-adoption): verified HTTPS serves the renewed certificate                                                                   |
 | Source native/OIDC login and useful data  | [Fixtures](verification.md): preserve realm/user/client IDs, Forgejo HTTP/SSH/LFS and issue/PR/attachment/package/release content, Paperless document/search/original bytes and distinct permissions                                                  |
-| Restart without backup access             | [Source lifecycle](recovery.md#exercise-source-operation-before-interruption): existing-state startup must not initialize or restore                                                                                                                  |
-| Dependency-ordered source stop/start      | Same lifecycle checkpoint: durable stop/drain and unchanged data/identity                                                                                                                                                                             |
-| Retained Restic uninstall/reinstall       | Same lifecycle checkpoint: claim/repository identities, saved-point restore and new writer/reader round trips survive                                                                                                                                 |
+| Restart without backup access             | [Source lifecycle](recovery.md#exercise-source-operation-before-interruption): restart without initialization or restore                                                                                                                              |
+| Dependency-ordered source stop/start      | [Source lifecycle](recovery.md#exercise-source-operation-before-interruption): durable stop/drain and unchanged data and identity                                                                                                                     |
+| Retained Restic uninstall/reinstall       | [Source lifecycle](recovery.md#exercise-source-operation-before-interruption): unchanged claim and repository identities, verified saved-point restore and new writer/reader round trips                                                              |
 | Final captures and retirement of B        | [Planned interruption](recovery.md#withdraw-writes-capture-consumers-first-and-retire-b): consumers before Keycloak, exact final points, enforced source exclusion                                                                                    |
 | Reconstruction on independent C           | [Restricted reconstruction](recovery.md#recover-keycloak-to-restricted-acceptance): exact points, independent claims, retained identity/OIDC/permissions/data, allowed/denied/forged-header and provider-boundary checks                              |
 | Retained Forgejo reinstall on C           | [Target lifecycle](recovery.md#reinstall-forgejo-with-retained-state): unchanged claims/SSH identity, fresh OIDC and new HTTP/SSH work                                                                                                                |
 | New work and independent backup readback  | [Forgejo](recovery.md#read-new-work-from-the-subsequent-backup), [Paperless](recovery.md#read-paperless-new-work-from-the-subsequent-backup), Keycloak native acceptance: new writes occur in the selected subsequent points, not merely live storage |
 | Dependency-first activation and schedules | [Activation](recovery.md#open-the-dependency-before-its-consumer): useful ordinary access and actual new successful scheduled captures for all three applications                                                                                     |
+| Independent local retrieval               | [Operational checkout](verification.md#verify-local-retrieval): revisions, recipients, working inputs and useful access from the fresh sibling pair                                                                                                   |
 
 ## Cleanup
 
-After all backup checks, remove reachable consumers first, then Keycloak, then Restic through their matching package procedures. B remains off until disposal. Then [dispose of the qualification clients and fixtures](verification.md#dispose-of-qualification-clients-and-fixtures) and remove the clusters through [Base removal](https://github.com/bartlapp/base-k3s/blob/main/README.md#remove-the-selected-cluster).
+After all checks, [record the qualification result](verification.md#record-the-qualification-result). Through their matching package procedures, remove reachable consumers first, then Keycloak, then Restic. Keep B off. [Dispose of test clients and fixtures](verification.md#dispose-of-qualification-clients-and-fixtures), then follow [Base removal](https://github.com/bartlapp/base-k3s/blob/main/README.md#remove-the-selected-cluster) for the clusters.
 
-After verifying that the installation's resources and service DNS records are removed, delete both run-owned sibling repositories: `acme-installation` at `WORK_DIR` and its encrypted `acme-secrets` store, including copies made for retrieval checks. Resolve their exact paths from `WORK_DIR` and `credentials.passStore` before deleting either repository. Save any retained nonsecret qualification results outside them first, then verify both repository paths are absent. Shared operator keys, provider access and the DNS zone remain.
+Verify that installation resources and service DNS records are gone before deleting the run-owned `acme-installation` and `acme-secrets` repositories, including the retrieval copies. Resolve the exact paths from `WORK_DIR` and `credentials.passStore` for each pair, retain any nonsecret results outside them, and verify those paths are absent after deletion. Keep shared operator keys, provider access and the DNS zone.
 
 ## Qualification
+
+The dated entries record what passed and what did not on their stated versions. Use the instructions above for a new run.
 
 [Historical qualification results and artifact versions](https://github.com/bartlapp/bartl-app/blob/bc66f89fa0522c2e36a89a2b4351cd5a5ada9f6c/docs/reference-installation/README.md#qualification).
 
