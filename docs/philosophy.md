@@ -14,7 +14,11 @@ Software evolves. Dependencies change. Security vulnerabilities are discovered. 
 
 Leaving a running system untouched is not a sustainable operating strategy.
 
-We therefore want every change to production to be as safe, reliable, predictable and economical as possible.
+We therefore want our systems to be secure, reliable, performant, resilient, economical and sustainable.
+
+And we want every change to production to meet the same high standards.
+
+[What do we mean by operational excellence?](#what-do-we-mean-by-operational-excellence)
 
 ## And things will go wrong.
 
@@ -66,6 +70,10 @@ Restore a backup on a fresh machine and start the new release. The application r
 
 ## Apply software engineering to operations.
 
+We want changes to production to be testable, reproducible, reviewable, auditable and observable.
+
+If we want our operations to exhibit the qualities of well-engineered software, why don't we apply the methods of software engineering to operations?
+
 Suppose we restore a document service. We can find an invoice in the search results, but we can't open it. Someone uploaded it after the file backup finished and before the database backup began. Both backups succeeded.
 
 Automating those two jobs would let us make the same mistake every night.
@@ -73,6 +81,8 @@ Automating those two jobs would let us make the same mistake every night.
 Instead, we can fix the procedure and write a test that uploads an invoice while a backup is running. Restore that backup. If the invoice appears in the search results, can we open the original?
 
 With the operating procedure in code, we can review the fix, version it with the application and run the test against each release. Every installation using that release benefits from the same correction.
+
+That's the point of **Operations as Code**.
 
 ## Where does that knowledge belong?
 
@@ -93,3 +103,39 @@ Measure how long it takes before people can work again and how much work they lo
 The [ACME reference installation](https://github.com/bartlapp/bartl-app/blob/main/records/reference-installation/README.md#selected-test-objectives) takes the test one step further. After recovery, users must be able to open yesterday's documents and save today's.
 
 **And today's work has to come back from the next backup.**
+
+## What do we mean by operational excellence?
+
+A perfectly reliable application can have a dreadful upgrade procedure.
+
+### Properties of the running system
+
+| Property    | What we mean                                                                       |
+| ----------- | ---------------------------------------------------------------------------------- |
+| Secure      | Data and functionality are protected against unauthorized access and modification. |
+| Reliable    | The system consistently delivers its intended functionality.                       |
+| Performant  | It meets the required performance under the expected workload.                     |
+| Resilient   | It withstands or recovers from failures within agreed limits.                      |
+| Economical  | Its value justifies the cost of operating and maintaining it.                      |
+| Sustainable | It makes responsible use of resources throughout its lifetime.                     |
+
+### Properties of changes to production
+
+| Property     | What we mean                                                               |
+| ------------ | -------------------------------------------------------------------------- |
+| Predictable  | We understand the expected outcome and impact beforehand.                  |
+| Testable     | We can establish whether a change works before exposing users to it.       |
+| Reproducible | The outcome does not depend on who performs the change.                    |
+| Reviewable   | Another person can examine and challenge the proposed change.              |
+| Auditable    | We can establish what changed, when, why, by whom and with what result.    |
+| Observable   | We can determine what is happening during and after execution.             |
+| Verifiable   | We can demonstrate that the intended outcome was achieved.                 |
+| Low-risk     | We limit the probability and consequences of failure.                      |
+| Recoverable  | We have an exercised way to restore useful service if the change fails.    |
+| Efficient    | Execution consumes no more time, resources or human effort than necessary. |
+
+### Why recoverable rather than reversible?
+
+Suppose an upgrade changes the database schema. Customers place orders before we discover a defect. Restoring the pre-upgrade backup would lose those orders. Fixing the new version may be safer than reverting to the old one.
+
+**Rolling back the software must not inadvertently roll back the customer's work.**
