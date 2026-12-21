@@ -80,7 +80,7 @@ The application restores its data from backup and performs the necessary migrati
 | Understand what defines an installation            | [Installation contract](docs/installation-contract.md)                                                                                                                     |
 | Read or change `installation.yaml`                 | [Record reference](docs/installation-reference.md), [schema](schemas/installation.schema.json) and [validation](docs/operator-manual.md#check-changes-to-installationyaml) |
 | Build and qualify a package                        | [How to Bartlize an application](docs/how-to-bartlize.md)                                                                                                                  |
-| See how the packages work together                 | [ACME reference installation](records/reference-installation/README.md)                                                                                                    |
+| See how the packages work together                 | [One installation, four services](docs/example-installation.md)                                                                                                            |
 
 ## Contributing
 

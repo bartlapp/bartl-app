@@ -100,7 +100,7 @@ Can another administrator get the service back using the public instructions and
 
 Measure how long it takes before people can work again and how much work they lost. Check who was affected. Did we stay within the limits we agreed to?
 
-The [ACME reference installation](https://github.com/bartlapp/bartl-app/blob/main/records/reference-installation/README.md#selected-test-objectives) takes the test one step further. After recovery, users must be able to open yesterday's documents and save today's.
+The [ACME example](https://github.com/bartlapp/bartl-app/blob/main/docs/example-installation.md#would-tomorrows-recovery-work) takes the test one step further. After recovery, users must be able to open yesterday's documents and save today's.
 
 **And today's work has to come back from the next backup.**
 

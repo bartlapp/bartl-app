@@ -16,7 +16,7 @@ So far, you've demonstrated that _you_ can recover it. What would have happened 
 
 You're building a reusable package. Deploying it for a customer or migrating a particular installation is a separate task.
 
-Start with the [application contract](application-contract.md). It defines what to deliver and how to demonstrate it. Other packages and integration records show how someone solved a particular problem. They don't set requirements for yours.
+Start with the [application contract](application-contract.md). It defines what to deliver and how to demonstrate it. Other packages and integration tests show how someone solved a particular problem. They don't set requirements for yours.
 
 Choose one task a user must still be able to perform after recovery. For Keycloak, can the same user sign in to the same client with the same credentials and roles? Build and test that path before extending the scope.
 
@@ -137,7 +137,11 @@ Publish to the authorized stable destination only after all applicable cases pas
 
 ### Keep the evidence with the release
 
-Keep repeatable checks in source, raw output outside Git and exact artifact identities, results and limits in release or integration records. Keep historical limits with their releases. Do not create per-session reports or duplicate evidence in README checklists.
+**A completed exercise does not, by itself, justify creating a permanent document.**
+
+Keep repeatable checks in source. Fix defects in the package or procedure and add regression tests. Track unresolved defects in the issue tracker. Keep raw output outside Git. Don't create session reports, execution diaries or evidence indexes.
+
+For a release, retain the exact artifacts and procedure revisions, cases exercised, results and consequential limits with that release. If a claim depends on several packages working together, identify the tested combination and any operator intervention. Link to the result rather than copying it into another repository. A successful integration test does not qualify the individual packages.
 
 Preserve delivery candidates until qualification and verified durable publication. Then dispose of superseded binaries, downloads, lab credentials and raw output within the agreed cleanup scope.
 

@@ -389,7 +389,7 @@ test('one-time workstation trust bundling preserves every certificate and suppli
     ...Object.fromEntries(['x1', 'x2', 'ye', 'yr'].map((name, index) => [`${name}.pem`, certificates[index + 2]])),
   };
   for (const [name, content] of Object.entries(sources)) put(join(trust, name), content);
-  const verification = readFileSync(join(root, 'records/reference-installation/verification.md'), 'utf8');
+  const verification = readFileSync(join(root, 'tests/integration/verification.md'), 'utf8');
   const preparation = verification.split('### Staging TLS test clients\n')[1].match(/```bash\n([\s\S]*?)```/)[1];
   const bundling = preparation.slice(preparation.indexOf("awk '/-----BEGIN CERTIFICATE-----/"));
   assert.ok(bundling.startsWith('awk '));
@@ -413,7 +413,7 @@ test('reference runs reuse workstation trust without modifying it and refuse mis
   const home = join(path, 'home');
   const trust = join(home, '.local/share/bartl/test-trust/ca-bundle.pem');
   put(trust, 'prepared trust fixture\n');
-  const reference = readFileSync(join(root, 'records/reference-installation/verification.md'), 'utf8');
+  const reference = readFileSync(join(root, 'tests/integration/verification.md'), 'utf8');
   const selection = reference.split('## Prepare test client trust\n')[1].match(/```bash\n([\s\S]*?)```/)[1];
   for (const installation of ['first', 'second']) {
     const work = join(path, installation);
@@ -963,7 +963,7 @@ Include "${userConfig}"
 });
 
 test('Forgejo reference bootstraps selected installation SSH trust before batch checks without key exports', t => {
-  const verification = readFileSync(join(root, 'records/reference-installation/verification.md'), 'utf8');
+  const verification = readFileSync(join(root, 'tests/integration/verification.md'), 'utf8');
   assert.match(verification, /\[Operator manual's prepared SSH policy\]\(\.\.\/\.\.\/docs\/operator-manual\.md#native-installation-ssh\)/);
   assert.match(verification, /selected installation-root SSH configuration stores trust in `\$WORK_DIR\/known_hosts`/);
   assert.doesNotMatch(verification, /global TOFU|normal `~\/\.ssh\/known_hosts`/);

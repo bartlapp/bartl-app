@@ -1,6 +1,6 @@
-# Reference qualification: lifecycle and planned recovery
+# Integration checks: lifecycle and planned recovery
 
-After [source acceptance and schedule resumption](verification.md#restore-source-schedules-after-acceptance), run these additional [reference checks](README.md#selected-test-objectives). Obtain authorization for the planned interruption. Keep A and the provider available, B reachable until final capture and retirement, and C on independent empty storage.
+After [source acceptance and schedule resumption](verification.md#restore-source-schedules-after-acceptance), obtain authorization for the planned interruption before beginning this part of the [integration exercise](README.md#run-the-integration-checks). Keep A and its hosting services available, B reachable until final capture and retirement, and C on independent empty storage.
 
 ## Package procedures and return points
 
@@ -10,7 +10,7 @@ When pausing schedules, save their actual values locally and let admitted work f
 
 ## Retain the coordination inputs
 
-Keep `WORK_DIR` and `VALUES` and load each package's own context, namespace, release and artifact. Do not share `SOURCE_DIR`, `NS` or `CHART` between terminals. Before retirement, keep source operation files and recovery access independent of B and Keycloak. Use protected local `evidence/` for test receipts, not inventory.
+Keep `WORK_DIR` and `VALUES` and load each package's own context, namespace, release and artifact. Do not share `SOURCE_DIR`, `NS` or `CHART` between terminals. Before retirement, keep source operation files and recovery access independent of B and Keycloak. Use protected local `evidence/` only for temporary inputs and comparisons consumed by these checks.
 
 | Package   | Source directory under `WORK_DIR`           | Target choices at owning creation step                                                                                                                                       | Target directory under `WORK_DIR`                                             |
 | --------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
@@ -90,7 +90,7 @@ Using the workstation's native Restic client, retained append-only credentials a
 
 Follow Keycloak [RECOVERY step 1](https://github.com/bartlapp/bartl-keycloak/blob/main/RECOVERY.md#1-retain-source-inputs-and-choose-the-target) with the table's choices. Retain the independent recovery administrator and repository inputs. Before interruption, use the Forgejo and Paperless replacement entry sections to obtain matching artifacts. Retain versions and acquisition inputs in their own shells; wait until B is retired to create replacements.
 
-Prepare C's Base profile, isolated staging issuer and [client trust](README.md#test-tls-profile). Verify its cluster identity is distinct, application claims are empty and administrative access does not require B's API. Restrict HTTP/HTTPS to the verified administrator, A and C public IPv4 addresses. Admit only the workstation/administrator IPv4 `/32` to `$FORGEJO_SSH_PORT`; preserve VM administrator SSH/API access. Check the ServiceLB host port is free and inspect firewall ownership, attachments, IPv6 and alternate routes before changing rules.
+Prepare C's Base profile, isolated staging issuer and [client trust](README.md#run-the-integration-checks). Verify its cluster identity is distinct, application claims are empty and administrative access does not require B's API. Restrict HTTP/HTTPS to the verified administrator, A and C public IPv4 addresses. Admit only the workstation/administrator IPv4 `/32` to `$FORGEJO_SSH_PORT`; preserve VM administrator SSH/API access. Check the ServiceLB host port is free and inspect firewall ownership, attachments, IPv6 and alternate routes before changing rules.
 
 Initially admit only the administrator/browser, C's actual public IPv4 and C's pod subnet to Keycloak's restricted ingress. Read `spec.podCIDR` using C's selected context and verify actual ingress sources and node egress. Same-node OIDC can retain pod addresses; a shared or untrusted pod network requires a separately chosen narrower policy. Exclude A at ingress and verify its public address differs from the administrator's. Use an isolated browser at the actual administrator source rather than widening review CIDRs.
 
@@ -106,7 +106,7 @@ In B's provider context, confirm the managed VM, firewall and attachments. Withd
 | 2     | Paperless [Final capture and source stop](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#final-capture-and-source-stop), source `paperless`: fresh final point before source retirement; successful publication, Stopped/drain and retained PVC inspection                                                                      | Full receipt → `evidence/paperless-final-backup.json`, PVC record → `evidence/paperless-source-pvc.json`, source schedule file                                       |
 | 3     | Keycloak [RECOVERY step 2](https://github.com/bartlapp/bartl-keycloak/blob/main/RECOVERY.md#2-capture-final-writes-and-retire-a-reachable-source), source `keycloak`, only after both consumers are retired; complete its ordered final capture and retirement, not an improvised whole-stack stop before capture                                | Full receipt → `evidence/keycloak-final-backup.json`, PVC record → `evidence/keycloak-source-pvc.json`                                                               |
 
-Keep the source controllers and CRs as each package specifies through acceptance. Retain the source directories, protected inputs and schedule files independently. When no publication is pending, match B's retained VM identity, power it off through Base's native provider interface and record a credential-free observation of that server's `off` state. Keep B off through disposal with restart automation disabled. An uncertain result or unexpected return blocks progress; inspect it through the owning returning-source procedure. The final points are not an atomic stack snapshot.
+Keep the source controllers and CRs as each package specifies through acceptance. Retain the source directories, protected inputs and schedule files independently. When no publication is pending, match B's retained VM identity, power it off through the responsible infrastructure interface and verify that server's actual powered-off state. Keep B off through disposal with restart automation disabled. An uncertain result or unexpected return blocks progress; use the [interrupted cutover procedure](../../docs/operator-manual.md#interrupted-cutover). The final points are not an atomic stack snapshot.
 
 ## Recover Keycloak to restricted acceptance
 
@@ -118,16 +118,18 @@ Require the exact recovery point, current-generation Ready, independent claim UI
 
 ### Independent denial tests
 
-First verify trusted account and administration access from the allowed workstation. A must already reach C at the provider boundary but remain excluded by the Keycloak allowlist. From the workstation, use A for these credential-free probes, streaming the public CA without creating files on A:
+First verify trusted account and administration access from the allowed workstation. A must already reach C at the provider boundary but remain excluded by the Keycloak allowlist. Check the [installation SSH alias](../../docs/operator-manual.md#native-installation-ssh) `c1n1` against A's retained identity before probing. From the workstation, use A for these credential-free probes, streaming the public CA without creating files on A:
 
 ```bash
 set -euo pipefail
 : "${ADMIN_IP:?Supply the verified administrator IPv4}"
 for url in "$KC_ISSUER/account/" "https://$KC_HOST/admin/master/console/"; do
-  test "$(ssh -F "$WORK_DIR/ssh.config" cluster-1-node1 \
-    "curl --cacert /dev/stdin --silent --show-error -o /dev/null -w '%{http_code}' '$url'" < "$TEST_CA_BUNDLE")" = 403
-  test "$(ssh -F "$WORK_DIR/ssh.config" cluster-1-node1 \
-    "curl --cacert /dev/stdin --silent --show-error -o /dev/null -w '%{http_code}' -H 'X-Forwarded-For: $ADMIN_IP' '$url'" < "$TEST_CA_BUNDLE")" = 403
+  code=$(ssh -o BatchMode=yes -o StrictHostKeyChecking=yes c1n1 \
+    "curl --cacert /dev/stdin --silent --show-error -o /dev/null -w '%{http_code}' '$url'" < "$TEST_CA_BUNDLE")
+  test "$code" = 403
+  code=$(ssh -o BatchMode=yes -o StrictHostKeyChecking=yes c1n1 \
+    "curl --cacert /dev/stdin --silent --show-error -o /dev/null -w '%{http_code}' -H 'X-Forwarded-For: $ADMIN_IP' '$url'" < "$TEST_CA_BUNDLE")
+  test "$code" = 403
 done
 ```
 
@@ -144,10 +146,10 @@ set -euo pipefail
 : "${ADMIN_IP:?Supply the verified administrator IPv4}"
 for header in ordinary forged; do
   if [ "$header" = forged ]; then
-    code=$(ssh -F "$WORK_DIR/ssh.config" cluster-1-node1 \
+    code=$(ssh -o BatchMode=yes -o StrictHostKeyChecking=yes c1n1 \
       "curl --cacert /dev/stdin --silent --show-error -o /dev/null -w '%{http_code}' -H 'X-Forwarded-For: $ADMIN_IP' 'https://$PAPERLESS_HOST'" < "$TEST_CA_BUNDLE")
   else
-    code=$(ssh -F "$WORK_DIR/ssh.config" cluster-1-node1 \
+    code=$(ssh -o BatchMode=yes -o StrictHostKeyChecking=yes c1n1 \
       "curl --cacert /dev/stdin --silent --show-error -o /dev/null -w '%{http_code}' 'https://$PAPERLESS_HOST'" < "$TEST_CA_BUNDLE")
   fi
   test "$code" = 403
@@ -156,7 +158,7 @@ done
 
 After both probes return 403, add only A's verified `/32` to the package's review Middleware. Require successful trusted HTTPS from the same credential-free A probe, then remove that allowance. Keep workstation review access and provider restrictions.
 
-Run [retained-data checks](verification.md#paperless-retained-data-checks) with the original tokens, fresh browser OIDC and the package's records review. Verify unchanged user IDs, grants, search and original bytes. Confirm this synthetic run has no unrecorded post-backup business or authority decisions; do not assume that of real records.
+Run [retained-data checks](verification.md#paperless-retained-data-checks) with the original tokens, fresh browser OIDC and the package's records review. Verify unchanged user IDs, grants, search and original bytes. Confirm that no fixture writes or authority changes occurred on B after final capture.
 
 Run [Paperless new work](verification.md#paperless-new-work-after-recovery), then capture through the package terminal. Save the full target `backup-result.json` as `evidence/paperless-recovered-backup.json` and complete [independent readback](#read-paperless-new-work-from-the-subsequent-backup). **Stop before ordinary activation**, with ordinary ingress disabled, review restricted and schedules suspended.
 
@@ -182,7 +184,7 @@ test "$TARGET_FORGEJO_SSH_PORT" = "$FORGEJO_SSH_PORT"
 
 Only proceed with identical endpoints. [Move the declared hostname(s)](#move-a-consumer-hostname), then follow the package's Certificate, installation and [Reconstruct and accept](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#reconstruct-and-accept) procedures. Require the exact final `.status.backup.snapshot` from `evidence/forgejo-final-backup.json`, current-generation Ready, the declared native version and independent PVCs. Verify ServiceLB's actual SSH address, serving endpoints and workstation-only admission. Verify HTTPS with the staging trust bundle and SSH with the retained host key. **Stop before Activate the replacement.**
 
-Pause workstation writers and verify both hostnames resolve to C. From the workstation, test TCP access to Forgejo HTTP/HTTPS and the declared Git SSH port. Temporarily remove only the workstation/administrator source from those rules, require connection timeouts on the same host/port pairs, then restore exactly its prior admission through the independent provider API and require connectivity again. Keep VM administrator SSH/API and A/C web access unchanged. A DNS, TLS, refusal or server error is not a timeout. Record the native rule observations; inspect actual rules before resuming an interrupted change.
+Pause workstation writers and verify both hostnames resolve to C. From the workstation, test TCP access to Forgejo HTTP/HTTPS and the declared Git SSH port. Temporarily remove only the workstation/administrator source from those rules, require connection timeouts on the same host/port pairs, then restore exactly its prior admission through the independent infrastructure interface and require connectivity again. Keep VM administrator SSH/API and A/C web access unchanged. A DNS, TLS, refusal or server error is not a timeout. Inspect actual rules before resuming an interrupted change.
 
 Run [recovered-data checks](verification.md#verify-the-same-data-after-recovery), including fresh OIDC, Keycloak IDs and the new Git write. Allow C's server-side OIDC without opening ordinary access. Resume [Forgejo fixture access](verification.md#prepare-forgejo-fixture-access) in the workstation terminal to create distinct subsequent-point fixtures:
 
@@ -314,19 +316,21 @@ Verify current-generation Ready, fresh ordinary native/OIDC login and retained d
 
 ## Move a consumer hostname
 
-At Paperless's or Forgejo's DNS handoff, after B is off and C is prepared, run this in the calling target terminal. Set `DNS_HOST="$PAPERLESS_HOST"` or `DNS_HOST="$FORGEJO_HOST"` using that package's already-loaded declaration. Keycloak uses its own handoff to Base; Restic stays on A.
+At Paperless's or Forgejo's DNS handoff, after B is off and C is prepared, run this in the calling target terminal. Set `DNS_HOST` from the package's already-loaded HTTPS declaration and supply the authorized `DNS_ZONE` chosen for this installation. Keycloak uses its own handoff to Base; Restic stays on A.
 
 ```bash
 set -euo pipefail
-SOURCE_VM=$(yq -er '.clusters.cluster-2.nodes | keys | .[0]' "$VALUES")
+: "${DNS_ZONE:?Supply the authorized service DNS zone}"
+SOURCE_VM=$(yq -er '.clusters.cluster-2.nodes | keys | select(length == 1) | .[0]' "$VALUES")
 DNS_SOURCE_IPV4=$(SOURCE_VM="$SOURCE_VM" yq -er \
   '.vms[strenv(SOURCE_VM)].observed.primaryIPv4.address' "$VALUES")
+test -n "$DNS_SOURCE_IPV4"
 DNS_IPV4=$(kubectl --context "$KUBE_CONTEXT" -n kube-system get service traefik \
   -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
-DNS_ZONE=acme.fke.systems
+test -n "$DNS_IPV4"
 ```
 
-Follow Base's [Change a service address](https://github.com/bartlapp/base-k3s/blob/main/README.md#change-a-service-address) with the separate operator grant. Inspect the live record, preserve ID and TTL, and verify authoritative, public and client routes. An already matching target needs no write; extra A, AAAA/CNAME or ownership conflicts stop the move. For a distinct Forgejo SSH hostname, repeat with `DNS_HOST="$SSH_HOST"` and the verified source/target SSH addresses (the same node IPv4s here).
+Follow Base's [Change a service address](https://github.com/bartlapp/base-k3s/blob/main/README.md#change-a-service-address) with the separate operator grant. Inspect the live record, preserve ID and TTL, and verify authoritative, public and client routes. An already matching target needs no write; extra A, AAAA/CNAME or ownership conflicts stop the move. For a distinct Forgejo SSH hostname, repeat the handoff with the verified SSH hostname and source/target SSH addresses (the same node IPv4s here).
 
 Require the administrator and A to resolve and reach C before acceptance. A port-80 check proves routing only; use verified HTTPS for acceptance. Return to the calling procedure without repeating the DNS update. DNS-01 does not require opening public HTTP.
 

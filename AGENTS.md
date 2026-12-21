@@ -10,9 +10,9 @@ These files in this checkout are authoritative for local work. Identify its Git 
 
 ## Documentation ownership
 
-Keep durable guidance free of release-status ledgers: current package-version lists, acceptance/publication status, historical failure narratives and duplicated artifact evidence belong to their records, not philosophy, contracts, architecture, implementation guidance or standing repository instructions.
+Ordinary test runs do not create permanent documents. Keep repeatable tests in source and raw output outside Git. Do not create run diaries, evidence indexes or a `records/` tree. Fix defects at the owning procedure or implementation and add a regression test where possible.
 
-Package release records own version-specific delivery results and limitations. Integration records own the exact composition exercised and its results. Installation configuration owns the selected artifacts. Before removing an evidence copy, verify that required evidence and consequential limitations survive at their owner; preserve independently referenced evidence. Version identifiers remain appropriate for interfaces, compatibility constraints, executable selections and pinned technical sources.
+[Keep the evidence with the release](docs/how-to-bartlize.md#keep-the-evidence-with-the-release), including the exact combination tested for an integration claim. Before removing an evidence copy, verify that required evidence and consequential limitations survive at their owner; preserve independently referenced evidence. Installation configuration owns the selected artifacts. Version identifiers remain appropriate for interfaces, compatibility constraints, executable selections and pinned technical sources.
 
 State each rule once at its authoritative owner and link to it from package instructions. Keep the shortest complete, directly usable procedure: retain prerequisites, responsibility boundaries, supported scope, consequential limits and executable handoffs. Separate ordinary operation from additional qualification without breaking their dependencies. Record missing package behavior at its package owner; do not hide it by deleting necessary instructions or inventing wrappers.
 

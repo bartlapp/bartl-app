@@ -165,6 +165,6 @@ A release qualifies only for the exact artifacts and configuration tested. Recor
 
 Test the failure you claim to tolerate. Another namespace does not simulate host or provider loss. Planned replacement does not prove recovery after source loss.
 
-The reference exercise records actual source retirement and activation. Neither that exercise nor package qualification requires simulating an interrupted production cutover or a returning source. Neither establishes automatic failover or protection against a returning source. A service guarantee needs its own scope and evidence.
+In a [planned integration exercise](https://github.com/bartlapp/bartl-app/blob/main/tests/integration/README.md#run-the-integration-checks), verify actual source retirement and activation. Neither that exercise nor package qualification requires simulating an interrupted production cutover or a returning source. Neither establishes automatic failover or protection against a returning source. A service guarantee needs its own scope and evidence.
 
 See the [qualification and release procedure](https://github.com/bartlapp/bartl-app/blob/main/docs/how-to-bartlize.md#package-delivery-and-qualification-method) for testing and publishing the same artifacts.

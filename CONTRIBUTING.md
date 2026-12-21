@@ -47,11 +47,11 @@ npm run preview
 
 Stop the preview with `npm run preview -- stop`.
 
-| Change                           | Check                                                                                                                     |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Installation schema or validator | `npm run test:installation`                                                                                               |
-| Operator or reference procedure  | `node --test tests/operator-manual.test.mjs tests/reference-qualification.test.mjs` (local fixtures, no live credentials) |
-| Dependencies                     | `npm audit`, build, installation tests, then inspect the rendered pages and exercise the startup example                  |
+| Change                            | Check                                                                                                                                                                                                    |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Installation schema or validator  | `npm run test:installation`                                                                                                                                                                              |
+| Operator or integration procedure | `node --test tests/operator-manual.test.mjs tests/integration/*.test.mjs` (local fixtures, no live credentials). See [integration tests](tests/integration/README.md) for prerequisites and live checks. |
+| Dependencies                      | `npm audit`, build, installation tests, then inspect the rendered pages and exercise the startup example                                                                                                 |
 
 Preserve Markdown line breaks and HTML spacing when changing Astro's `unified()` processor, `remark-breaks` or compression. Keep the scoped `postcss-selector-parser` override until `@tailwindcss/typography` replaces its vulnerable 6.0.10 pin (GHSA-rj75-hqrm-r3gf) with a patched version.
 

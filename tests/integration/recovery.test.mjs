@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-const read = file => readFileSync(new URL(`../records/reference-installation/${file}.md`, import.meta.url), 'utf8');
+const read = file => readFileSync(new URL(`./${file}.md`, import.meta.url), 'utf8');
 const reference = read('README');
 const verification = read('verification');
 const recovery = read('recovery');
@@ -129,66 +129,59 @@ ${proofCalls.find(script => script.includes(`paperless_prove_consumed ${phase} `
   }
 });
 
-test('one ACME installation uses the ordinary package owners and two local repositories', () => {
-  assert.match(reference, /^# ACME reference installation$/m);
-  assert.doesNotMatch(reference, /## Independent single service|use-supplied-cluster-access/);
-  for (const input of ['customer=acme', 'installation=acme', 'dns.root=acme.fke.systems',
-    'acme-installation', 'credentials.passStore=acme-secrets']) assert.ok(reference.includes(input), input);
-  assert.match(reference, /## Composed services/);
+test('the fixture uses the public service entry point rather than a parallel installer', () => {
   assert.match(reference, /operator-manual\.md#add-a-service/);
-  assert.equal(blocks(reference).length, 0, 'reference selection must not become a parallel installer');
-  for (const [repo, anchor] of [
-    ['restic', 'prerequisites-and-release'], ['keycloak', 'install-a-new-deployment'],
-    ['paperless', 'select-cluster-access-and-obtain-the-release'], ['forgejo', 'supported-profile-and-release'],
-  ]) assert.ok(reference.includes(`https://github.com/bartlapp/bartl-${repo}/blob/main/README.md#${anchor}`));
-  for (const removed of ['applications', 'forgejo']) {
-    assert.equal(existsSync(new URL(`../records/reference-installation/${removed}.md`, import.meta.url)), false);
-  }
-  assert.doesNotMatch(Object.values(chapters).join('\n'), /\]\((?:applications|forgejo)\.md/);
-});
-
-test('composed placement and unique selected inputs remain explicit', () => {
-  for (const input of ['cluster-1', 'cluster-2', 'cluster-3', 'vm-1', 'vm-2', 'vm-3',
-    'keycloak-blue', 'Europe/Berlin',
-    'restic', 'keycloak', 'paperless', 'forgejo', 'hosting.de']) {
-    assert.ok(reference.includes(input), input);
-  }
-  assert.match(reference, /backup\.schedule="\*\/5 \* \* \* \*"/);
-  assert.doesNotMatch(reference, /30222/);
-});
-
-test('service DNS handoffs preserve reference TTL and derive the source from retained VM identity', () => {
-  assert.match(reference, /DNS_TTL=300/);
   assert.match(reference, /base-k3s\/blob\/main\/README\.md#prepare-service-dns/);
+  assert.equal(blocks(reference).length, 0);
+  for (const script of [...blocks(verification), ...blocks(recovery)]) {
+    assert.doesNotMatch(script, /helm (install|upgrade|uninstall)|kubectl .*patch .*application|restic init/);
+  }
+});
+
+test('the consumer DNS handoff uses the selected zone and addresses from the source record and target context', () => {
   const move = recovery.split('## Move a consumer hostname\n')[1].split('\n## ')[0];
   assert.match(move, /base-k3s\/blob\/main\/README\.md#change-a-service-address/);
-  assert.doesNotMatch(move, /recordsUpdate|hostingde_request\(\)/);
+  assert.doesNotMatch(blocks(move)[0], /\b(?:curl|wget|ssh|nsupdate)\b/, 'the snippet only prepares inputs');
   const dir = mkdtempSync(join(tmpdir(), 'reference-dns-'));
   try {
     const values = join(dir, 'installation.json');
-    writeFileSync(values, JSON.stringify({
+    const record = {
       clusters:{'cluster-2':{nodes:{'retained-vm':{role:'server'}}}},
       vms:{'retained-vm':{observed:{primaryIPv4:{address:'192.0.2.1'}}}},
-    }));
+    };
+    writeFileSync(values, JSON.stringify(record));
     const script = `${blocks(move)[0]}
 printf '%s\\n' "$DNS_SOURCE_IPV4" "$DNS_IPV4" "$DNS_ZONE"`;
-    const result = spawnSync('bash', ['--noprofile', '--norc', '-c', `kubectl() { printf '%s' 192.0.2.2; }\n${script}`],
-      {encoding:'utf8',env:{PATH:process.env.PATH,VALUES:values,KUBE_CONTEXT:'fixture'}});
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.stdout, '192.0.2.1\n192.0.2.2\nacme.fke.systems\n');
+    const run = (options = {}) => spawnSync('bash', ['--noprofile', '--norc', '-c', `
+kubectl() {
+  test "$*" = '--context target-fixture -n kube-system get service traefik -o jsonpath={.status.loadBalancer.ingress[0].ip}' || return 7
+  printf '%s' "$TARGET_ADDRESS"
+}
+${script}`], {
+      encoding:'utf8',
+      env:{PATH:process.env.PATH, VALUES:values, KUBE_CONTEXT:'target-fixture',
+        DNS_ZONE:'fixture.example.test', TARGET_ADDRESS:'192.0.2.2', ...options},
+    });
+    for (const zone of ['fixture.example.test', 'isolated.example.test']) {
+      const result = run({ DNS_ZONE: zone });
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(result.stdout, `192.0.2.1\n192.0.2.2\n${zone}\n`);
+    }
+    for (const badInput of [{ DNS_ZONE: '' }, { TARGET_ADDRESS: '' }, { KUBE_CONTEXT: 'wrong-context' }]) {
+      assert.notEqual(run(badInput).status, 0);
+    }
+    record.clusters['cluster-2'].nodes['another-node'] = {role:'server'};
+    writeFileSync(values, JSON.stringify(record));
+    assert.notEqual(run().status, 0, 'ambiguous source cluster');
+    delete record.clusters['cluster-2'].nodes['another-node'];
+    record.vms['retained-vm'].observed.primaryIPv4.address = '';
+    writeFileSync(values, JSON.stringify(record));
+    assert.notEqual(run().status, 0, 'empty retained source address');
+    delete record.vms['retained-vm'];
+    writeFileSync(values, JSON.stringify(record));
+    assert.notEqual(run().status, 0, 'missing retained source VM');
   } finally {
     rmSync(dir, {recursive:true,force:true});
-  }
-});
-
-test('the full qualification case map preserves each selected case and its concrete evidence purpose', () => {
-  const map = reference.split('## Selected test objectives\n')[1].split('\n## ')[0];
-  for (const purpose of ['DNS-01 issuance and renewal', 'Source native/OIDC login and useful data',
-    'Restart without backup access', 'Dependency-ordered source stop/start',
-    'Retained Restic uninstall/reinstall', 'Final captures and retirement of B',
-    'Reconstruction on independent C', 'Retained Forgejo reinstall on C',
-    'New work and independent backup readback', 'Dependency-first activation and schedules']) {
-    assert.ok(map.includes(`| ${purpose}`), purpose);
   }
 });
 
@@ -196,13 +189,14 @@ test('native recovery operations stay with their owners and return at exact rest
   for (const anchor of ['capture-final-writes-before-source-stop', 'final-capture-and-source-stop',
     '2-capture-final-writes-and-retire-a-reachable-source', 'supported-uninstall', 'reinstall-retained-state',
     '6-open-service', 'activate-the-replacement']) assert.ok(recovery.includes(`#${anchor}`), anchor);
-  for (const input of ['TARGET_NAMESPACE=keycloak-green', 'TARGET_NAMESPACE=paperless-green',
-    'TARGET_NAMESPACE=forgejo-green', 'keycloak-final-backup.json', 'forgejo-final-backup.json',
-    'paperless-final-backup.json', 'keycloak-recovered-backup.json']) assert.ok(recovery.includes(input), input);
-  assert.match(recovery, /\*\*Stop before step 6, Open service\.\*\*/);
-  assert.match(recovery, /\*\*Stop before ordinary activation\*\*/);
-  assert.match(recovery, /\*\*Stop before Activate the replacement\.\*\*/);
-  for (const script of blocks(recovery)) assert.doesNotMatch(script, /helm (install|upgrade|uninstall)|kubectl .*patch .*application|restic init/);
+  for (const receipt of ['keycloak-final-backup.json', 'forgejo-final-backup.json',
+    'paperless-final-backup.json', 'keycloak-recovered-backup.json']) assert.ok(recovery.includes(receipt), receipt);
+  const activation = recovery.indexOf('## Open the dependency before its consumer');
+  for (const check of ['#5-accept-under-restricted-access', '#read-paperless-new-work-from-the-subsequent-backup',
+    '#reconstruct-and-accept', '#removal-and-retained-state-reinstall']) {
+    const index = recovery.indexOf(check);
+    assert.ok(index >= 0 && index < activation, `${check} must precede ordinary activation`);
+  }
   const forgejo = recovery.split('## Recover Forgejo while all applications remain restricted\n')[1].split('\n## ')[0];
   assert.doesNotMatch(forgejo, /ingressEnabled=false|ingressEnabled=true|acceptance-route checkpoint/);
 });
@@ -218,9 +212,7 @@ test('qualification chapters link their lifecycle, target-preparation and accept
   ]) assert.ok(recovery.includes(`https://github.com/bartlapp/bartl-${repo}/blob/main/README.md#${anchor}`), `${repo}#${anchor}`);
 });
 
-test('only explicitly consumed qualification clients, identity comparisons and archive oracles remain', () => {
-  assert.match(verification, /## Prepare workstation fixture inputs/);
-  assert.match(verification, /## Verify a repository/);
+test('backup readback keeps independent integrity checks and clients keep TLS and SSH verification', () => {
   assert.doesNotMatch(verification + recovery, /\/root\/bartl-reference|client\.env|installation\.env|apt-get|linux_amd64/);
   assert.match(recovery, /cat config \| jq -er \.id/);
   assert.match(recovery, /forgejo-reinstalled-backup\.json/);
@@ -298,22 +290,22 @@ test('post-reinstall receipt handoff uses only the resumed package terminal inpu
     const env = { ...process.env, WORK_DIR: dir, INSTALL_DIR: installDir,
       KUBE_CONTEXT: 'selected-package-context', NS: 'selected-package-namespace', PVC_INVENTORY: inventory };
     delete env.FJ_TARGET_DIR;
-    const result = spawnSync('bash', ['-c',
-      'set -euo pipefail\nkubectl() { printf \'%s\' "$PVC_INVENTORY"; }\n' + script],
-    { env, encoding: 'utf8' });
+    const run = inventory => spawnSync('bash', ['-c',
+      'set -euo pipefail\nkubectl() {\n' +
+      '  test "$*" = "--context selected-package-context -n selected-package-namespace get pvc -o json" || return 7\n' +
+      '  printf \'%s\' "$PVC_INVENTORY"\n}\n' + script],
+    { env: { ...env, PVC_INVENTORY: inventory }, encoding: 'utf8' });
+    const result = run(inventory);
     assert.equal(result.status, 0, result.stderr);
     assert.equal(readFileSync(join(evidence, 'forgejo-reinstalled-backup.json'), 'utf8'), receipt);
     assert.equal(readFileSync(join(installDir, 'backup-result.json'), 'utf8'), receipt);
+    rmSync(join(evidence, 'forgejo-reinstalled-backup.json'));
+    assert.notEqual(run(inventory.replace('retained-claim', 'other-claim')).status, 0);
+    assert.equal(existsSync(join(evidence, 'forgejo-reinstalled-backup.json')), false);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('historical results link to the preserved evidence revision', () => {
-  const historical = reference.split('## Qualification\n')[1];
-  const revision = 'bc66f89fa0522c2e36a89a2b4351cd5a5ada9f6c';
-  assert.ok(historical.includes(`/blob/${revision}/docs/reference-installation/README.md#qualification`));
-});
-
-test('reference qualification shell blocks parse without executing live operations', () => {
+test('integration recipe shell blocks parse without executing live operations', () => {
   for (const [name, text] of Object.entries(chapters)) {
     for (const [index, script] of blocks(text).entries()) {
       const result = spawnSync('bash', ['-n'], { input: script, encoding: 'utf8' });
@@ -390,7 +382,7 @@ test('recovery endpoint comparison rejects changed or missing advertised targets
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('every Git SSH URI and provider checkpoint uses declared endpoints without broadening administration', () => {
+test('every Git SSH URI expands to the declared SSH endpoint rather than the HTTPS host', () => {
   const uris = [...(verification + recovery).matchAll(/ssh:\/\/git@[^"\s]+/g)].map(match => match[0]);
   assert.equal(uris.length, 4, 'TOFU, source, recovered and reinstalled SSH must remain covered');
   for (const uri of uris) {
@@ -402,13 +394,6 @@ test('every Git SSH URI and provider checkpoint uses declared endpoints without 
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout, 'ssh://git@git.example.test:2244/operator-z9/reference.git');
   }
-  assert.doesNotMatch(verification + recovery, /30222|administrator\/A-only SSH|administrator\/A-only direct SSH/);
-  assert.match(verification, /only the verified workstation\/administrator public IPv4/);
-  assert.match(recovery, /source declaration's `\$FORGEJO_SSH_PORT` admissions/);
-  assert.match(recovery, /declared Git SSH port/);
-  assert.match(recovery, /remove only the workstation\/administrator source[\s\S]*connection timeouts[\s\S]*restore exactly its prior admission/);
-  assert.match(recovery, /retaining \*\*workstation-only Forgejo Git SSH\*\* and unchanged independent VM administrator SSH\/API access/);
-  assert.match(recovery, /Repeat the target declaration comparison above before testing/);
 });
 
 test('Forgejo client retains bootstrap credentials and derives canonical owner from the source repository receipt', () => {
@@ -469,7 +454,7 @@ printf '%s|%s|%s|%s' "$FORGEJO_ADMIN" "$FORGEJO_OWNER" "$GIT_AUTHOR_EMAIL" "$GIT
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('independent denial loops fail on the first unexpected 200 even if later requests would return 403', () => {
+test('independent denial loops fail on an unexpected success or failed transport before later probes', () => {
   const dir = mkdtempSync(join(tmpdir(), 'reference-denial-'));
   try {
     const calls = join(dir, 'calls');
@@ -481,20 +466,24 @@ test('independent denial loops fail on the first unexpected 200 even if later re
       const harness = `ssh() {
   count=$(cat "$DENIAL_CALLS"); count=$((count + 1))
   printf '%s' "$count" > "$DENIAL_CALLS"
-  if [ "$count" -eq 1 ]; then printf '%s' "$FIRST_CODE"; else printf 403; fi
+  if [ "$count" -eq 1 ]; then
+    printf '%s' "$FIRST_CODE"
+    return "$FIRST_EXIT"
+  fi
+  printf 403
 }
 ` + script;
-      for (const first of ['403', '200']) {
+      for (const [first, exit, expected] of [['403', '0', true], ['200', '0', false], ['403', '255', false]]) {
         writeFileSync(calls, '0');
         const result = spawnSync('bash', ['-c', harness], {
           encoding: 'utf8',
-          env: { ...process.env, DENIAL_CALLS: calls, FIRST_CODE: first, ADMIN_IP: '192.0.2.10',
+          env: { ...process.env, DENIAL_CALLS: calls, FIRST_CODE: first, FIRST_EXIT: exit, ADMIN_IP: '192.0.2.10',
             KC_HOST: 'login.example.test', KC_ISSUER: 'https://login.example.test/realms/test',
             PAPERLESS_HOST: 'paperless.example.test', WORK_DIR: dir, TEST_CA_BUNDLE: calls },
         });
-        assert.equal(result.status === 0, first === '403', result.stderr);
-        assert.equal(Number(readFileSync(calls, 'utf8')), first === '200' ? 1 :
-          script.includes('for url in') ? 4 : 2, 'unexpected success must stop before any later 403');
+        assert.equal(result.status === 0, expected, result.stderr);
+        assert.equal(Number(readFileSync(calls, 'utf8')), expected ?
+          script.includes('for url in') ? 4 : 2 : 1, 'failure must stop before any later 403');
       }
     }
   } finally { rmSync(dir, { recursive: true, force: true }); }
@@ -518,7 +507,7 @@ test('workstation fixture, retained-data, new-work and archive-readback blocks h
   }
 });
 
-test('current local reference links land on meaningful Markdown owner headings', () => {
+test('integration cross-links land on their owner headings', () => {
   const slug = heading => heading.toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, '').replace(/\s/g, '-');
   const anchors = text => new Set([...text.matchAll(/^#{1,6} (.+)$/gm)].map(match => slug(match[1])));
   for (const [name, text] of Object.entries(chapters)) {

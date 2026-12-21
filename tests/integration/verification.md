@@ -1,8 +1,8 @@
-# Reference qualification: setup, fixtures and service checks
+# Integration checks: fixtures and service verification
 
-Use the [reference plan](README.md#selected-test-objectives) for the order of work. The matching package releases own ordinary runtime, HTTPS, repository and Git acceptance. Run the extra fixtures and comparisons below on the prepared workstation. Use the named deployment terminal for package commands and the dedicated Bash test terminal for fixtures.
+Follow the [integration test order](README.md#run-the-integration-checks). The matching package releases own ordinary runtime, HTTPS, repository and Git acceptance. Run the extra fixtures and comparisons below on the prepared workstation. Use the named deployment terminal for package commands and the dedicated Bash test terminal for fixtures.
 
-Keep receipts, plaintext fixture inputs and comparisons in the protected, temporary `evidence/` workspace until the checks and authorized cleanup are complete.
+Keep only the receipts and comparisons used by later checks, with the plaintext fixture inputs in the protected, temporary `evidence/` workspace. Keep this workspace out of both repositories' committed contents.
 
 ## Prepare the qualification workstation
 
@@ -22,7 +22,7 @@ sqlite3 --version
 pg_restore --version
 ```
 
-If a formula does not meet the requirements, use an official distribution. Start the prepared Bash explicitly (`/opt/homebrew/bin/bash` on Apple Silicon), with the direnv hook. Run `git lfs install --local` only in run-owned clones, not globally. The reference uses `shasum -a 256` and `base64 | tr -d '\n'` on both macOS and Linux.
+If a formula does not meet the requirements, use an official distribution. Start the prepared Bash explicitly (`/opt/homebrew/bin/bash` on Apple Silicon), with the direnv hook. Run `git lfs install --local` only in run-owned clones, not globally. The fixture uses `shasum -a 256` and `base64 | tr -d '\n'` on both macOS and Linux.
 
 ### Staging TLS test clients
 
@@ -92,7 +92,7 @@ With these variables, run Restic's [client check](https://github.com/bartlapp/ba
 
 ## Prepare workstation fixture inputs
 
-After all four source declarations exist, run this in the dedicated Bash test terminal at the installation root. Rerun it on resumption instead of saving an endpoint file:
+After all four source declarations exist, run this in the dedicated Bash test terminal at the installation root. Rerun it on resumption instead of saving an endpoint file. The paths use the [fixture IDs](README.md#fixture-topology).
 
 ```bash
 set -euo pipefail
@@ -584,7 +584,7 @@ case "$code" in
 esac
 ```
 
-Clear old Forgejo and Keycloak browser cookies and sign in with Keycloak. Verify that `reference-user` can still read the private repository without write or admin rights. Compare realm/user/client IDs in native Keycloak administration. Keep ordinary access restricted. After the new write on C, switching back to B loses work.
+Use a fresh browser session and sign in with Keycloak. Verify that `reference-user` can still read the private repository without write or admin rights. Compare realm/user/client IDs in native Keycloak administration. Keep ordinary access restricted. After the new write on C, switching back to B loses work.
 
 Return to [Forgejo restricted acceptance](recovery.md#recover-forgejo-while-all-applications-remain-restricted) for the acceptance capture.
 
@@ -594,13 +594,9 @@ After [activation and scheduled captures](recovery.md#open-the-dependency-before
 
 Verify actual SSH and Kubernetes access to A and C, the four service contexts, authentication and useful data, and ordinary-user private Forgejo clone/fetch and native LFS transfer with an empty cache. Do not contact B. This is retrieval on the prepared workstation, not recovery after losing it. Keep both pairs until [cleanup](README.md#cleanup).
 
-## Record the qualification result
+## Dispose of test clients and fixtures
 
-Before teardown, retain a compact, secret-free result outside the run-owned repositories: exact versions, cases exercised, outcomes and untested limits. Link it from the [qualification record](README.md#qualification) under the [release/integration policy](../../docs/how-to-bartlize.md#keep-the-evidence-with-the-release), or link an existing result with these details instead of writing another report. For authorized early teardown, mark omitted cases as untested. Do not retain credentials, database restores or log dumps as the result.
-
-## Dispose of qualification clients and fixtures
-
-After the result is safe and the checks that use these files are complete, dispose of test material within the authorized cleanup scope:
+Once the checks no longer need these files, dispose of test material within the authorized [cleanup](README.md#cleanup) scope:
 
 1. Close run-owned browser sessions, SSH sessions, dedicated test shells and port forwards. Dispose of temporary browser data through the browser's procedure; preserve reusable browser trust and workstation preparation.
 2. Remove run-owned fixture keys, synthetic API tokens, comparison files and plaintext restore trees under `evidence/reference/` on the workstation. Revoke test tokens through native administration if retaining the applications. No client credentials or fixture directory are installed on A.

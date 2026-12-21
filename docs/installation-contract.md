@@ -22,7 +22,7 @@ Three distinct kinds of information are required:
 
 An installation brings together the application instances, connections and infrastructure we operate and hand over as a unit.
 
-Consider the [ACME reference installation](https://github.com/bartlapp/bartl-app/blob/main/records/reference-installation/README.md#composed-services). Paperless and Forgejo use Keycloak for login. All three applications back up to separate repositories on the same Restic endpoint.
+Consider [ACME's installation](https://github.com/bartlapp/bartl-app/blob/main/docs/example-installation.md). Paperless and Forgejo use Keycloak for login. All three applications back up to separate repositories on the same Restic endpoint.
 
 Restic runs on cluster A. The other three services run on B. Cluster C stands empty, ready for reconstruction. **Four services, three clusters, one installation.**
 
