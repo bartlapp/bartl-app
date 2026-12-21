@@ -34,7 +34,6 @@ A Bartlized application comes with the capability to operate it throughout its l
 | Back it up   | Produces a consistent, verifiable recovery point.        |
 | Recover it   | Reconstructs itself from backup on fresh infrastructure. |
 | Upgrade it   | Performs the necessary supported data migrations.        |
-| Hand it over | Takes its operating knowledge with it.                   |
 
 You decide **what, where and when**. The application knows **how**.
 
@@ -79,7 +78,7 @@ The application restores its data from backup and performs the necessary migrati
 | Prepare a workstation or take over an installation | [Operator manual](docs/operator-manual.md)                                                                                             |
 | Operate a service                                  | [Add a service](docs/operator-manual.md#add-a-service) or [work with an existing service](docs/operator-manual.md#work-with-a-service) |
 | Understand `installation.yaml`                     | [Installation contract](docs/installation-contract.md) and [schema](schemas/installation.schema.json)                                  |
-| Bartlize an application                            | [Start a new implementation](docs/application-contract.md#start-a-new-implementation)                                                  |
+| Build and qualify a package                        | [How to Bartlize an application](docs/how-to-bartlize.md)                                                                              |
 | See how the packages work together                 | [ACME reference installation](records/reference-installation/README.md)                                                                |
 
 ## Contributing

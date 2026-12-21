@@ -1,56 +1,34 @@
 <!-- SPDX-License-Identifier: CC-BY-4.0 -->
 
-# Application contract
+# What makes an application Bartlized?
 
-A Bartl package must let an administrator operate, recover and upgrade an application using the published instructions and release artifacts. This contract sets the standard. Check the package's release record for the configurations, operations and limits actually verified.
+A Bartlized application comes with the capability to operate it throughout its lifetime.
 
-For the reasoning, see the [operating philosophy](https://github.com/bartlapp/bartl-app/blob/main/docs/philosophy.md). To build a package, [start with one configuration](#start-a-new-implementation). To replace a running service, see [service recovery and activation](#service-recovery-and-activation).
+This contract defines what that means and how to demonstrate it.
 
-## Application contract and qualification
+The contract covers one application, including its dedicated databases and workers. A Bartl **package** combines the software, configuration, automation and public instructions. Check the release record for the [evidence of conformance](#how-to-demonstrate-conformance) and the limits of the tested configuration.
 
-The unit of operation is one logical application, including dedicated databases and workers. A package MUST support reconstruction and replacement on an independent target. Preserve native scaling, component restarts and supported data migrations. The contract does not require Kubernetes, a shared runtime, a controller or a sidecar.
+## What the operator provides
 
-Check each release against the [qualification cases](#supported-configuration-and-catalogue-evidence). A working installation alone does not qualify a package.
+The operator chooses the release, destination, configuration and timing. They decide whether the application should run, how many replicas to use and what interruption, data loss and risk are acceptable.
 
-### Standalone operation
+The operator supplies the environment, external services, access and credentials. The package must specify the required runtime and versions, compute capacity, storage behavior, temporary recovery space, connectivity, endpoints and dependencies.
 
-The package README and its public links MUST cover installation, operation, backup, reconstruction and replacement upgrades. Name the prerequisites, operator inputs and immutable artifacts, and show how to obtain them. Where backup is supported, show how to supply a compatible external repository, credentials and keys.
+For recovery, the operator supplies the saved data and independently held keys. They do not have to match database dumps to file exports or choose intermediate migration steps.
 
-An administrator with those inputs MUST be able to follow the procedure without private onboarding tools, an installation repository or a company orchestration system. Where a compatible external service meets a dependency, no other Bartl package is required.
+## What the application provides
 
-## Application responsibilities
+### Independent operation
 
-### Responsibility boundaries
+A new administrator must be able to take over an existing installation without help from the person who set it up. The package README, its public links and the documented inputs must suffice for installation, operation, backup, recovery and upgrades.
 
-**Operator.** Choose the destination, release, configuration, timing, running state, replica counts and acceptable risk. Supply the environment and external services. Coordinate applications, isolate the old installation, decide when to activate production and deal with a returning source. This applies to planned replacement and disaster recovery.
+The instructions must identify the immutable release artifacts, how to obtain them, the prerequisites for each task and how to verify the result. Where backup is supported, they must explain how to supply a compatible external repository, credentials and keys.
 
-**Package.** Coordinate native tools, configuration and operator procedures. Stop the application reliably, capture consistent data and automate initialization, restore and supported migration. Verify useful behavior and report actual results. The package does not discover, contact or retire a predecessor, certify its isolation or control shared services.
+The package must work without private tools, an installation repository or a company orchestration system. Where a compatible external service meets a dependency, the operator need not install another Bartl package.
 
-**Application and platform.** Retain their native initialization, migration, backup, restore, locking and process control. Add only the coordination justified by the [operating standard](#operating-standard).
+### Installation and initialization
 
-**Controller, if needed.** Use a persistent controller only for application-specific coordination across resources and events that the application and platform cannot perform. A finite job or a documented native command can do work that ends with the task.
-
-### State and execution
-
-List the data and metadata the application owns, which items must be consistent together, and which dependencies operation and recovery need. A stateless application lists no persistent state and needs no artificial backup step.
-
-Give each state change one owner. Prevent conflicting work. Replicas join through native sharing or replication; they never initialize or restore shared state independently. Bind completion signals to the current installation and operation. Stale results, queued work and restarts must not reopen access or override a stop.
-
-Keep one durable source for desired running state and replica counts, separate from static configuration and release selection. Defaults apply only at creation. Reconfiguration and restarts MUST NOT reset either choice. Select the replacement's settings explicitly rather than copying the source's stop or replica counts.
-
-Ordinary start, stop, status and supported component restarts MUST NOT require reacquiring the package or reconstructing installation inputs.
-
-| Action                                                                  | Required result                                                                                                                                                                                                         |
-| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Stop the application                                                    | Safely drain or end background work and stop every dedicated component, including the database, regardless of replica counts. Preserve data, configuration and the ability to start again. Leave shared services alone. |
-| Scale the serving component to zero while the application stays enabled | Keep its dedicated database available.                                                                                                                                                                                  |
-| Restart one component                                                   | Use its native restart without restarting companions or waking a stopped application.                                                                                                                                   |
-
-A stop completes only when the work and components have stopped. Losing visibility alone neither confirms a stop nor revokes permission for an already running application to continue. Document when operation may continue and how to stop under loss of visibility, including safety and availability limits. Continuous schema checks are not required.
-
-## How the application starts
-
-The operator supplies the release and configuration. The package decides whether to initialize, restore or use existing data. The operator does not select a recovery mode, approve initialization separately or issue a second command to complete a successful restore.
+On an empty target, the application restores the latest complete, verified backup for this customer and application. It initializes from scratch only if no backup store is configured or a successful lookup finds no backup. The operator does not have to select a recovery mode, approve initialization separately or issue a second command to complete a restore.
 
 ### Startup decision
 
@@ -65,39 +43,85 @@ await_native_success()
 serving()
 ```
 
-1. **Check local state.** Determine whether the application's own data exists. A full schema check isn't necessary. If the check fails, stop. Existing data needs no backup access.
-2. **Only if local data is absent, check for a backup.** Restore the latest complete, verified point for this customer and application using the native procedure. Initialize only if no store is configured or a successful lookup finds no backup. A lookup or integrity failure stops startup.
-3. **Run native startup.** Initialize or migrate as the selected release requires. Existing and restored data follow the same path. Reject unsupported transitions and downgrades without destructive changes.
-4. **Check completion and readiness.** The application may run internally during preparation. Open application access only after success. This neither switches production routes nor transfers [production authority](#service-authority-and-promotion). An ordinary component restart remains a native restart.
+If local data exists, the application starts without needing access to the backup store. Existing and restored data follow the same native startup and migration procedure.
 
-For upgrades the operator selects the destination release. The package MUST declare supported source data and backup versions, make the immutable artifacts for intermediate versions independently available and run those versions automatically when needed. During replacement, a failed step cannot affect the source or expose an incomplete target.
+The application may run internally while it prepares the data. It opens access only after the native operation succeeds and the application is ready. `serving()` does not switch production traffic or grant [production authority](#service-authority-and-promotion).
 
-### Interrupted operations
+### Stop, restart and scale
 
-Failed initialization, reconstruction or migration must remain visibly stopped across restarts. An administrator may replace the failed target and repeat ordinary installation only if independently preserved inputs recover the required state within the accepted data loss. Automatic repair or replay of uncertain work is not required.
+Start, stop, status and supported component restarts must work without fetching the package again or reconstructing installation inputs. The package reports what actually happened, not just what was requested.
 
-A lost acknowledgement or failed control command does not invalidate intact data. Check native state and completion evidence tied to the exact operation. An explicit operator action may use a confirmed result without reconstructing the application. Do not resume while the data, execution outcome or authority remains uncertain, or override an intentional stop.
+| Operator action                               | Required result                                                                                                                                                                                         |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stop the application                          | Drain or safely end background work and stop every dedicated component, including the database. Report success only when all have stopped. Preserve data, configuration and the ability to start again. |
+| Scale the serving component to zero           | While the application remains enabled, keep its dedicated database available. A whole-application stop overrides all replica counts.                                                                    |
+| Restart one component                         | Use its native restart without restarting companions or waking a stopped application.                                                                                                                   |
+| Change configuration or restart a coordinator | Preserve the operator's stop decision and replica counts. Defaults apply only at creation.                                                                                                              |
 
-## Portable recovery artifact and storage boundary
+Keep one durable source for the desired running state and replica counts, separate from static configuration and release selection. Preserve native scaling. Replicas join through native sharing or replication; they never initialize or restore shared state independently.
 
-A recovery point is **one identifiable, complete, consistent and verifiable set**. Include the required mutable state, identity, inventory, format, release compatibility and integrity information. The administrator must not have to match file and database exports by hand.
+### Backup
 
-Use native formats. Declare all recovery dependencies. Keep the compatible immutable release, target configuration and independently usable decryption keys available separately. Reconstruction must work without the original installation or provider.
+The package identifies all mutable data and metadata it owns, which items must be consistent together and what can be rebuilt. A stateless application declares an empty inventory and needs no backup of its own.
 
-### Routine and final capture
+Where backup is supported, the package must produce complete, verified recovery points on an unattended schedule. It retains schedule changes, including suspension and resumption. It must document and demonstrate how it keeps data consistent: a transaction, waiting for work to finish or pausing only the necessary work within the declared limits.
 
-Where backup is supported, the package MUST produce complete, verified points on an unattended schedule. Document and qualify the application's own consistency mechanism: a transaction, waiting for work to finish under native controls, or a temporary pause. Pause only the work the application requires, within the declared limits.
+A pause for backup is not an operator stop. After a routine capture, the package makes two independent decisions:
 
-A temporary pause is not an operator stop. After capture, make two separate decisions:
+- **Resume paused work** whenever the current run setting permits it, even if access was withdrawn. Never override a stop requested during capture.
+- **Reopen access** only if capture itself closed it and it remains authorized. Never reinstate access withdrawn during capture.
 
-- **Runtime:** resume paused work whenever current run intent permits it, even if access was withdrawn. Never undo a stop requested during the pause.
-- **Access:** reopen only access that capture itself closed and that remains authorized. Never reinstate access withdrawn during capture.
+The final capture of a planned replacement requires exclusive write authority. Stop writers first, but keep the database and other backup prerequisites available until capture finishes. The package must not resume writes between capture and the source's durable stop. A routine backup does not require this shutdown.
 
-Retain schedule changes, including suspension and resumption, through the package interface. A routine point represents a particular time. Using it may lose later work within the authorized limit. Only [final capture for planned replacement](#execution-and-result) requires exclusive write authority and stopping writers first.
+### Recovery
 
-### Publication and storage
+The package must reconstruct the application on an independent target from a verified recovery point, a compatible release and the documented inputs. It restores the application's data and identity using native formats and procedures. It must work without the original installation or provider.
 
-Only complete, verified publication makes a point usable. Reject incomplete uploads and missing members. Distinguish a failed capture from a failed upload: if publication alone fails, report backup failure and protect the consistent capture for retry. Neither failure proves the source is damaged. Integrity alone does not establish consistency, freshness, interruption safety or exclusive write authority.
+The package declares all recovery dependencies. The release, target configuration and decryption keys must be available separately from the backup and independently of the lost installation. The replacement starts with explicitly selected run and replica settings, not a copy of the source's stopped state.
+
+### Upgrade
+
+The operator selects the destination release. The package declares which source data and backup versions it supports. If migration requires intermediate releases, the package must run them automatically and make their immutable artifacts independently available.
+
+The package must support an upgrade by replacement on independent storage. A failed step must neither damage the source nor expose an incomplete target. Support for migrating existing data does not imply support for updating deployment resources in place.
+
+## What happens when things go wrong
+
+**Failure to observe data is not evidence that it is absent.** Establishing that local data exists does not require checking the entire schema.
+
+| Situation                                                                                | Required behavior                                                                                                                                                                                       |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Local state cannot be determined, a required lookup fails or a backup fails verification | Block startup and report the error. Never initialize an empty application as a fallback.                                                                                                                |
+| The requested transition is unsupported or would downgrade the application               | Refuse the change without damaging existing data.                                                                                                                                                       |
+| Initialization, restore or migration fails                                               | Keep the failure visible and the application stopped across restarts. Do not serve partial results.                                                                                                     |
+| Capture fails                                                                            | Report failure. Do not offer an incomplete set as a recovery point.                                                                                                                                     |
+| Capture succeeds but publication fails                                                   | Report backup failure and protect the consistent capture for retry. A failed capture or upload alone does not mean the source is damaged.                                                               |
+| A command fails or its acknowledgement is lost                                           | Check native state and evidence tied to that operation. Do not discard intact data merely because a reply is missing. Do not resume while the outcome, data or authority is uncertain.                  |
+| Visibility is lost during operation                                                      | The package must declare when it can keep running and how to stop it safely. Loss of visibility alone neither revokes permission to run nor confirms a stop. Continuous schema checks are not required. |
+
+Each state change has one owner. Exclude conflicting execution and match completion signals to the current installation and operation. Queued work, stale results and restarts must never undo an intentional stop or reopen access without authority.
+
+An explicit operator action may use a confirmed result. Replace a failed target and repeat installation only if independently preserved inputs can recover the required state within the agreed data-loss limit. Automatic repair or replay of uncertain work is not required.
+
+## Where responsibility ends
+
+A backup can be consistent but inaccessible. A replacement can be ready but unsafe to activate.
+
+### Responsibility boundaries
+
+| Who                      | Responsible for                                                                                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Operator                 | Supply the environment, coordinate applications and dependencies, isolate the source, activate production and handle a returning source.               |
+| Bartl package            | Coordinate the application's own steps, check useful behavior and report failures. Never stop, reset or take ownership of shared or external services. |
+| Application and platform | Perform the work their native initialization, migration, backup, restore, locking and process controls already support.                                |
+
+The contract requires no particular runtime, Kubernetes cluster, controller or sidecar. [How to Bartlize an application](https://github.com/bartlapp/bartl-app/blob/main/docs/how-to-bartlize.md#operating-standard) explains when additional coordination is justified.
+
+### Portable recovery artifact and storage boundary
+
+The package produces **one identifiable, complete, consistent and verifiable recovery point** per successful backup. Each point includes the required state and identity, an inventory, format and release compatibility information, and integrity checks.
+
+Only complete, verified publication makes a point usable. Reject interrupted uploads and missing members. Integrity alone does not establish consistency, freshness, interruption safety or exclusive write authority.
 
 The backup system must provide:
 
@@ -107,102 +131,40 @@ The backup system must provide:
 - encryption, independent keys and recovery without the source;
 - automatable storage and retrieval, detectable failures and incomplete backups, and complete handover to a successor provider.
 
-Any storage that meets these access, protection and regulatory requirements can qualify. Versioning is insufficient if production credentials can overwrite or delete every copy. The package may include a backup client; no universal archive format, application-aware server or workflow platform is required.
+Any storage meeting these access, protection and regulatory requirements can qualify. Versioning is insufficient if production credentials can erase every copy. The package may include a backup client; no universal archive format, application-aware server or workflow platform is required.
 
-## Service recovery and activation
+### Service recovery and activation
 
-**Reconstruction prepares a target. Activation gives it production authority.** Installation and reconstruction MUST work without discovering, contacting or retiring the source, or requiring proof that it is isolated. The operator may prepare an isolated target while the source runs.
+**Reconstruction prepares a target. Activation gives it production authority.** An isolated target may be prepared while the source runs. The package does not discover, contact or retire the source. It must not require proof of source isolation to install or reconstruct the application.
 
-### Inputs and authorization
+The package identifies its writers, external effects, stop boundaries and status commands. It neither isolates the source nor certifies its exclusion. Recovery tools must survive the failure they address. Normal service must not depend on those tools remaining available.
 
-Identify the installation, exact releases, effective configuration, verified recovery point or authorized selection policy, credentials, keys and target profile. Record permitted interruption, data loss and how to withdraw the source's write authority. Count decision time in the interruption. Obtain a new decision for a target or risk outside the authorization.
+#### Service authority and promotion
 
-### Target and provider boundary
+Only the operator can authorize the switch. Before activation, the old installation must be unable to continue or resume production work, including background effects. Neither a DNS change nor an unreachable source proves exclusion. If exclusion is uncertain, withhold activation.
 
-Specify runtime versions, compute, temporary reconstruction space, storage semantics, connectivity, endpoints and dependencies. Verify that access, authorization and capacity on the new or existing target are usable within the recovery objective. Provisioning depends on the provider; application recovery does not.
+If the replacement may have accepted writes or caused production effects, never reactivate the source automatically. The [operator manual](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-manual.md#service-recovery-and-activation) covers planned replacement, loss of the source and interrupted cutover.
 
-The recovery procedure, executor, bootstrap tools, artifacts, state and protected inputs must survive the failure or loss of administrative access in scope. The executor cannot exist only inside the environment it must rebuild. Normal service must not depend on its continuous availability.
+## How to demonstrate conformance
 
-### Execution and result
+A release qualifies only for the exact artifacts and configuration tested. Record the observed results and consequential limits for every applicable case. Verify useful work after each successful transition. A running process or successful command alone is insufficient.
 
-**Planned replacement**
+| Case                       | What to demonstrate                                                                                                                                                                                                                                                                                                                     |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public procedure           | Follow the package README through installation, operation, backup, recovery and replacement upgrade without private tools or company-specific repositories. For external backup use an operator-supplied repository and independently held credentials and keys.                                                                        |
+| Handover                   | Give another administrator the release, configuration and authorized access to infrastructure, credentials, backups and keys. They demonstrate [independent operation](#independent-operation) by checking the service, running it, recovering it and upgrading it using only the public instructions, without help from the installer. |
+| First installation         | Start with empty local state, both without a configured store and with an empty store.                                                                                                                                                                                                                                                  |
+| Normal restart             | Retain data and identity without backup access, reinitialization or restore.                                                                                                                                                                                                                                                            |
+| Runtime control            | Exercise every [stop, restart and scale case](#stop-restart-and-scale). Verify that replacement uses explicitly selected settings.                                                                                                                                                                                                      |
+| Scheduled backup           | Verify a complete, consistent point within the declared interruption limits. If capture pauses work, test normal resumption, a concurrent stop and withdrawal of access alone. Check runtime and access separately. Observe the schedule firing after resumption or replacement.                                                        |
+| Independent restore        | Create a point, restore on an empty target without the source or a second command to complete recovery, verify data and identity, do new work and produce another usable point.                                                                                                                                                         |
+| Upgrade                    | Exercise every supported source version with existing and restored data. Verify intermediate releases are obtainable and run automatically, failed steps stay isolated and unsupported transitions leave data intact.                                                                                                                   |
+| Interrupted transitions    | Verify visible failure across restarts, exclusion of conflicting work and stale completion, respect for stops and safe retry on an independent target within the loss limit.                                                                                                                                                            |
+| Failed checks and commands | Exercise the [failure cases](#what-happens-when-things-go-wrong), including corrupt backups, lost replies and loss of visibility. Verify that only complete points are usable and that publication can be retried.                                                                                                                      |
+| Shared state               | Show that an application failure leaves external and shared resources intact.                                                                                                                                                                                                                                                           |
 
-1. Check the inputs and target. Close production access and stop writers. Keep exclusive write authority and keep the database and other native backup prerequisites available.
-2. Have the package create and verify a final consistent point. Keep writers closed until the ordinary durable stop takes effect. Do not briefly resume writes after capture.
-3. Install the independent target, restore and check useful behavior. For a target prepared earlier, account for later writes by repeating reconstruction and checks with the final point or using a supported catch-up procedure.
-4. [Activate the target](#service-authority-and-promotion). Confirm new work and a subsequent usable backup. Remove the old installation only after activation and according to the retention decision.
+Test the failure you claim to tolerate. Another namespace does not simulate host or provider loss. Planned replacement does not prove recovery after source loss.
 
-**Loss of the source**
+The reference exercise records actual source retirement and activation. Neither that exercise nor package qualification requires simulating an interrupted production cutover or a returning source. Neither establishes automatic failover or protection against a returning source. A service guarantee needs its own scope and evidence.
 
-Use independently preserved inputs and the selected verified point. Prepare the environment, restore and migrate in dependency order, then check each application before activation. An older point permits only the agreed loss of intervening work, never concurrent production writers or silent merging of abandoned state.
-
-**Success** means users can perform the agreed work with the required data and dependencies within authorized limits. Keep reconstruction inputs and resource and access references in the [installation record](https://github.com/bartlapp/bartl-app/blob/main/docs/installation-contract.md#deployment-and-recovery-point-semantics). Keep required recovery timings and results in the exercise or service assessment.
-
-### Service authority and promotion
-
-The operator must prevent the old installation from continuing or resuming production work, including background effects. Use a confirmed durable stop, power-off or effective isolation. Neither DNS changes nor an unreachable source proves exclusion. The package must identify its writers, external effects, stop boundaries and status commands.
-
-Withhold activation if exclusion is uncertain. Account for a returning source. After an interrupted cutover or lost acknowledgement, check actual service state through native status commands and access controls before continuing.
-
-If the target has neither accepted production work nor caused production effects, the operator may confirm it is stopped and explicitly restart the intact source. If it may have done either, never reactivate the source automatically. Prefer ordinary stop and start; safe cutover alone does not require an irreversible withdrawal state, a distributed handover protocol or automatic reconciliation.
-
-## Operating standard
-
-Use as little Bartl-specific machinery as the complete operating procedure requires. Apply these questions in order to existing and proposed requirements, code, charts, scripts and linked instructions:
-
-1. Does the supported use case require this outcome or obligation?
-2. What do the application and platform already provide?
-3. What work remains, including under the failures the package claims to handle?
-4. Could native configuration, a native command, a job that runs to completion or a deliberate operator decision close the gap more simply?
-
-Justify the remaining mechanisms in the package design. Test uncertain native behavior before removing a safeguard. Account for declared failures even if they haven't happened. Existing code, passing tests, hypothetical users or a general appeal to safety don't justify extra restrictions, privileges, dependencies, operator duties or changes in failure policy.
-
-Judge the whole procedure. Moving complexity into configuration, another component or the administrator's instructions doesn't remove it. In particular, keep application-internal coordination in the package.
-
-- Use upstream and package defaults unless operation or qualification requires a change. Explain each exception where you configure it.
-- Prepare tools and identities once. Use native interfaces for daily work. Ask for each genuine choice once, derive the rest and reload recorded choices when resuming.
-- Keep a sentence or command in a procedure only if it supplies an input, an action, a check or a condition that changes a decision.
-- A shared script may automate repeated steps. Version and test it in its own repository. The documented native commands MUST remain sufficient to perform the task and check the result without the script.
-
-New installations and replacements use one current [installation model](https://github.com/bartlapp/bartl-app/blob/main/docs/installation-contract.md). Supporting legacy deployment layouts, controllers or state requires an explicit decision. Resuming a current installation and migrating supported application data do not require a legacy installation model.
-
-When this standard (the "Raised Bar") changes, review affected implementations, procedures and checks. Evidence applies only to the revisions, scope and standard assessed.
-
-## Start a new implementation
-
-Review one complete path before extending it or starting a second application.
-
-1. **Choose one supported configuration.** Declare the release and source versions, persistence, capture method, dependencies, target, covered failures, useful behavior and acceptable interruption and data loss. Distinguish mutable data from disposable derivatives, immutable software and configuration. Identify the keys recovery needs. Explain product limits and justify package restrictions. Target Kubernetes unless explicitly stated otherwise. Base clusters are the reference, not a dependency.
-2. **Exercise the native procedures.** Check upstream documentation and source for startup, capture, restore and upgrade. Identify commands, prerequisites, processes that must run or stop, data changes, external effects and success signals. Test uncertain behavior, what remains after failure and how to retry safely.
-3. **Close only demonstrated gaps.** Apply the [operating standard](#operating-standard) and [responsibility boundaries](#responsibility-boundaries). Use native transactions, locking, supervision and readiness. Explain the chosen stop and failure behavior rather than copying another package's safeguards.
-4. **Deliver and qualify** the exact artifacts using the method and cases below.
-
-### Package delivery and qualification method
-
-Write the package README around operator tasks. Give starting conditions, shell, working directory, native commands in order and a useful result to check. Keep one procedure for each operation. Link to it with the entry point, inputs, outputs and where to resume. Separate routine use from setup, migration, repair and qualification. Test accounts, synthetic fixtures and outage exercises are not startup prerequisites.
-
-1. **Retain the candidate.** Before starting a disposable builder, choose durable storage for images and chart archives. Keep the exact bytes, checksums and source identity in the draft release record. Verify independent retrieval. Keep drafts out of stable selection. Package instructions specify destinations, candidate tags and acquisition commands.
-2. **Follow the instructions literally.** Test those bytes through the operator interface, including handoffs. Stop at a missing, contradictory or failing step and report the defect. Undocumented intervention cannot qualify a procedure. Changes to agreed behavior, scope, failure assumptions, authorization or limits require an explicit decision. Restore the starting conditions and repeat the affected path after a correction.
-3. **Publish unchanged artifacts** to the authorized stable destination only after all applicable cases pass. Add results and limits to the same record and publish the release. Never rebuild between qualification and publication, overwrite a version or infer permission to change access or visibility.
-4. **Keep the evidence with the release.** Keep repeatable checks in source, raw output outside Git and exact artifact identities, results and limits in release or integration records. Keep historical limits with their releases. Do not create per-session reports or duplicate evidence in README checklists. Preserve delivery candidates until qualification and verified durable publication. Then dispose of superseded binaries, downloads, lab credentials and raw output within the agreed cleanup scope.
-
-### Supported configuration and catalogue evidence
-
-A release qualifies only for the exact artifacts and profile tested, with observed results and consequential limits recorded for every applicable case. Check useful application behavior after each transition, not just process or command success.
-
-| Case                             | What to demonstrate                                                                                                                                                                                                                                                                          |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Standalone procedure             | Follow the README through installation, operation, backup, reconstruction and replacement upgrade without company repositories or tools. For external backup use an operator-supplied repository and independently held credentials and keys.                                                |
-| First initialization             | Start on empty state both without a configured store and with an empty store.                                                                                                                                                                                                                |
-| Normal restart                   | Preserve data and identity without backup access, reinitialization or restore.                                                                                                                                                                                                               |
-| Runtime control                  | Exercise all [stop, scale and restart cases](#state-and-execution). Preserve stop and replica settings through reconfiguration and coordinator restart. Select fresh target settings for replacement.                                                                                        |
-| Independent restore              | Create a point, restore on an empty target without the source or a second release command, verify data and identity, do new work and make another usable point.                                                                                                                              |
-| Release transitions              | Exercise every supported source version with existing and restored data, including automatic intermediate releases and their availability. Isolate failed steps. Reject unsupported transitions and downgrades without data damage.                                                          |
-| Interrupted transitions          | Verify visible failure across restarts, exclusion of conflicting work and stale completion, respect for stops and safe retry on an independent target within the loss limit.                                                                                                                 |
-| Observation and command failures | Exercise failed state and backup checks, corrupt backups, native errors and lost acknowledgements. Verify no accidental initialization, needless reconstruction or unauthorized resumption. Test the declared policy for loss of visibility during operation.                                |
-| Scheduled capture                | Verify an unattended consistent point within the declared limits. For a pause, exercise normal resumption, a concurrent stop and withdrawal of access alone. Check [runtime and access separately](#routine-and-final-capture). Observe the schedule firing after resumption or replacement. |
-| Shared state                     | Show that application failure does not reset external or shared resources.                                                                                                                                                                                                                   |
-
-Test the claimed failure boundary. A different namespace does not simulate host or provider loss. Planned replacement does not prove recovery after source loss. The reference exercise records actual retirement and activation; it need not inject a returning source or interrupted cutover. Neither exercise guarantees automatic failover or enforced protection against a returning source. A service guarantee needs its own scope and evidence.
-
-Reuse checks where responsibilities match. No particular test runner is required. Renew affected evidence after package changes. Editorial and routing changes require document verification, not an unrelated deployment exercise.
+See the [qualification and release procedure](https://github.com/bartlapp/bartl-app/blob/main/docs/how-to-bartlize.md#package-delivery-and-qualification-method) for testing and publishing the same artifacts.

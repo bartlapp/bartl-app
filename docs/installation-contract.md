@@ -4,7 +4,7 @@
 
 `installation.yaml` answers **what to use and where to find it**. It records the installation's configuration, resource identities and references to protected inputs. Ask the provider, cluster or application what is running now.
 
-Use the [schema](https://github.com/bartlapp/bartl-app/blob/main/schemas/installation.schema.json) for field definitions and the [operator manual](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-manual.md) for commands. [Standalone packages](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#standalone-operation) do not require an installation repository, Git or a particular secret store.
+Use the [schema](https://github.com/bartlapp/bartl-app/blob/main/schemas/installation.schema.json) for field definitions and the [operator manual](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-manual.md) for commands. [Independent operation](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#independent-operation) does not require an installation repository, Git or a particular secret store.
 
 ## Authoritative records and scope
 
@@ -73,7 +73,7 @@ During replacement, two deployments can refer to the same instance. That permits
 
 ### Which settings control a running service?
 
-In the deployment model, the application's custom resource (CR) alone controls whether the application runs and how many replicas it uses. `services.<instance>`, `operations.deployments.<deployment>` and chart defaults MUST NOT override that choice. Runtime defaults apply at creation only. A Helm update must preserve an intentional stop and selected replica counts. Select the [replacement's running state](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#state-and-execution) explicitly.
+In the deployment model, the application's custom resource (CR) alone controls whether the application runs and how many replicas it uses. `services.<instance>`, `operations.deployments.<deployment>` and chart defaults MUST NOT override that choice. Runtime defaults apply at creation only. A Helm update must preserve an intentional stop and selected replica counts. Select the [replacement's running state](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#recovery) explicitly.
 
 ### Which deployment does a recovery point name?
 

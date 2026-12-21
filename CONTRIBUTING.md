@@ -2,7 +2,7 @@
 
 # Maintaining bartl.app
 
-Report issues and submit changes on [GitHub](https://github.com/bartlapp/bartl-app). For changes to an application, use its package repository. To build a new package, [start with the application contract](docs/application-contract.md#start-a-new-implementation).
+Report issues and submit changes on [GitHub](https://github.com/bartlapp/bartl-app). For changes to an application, use its package repository. To build and qualify a package, see [How to Bartlize an application](docs/how-to-bartlize.md).
 
 ## Where to edit
 

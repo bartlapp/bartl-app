@@ -2,6 +2,7 @@
 
 - **Start here:** [Prepare the workstation](#one-time-workstation-preparation), then [retrieve an installation and its encrypted store](#retrieve-installation-repositories), [connect to a supplied cluster](#use-supplied-cluster-access) or [provision a cluster with Base](https://github.com/bartlapp/base-k3s/blob/main/README.md#prerequisites).
 - **Run an installation:** [Inspect the cluster or connect to a host](#daily-operation), [operate a deployed service](#work-with-a-service) or [add a service](#add-a-service).
+- **Recover or replace a service:** [Prepare for planned replacement or source loss](#service-recovery-and-activation) or [resume an interrupted cutover](#interrupted-cutover).
 - **Manage custody:** [Retain local repositories](#retain-local-repositories), [retain](#retain-a-protected-input) or [retrieve protected inputs](#retrieve-protected-inputs), or [change an operator's access](#change-an-operators-access).
 
 ## Daily operation
@@ -102,6 +103,57 @@ cd /actual/path/to/customer-installation/clusters/cluster-1/applications/service
 Use the actual retained directory; a replacement has its own `applications/<instance>/deployments/<deployment>` directory. Review its `.envrc` before first `direnv allow`. At the next prompt, follow the exact-version instructions shown by activation.
 
 Package commands use the deployment's recorded Kubernetes context, namespace and release, not the interactive `kubectx`/`kubens` selection. If context files are missing, use Base's [reconstruction procedure](https://github.com/bartlapp/base-k3s/blob/main/README.md#reconstruct-direnv-context-files).
+
+## Service recovery and activation
+
+Use this procedure to coordinate an independent replacement, including an upgrade on fresh infrastructure. For a restart with intact local data, [resume the existing deployment](#work-with-a-service). If a switch was interrupted, [establish the actual service state](#interrupted-cutover) before starting more work.
+
+Use the instructions matching the exact package release for commands, status checks and acceptance. Keep each deployment's shell and access context separate. Choose [planned replacement](#planned-replacement) or [loss of the source](#loss-of-the-source) and follow that path through [activation](#activate-the-target).
+
+| Service   | Recovery procedure                                                                                                                                                                                                                                                                                     |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Keycloak  | [Recover or replace a deployment](https://github.com/bartlapp/bartl-keycloak/blob/main/RECOVERY.md)                                                                                                                                                                                                    |
+| Paperless | [Recovery and replacement upgrade](https://github.com/bartlapp/bartl-paperless/blob/main/README.md#recovery-and-replacement-upgrade)                                                                                                                                                                   |
+| Forgejo   | [Replacement upgrade and promotion](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#replacement-upgrade-and-promotion)                                                                                                                                                                   |
+| Restic    | [Retrieve data from the secondary](https://github.com/bartlapp/bartl-restic/blob/main/README.md#recover-from-the-secondary) or [replace the endpoint](https://github.com/bartlapp/bartl-restic/blob/main/README.md#replace-an-endpoint-on-fresh-storage)                                               |
+| Zammad    | Check the [development package limits](https://github.com/bartlapp/bartl-zammad) before [reconstruction](https://github.com/bartlapp/bartl-zammad/blob/main/README.md#reconstruct-from-a-capture) and [promotion](https://github.com/bartlapp/bartl-zammad/blob/main/README.md#replacement-promotion). |
+
+### Inputs and authorization
+
+Identify the installation, exact releases, effective configuration, target and verified recovery point or authorized selection policy. Record permitted interruption, data loss and how to withdraw the source's write authority. Count decision time in the interruption. Obtain a new decision if the target or risk falls outside the authorization.
+
+Check that you can use the procedure, bootstrap and recovery tools, release artifacts, saved data, [credentials and keys](#retrieve-protected-inputs) without the system or administrative access you might lose. The recovery tools cannot run exclusively inside the environment they need to rebuild.
+
+### Prepare the target
+
+Verify access, permissions, runtime versions, compute, temporary reconstruction space, storage, connectivity, endpoints and dependencies against the package requirements. Confirm that the new or existing environment can be ready within the agreed recovery time. Use the provider's procedure for provisioning and the package's procedure for recovery.
+
+Select the target's running state and replica counts explicitly. You can prepare an isolated target while the source runs. If a package procedure uses production DNS or a live dependency during setup, meet its isolation requirements before that step. A ready application is not yet authorized to serve production.
+
+### Planned replacement
+
+1. Before interrupting service, check the [inputs](#inputs-and-authorization) and [target](#prepare-the-target). Close production access and stop writers, including background jobs. Keep exclusive write authority and leave the database and other backup prerequisites available.
+2. Follow the package's final capture and stop procedure. Verify a complete, consistent recovery point and a confirmed stop. Keep writers closed throughout, including between capture and stop.
+3. Reconstruct the independent target from that point. If you prepared a target earlier, account for subsequent writes by repeating reconstruction and checks with the final point or using a supported catch-up procedure.
+4. Verify the recovered data, identity, dependencies and useful behavior with restricted access. Continue to [activation](#activate-the-target).
+
+### Loss of the source
+
+Check the [independently preserved inputs](#inputs-and-authorization) and [prepare the target](#prepare-the-target). Confirm that any work lost since the selected verified point is within the agreed limit. Do not silently substitute an older point or merge abandoned state.
+
+Reconstruct services in dependency order, using the package procedures for restore and migration. Check each application's identity, data and useful behavior before [activation](#activate-the-target). You need not contact the lost source to reconstruct the target.
+
+### Activate the target
+
+1. Establish that the old installation cannot continue or resume production work, including background effects. Use a confirmed durable stop, power-off or effective isolation. Neither DNS changes nor an unreachable source proves exclusion. If uncertain, **withhold activation**. Keep any returning source isolated.
+2. Follow the package's activation procedure and switch production access. Verify that users can perform the agreed work with their data and dependencies within the authorized limits. Confirm that new work persists and, for backed-up services, that the next backup is usable.
+3. Keep the required resource and access references and the selected recovery input in the [installation record](installation-contract.md#deployment-and-recovery-point-semantics). Keep required recovery timings and results in the exercise or service assessment. Remove the old installation only after activation and according to the retention decision.
+
+### Interrupted cutover
+
+If the switch stops midway or an acknowledgement is lost, inspect actual writers, routes, access controls and background effects using the packages' native status commands. Do not infer [production authority](application-contract.md#service-authority-and-promotion) from a saved deployment or a timeout.
+
+If the target has neither accepted production work nor caused production effects, you may abandon the switch: confirm the target is stopped, then explicitly restart the intact source. If the target may have done either, do not automatically restart the source. Establish which installation can safely serve before proceeding.
 
 ## One-time workstation preparation
 
@@ -904,7 +956,7 @@ direnv allow
 
 At the next prompt, check the intended nodes and workloads through [daily operation](#daily-operation) and perform the agreed [service acceptance](#work-with-a-service). [Retrieve protected inputs](#retrieve-protected-inputs) where the package needs native files. If context files are missing, use Base's [local reconstruction](https://github.com/bartlapp/base-k3s/blob/main/README.md#reconstruct-direnv-context-files), not provisioning.
 
-For each backed-up service, use its package procedure with this checkout's credentials to confirm the repository is reachable and the expected latest complete point is present. Record the observed point, or confirm that no store is configured, at handover. Unreachable or missing history does not block unrelated daily access; it does block reliance on [restore on startup](application-contract.md#how-the-application-starts) or a planned replacement until resolved.
+For each backed-up service, use its package procedure with this checkout's credentials to confirm the repository is reachable and the expected latest complete point is present. Record the observed point, or confirm that no store is configured, at handover. Unreachable or missing history does not block unrelated daily access; it does block reliance on [restore on startup](application-contract.md#startup-decision) or a [planned replacement](#planned-replacement) until resolved.
 
 ## Change an operator's access
 

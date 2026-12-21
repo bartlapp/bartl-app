@@ -545,7 +545,7 @@ Verify actual SSH and Kubernetes access to A and C, the four service contexts, a
 
 ## Record the qualification result
 
-Before teardown, retain a compact, secret-free result outside the run-owned repositories: exact versions, cases exercised, outcomes and untested limits. Link it from the [qualification record](README.md#qualification) under the [release/integration policy](../../docs/application-contract.md#package-delivery-and-qualification-method), or link an existing result with these details instead of writing another report. For authorized early teardown, mark omitted cases as untested. Do not retain credentials, database restores or log dumps as the result.
+Before teardown, retain a compact, secret-free result outside the run-owned repositories: exact versions, cases exercised, outcomes and untested limits. Link it from the [qualification record](README.md#qualification) under the [release/integration policy](../../docs/how-to-bartlize.md#keep-the-evidence-with-the-release), or link an existing result with these details instead of writing another report. For authorized early teardown, mark omitted cases as untested. Do not retain credentials, database restores or log dumps as the result.
 
 ## Dispose of qualification clients and fixtures
 
