@@ -25,7 +25,7 @@ Prepare required workstation tools and identities once; ordinary operation uses 
 
 Every sentence and command in technical documentation must supply a required input, a necessary action, a verifiable expectation or a decision-relevant condition.
 
-The guidance corpus stays within a stated budget: philosophy, this contract, the installation contract, the implementation guide and the operator manual together must not exceed 16,000 words, command blocks included; records and schemas are excluded. A rule that does not fit requires consolidation of existing guidance rather than corpus growth. Raising the budget is an explicit decision, not an accretion default.
+The guidance corpus stays within a stated budget: philosophy, this contract, the installation contract and the operator manual together must not exceed 16,000 words, command blocks included; records and schemas are excluded. A rule that does not fit requires consolidation of existing guidance rather than corpus growth. Raising the budget is an explicit decision, not an accretion default.
 
 A shared helper script is versioned and tested with its owning repository and may remove genuinely repeated commodity steps from procedures. A helper MUST NOT become necessary for a documented procedure: the procedure remains authoritative and executable without it, and a helper's result stays checkable through the same visible native commands.
 

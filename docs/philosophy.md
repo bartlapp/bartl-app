@@ -20,7 +20,7 @@ A competent administrator must be able to use the package independently, without
 
 ## What Bartl encompasses
 
-**The package.** A bartlized application keeps its native lifecycle — the upstream chart, its jobs, the application's own backup and migration — and adds only the coordination upstream does not provide. The package README owns the executable procedures for installation, stop, capture, reconstruction, replacement and removal, and a compliance list that maps every applicable contract case to implemented, qualified or outstanding. Its `records/` own what qualification actually proved.
+**The package.** A bartlized application keeps its native lifecycle — the upstream chart, its jobs, the application's own backup and migration — and adds only the coordination upstream does not provide. The package README owns the executable procedures for installation, stop, capture, reconstruction, replacement and removal. Its `records/` own what qualification actually proved.
 
 **The installation record.** One versioned `installation.yaml` per installation selects identity, clusters, deployments, services, protected inputs and recovery points, validated offline against a schema. It contains no secret values; protected inputs stay in operator custody.
 
