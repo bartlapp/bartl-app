@@ -38,14 +38,28 @@ A Bartlized application comes with the capability to operate it throughout its l
 
 You decide **what, where and when**. The application knows **how**.
 
-## One startup procedure
+## How Bartl delivers on its promise
 
-A Bartlized application determines what needs to happen when it starts.
+Most applications already know how to initialize themselves, migrate their data and perform backups. What they often leave to the administrator is deciding which operations to perform, in which order and under which conditions.
 
-- **Data exists?** Use it.
-- **No data, but a backup exists?** Restore it.
-- **Neither exists?** Initialize.
-- **Software newer than the data?** Run the supported migrations.
+Bartl makes those decisions and their execution part of the application.
+
+### One startup procedure
+
+Consider installation, recovery and upgrades. Three distinct operating tasks, yet all three can be handled by the same startup procedure.
+
+```
+local = observe_local_state()
+if not local.exists:
+    backup = observe_backup()
+    if backup.exists:
+        restore(backup)
+native_start()
+await_native_success()
+serving()
+```
+
+The application uses existing data, restores missing data from backup or initializes itself when neither exists. Its native startup performs any necessary supported migrations.
 
 A failed check never counts as proof that data is absent.
 
