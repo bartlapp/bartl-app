@@ -26,7 +26,7 @@ A competent administrator must be able to use the package independently, without
 
 **The startup decision.** Installed or started, the application works out what needs doing: existing data is used as-is; otherwise the latest backup is restored; with no store or no backup yet, it starts from initial data; newer software performs the necessary supported update. A failed observation blocks startup — it never authorizes initialization.
 
-**Capture and recovery points.** Routine capture is scheduled, unattended and online while the application serves; final capture for a planned replacement stops writers first and holds exclusive write authority. Points are portable artifacts in an operator-owned store, never package-internal state. Passing integrity checks alone does not make a point application-consistent.
+**Capture and recovery points.** Routine capture is scheduled and unattended, producing points consistent by the application's upstream model; any quiescence that model requires is declared in the package's capture profile. Final capture for a planned replacement stops writers first and holds exclusive write authority. Points are portable artifacts in an operator-owned store, never package-internal state. Passing integrity checks alone does not make a point application-consistent.
 
 **Replacement, not in-place mutation.** A new release or target is brought in by source-independent reconstruction on a fresh installation — the same procedure as disaster recovery — followed by explicit production activation and source retirement under a retention decision. The application's own native startup and data upgrade perform the migration; there is no second upgrade mechanism.
 
