@@ -116,7 +116,7 @@ Ship declarations with the chart. The package README documents the commands, fie
 
 Use the [Draft 7 schema](https://github.com/bartlapp/bartl-app/blob/main/schemas/installation.schema.json) from the same revision as the procedures. `schemaVersion: 1` identifies the resource model independently of package versions. These procedures do not adopt unversioned records. The schema describes Hetzner, Proxmox, AWS, K3s and EKS profiles; the selected provisioner determines which it supports.
 
-**Offline validation.** The [validation command](https://github.com/bartlapp/bartl-app#validate-an-installation-record) rejects duplicate YAML keys, unknown shared fields and broken references. It checks provider, network, subnet, VM, cluster, package, service and deployment relationships. In particular:
+**Offline validation.** The [validation command](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-manual.md#check-changes-to-installationyaml) rejects duplicate YAML keys, unknown shared fields and broken references. It checks provider, network, subnet, VM, cluster, package, service and deployment relationships. In particular:
 
 - Subnets must fit their network without overlap. Attachments must stay within the provider binding.
 - A VM can belong to at most one self-managed cluster.

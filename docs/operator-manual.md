@@ -111,25 +111,25 @@ Select the tools for your task, configure Bash and any required identities or SS
 
 Install only what your access path and package require. Package-specific prerequisites are in the package README.
 
-| Tool                                                     | When needed or required version                                                                                                                                                   |
-| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Git                                                      | Obtain the Base recipe; clone or synchronize installation and store repositories                                                                                                  |
-| OpenSSH                                                  | Connect to hosts or SSH Git remotes with an authorized identity                                                                                                                   |
-| GitHub CLI (`gh`)                                        | Optional GitHub repository administration, not cloning or operating a checkout                                                                                                    |
-| Bash and standard Unix utilities                         | Run workstation procedures in Bash even if your usual shell is Zsh                                                                                                                |
-| direnv                                                   | Required for Base and its installation and package contexts; use the [normal shell hook](https://direnv.net/docs/hook.html)                                                       |
-| pass                                                     | Read and retain inputs in the encrypted store                                                                                                                                     |
-| GnuPG, gpg-agent and pinentry                            | For GPG-backed custody; requires a usable private key and local unlock prompt                                                                                                     |
-| [Mike Farah yq](https://github.com/mikefarah/yq#install) | Go-based yq v4, not the Python tool                                                                                                                                               |
-| jq                                                       | Version 1.6 or later                                                                                                                                                              |
-| Node.js and npm                                          | For [inventory validation](../README.md#validate-an-installation-record), use the [package.json](../package.json) `engines.node` range, not the exact development/CI `.nvmrc` pin |
-| kubectl                                                  | Within one minor version of the target API server                                                                                                                                 |
-| kubectx, kubens and fzf                                  | Interactive public-profile context and namespace selection                                                                                                                        |
-| Helm                                                     | Helm 4.x, at least 4.3.0; use 4.3.2 for new workstations                                                                                                                          |
-| [cmctl](https://cert-manager.io/docs/reference/cmctl/)   | cert-manager administration and deliberate renewal tests, including full ACME reference qualification                                                                             |
-| OpenSSL / LibreSSL                                       | Must support `rand -hex`, `x509` and `crl2pkcs7`                                                                                                                                  |
-| hcloud                                                   | Create or administer Hetzner resources                                                                                                                                            |
-| curl and dig                                             | HTTPS and DNS checks; curl 7.82 or later for `--json` and `--fail-with-body`. Administer DNS through the selected provider's interface.                                           |
+| Tool                                                     | When needed or required version                                                                                                                                        |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Git                                                      | Obtain the Base recipe; clone or synchronize installation and store repositories                                                                                       |
+| OpenSSH                                                  | Connect to hosts or SSH Git remotes with an authorized identity                                                                                                        |
+| GitHub CLI (`gh`)                                        | Optional GitHub repository administration, not cloning or operating a checkout                                                                                         |
+| Bash and standard Unix utilities                         | Run workstation procedures in Bash even if your usual shell is Zsh                                                                                                     |
+| direnv                                                   | Required for Base and its installation and package contexts; use the [normal shell hook](https://direnv.net/docs/hook.html)                                            |
+| pass                                                     | Read and retain inputs in the encrypted store                                                                                                                          |
+| GnuPG, gpg-agent and pinentry                            | For GPG-backed custody; requires a usable private key and local unlock prompt                                                                                          |
+| [Mike Farah yq](https://github.com/mikefarah/yq#install) | Go-based yq v4, not the Python tool                                                                                                                                    |
+| jq                                                       | Version 1.6 or later                                                                                                                                                   |
+| Node.js and npm                                          | For [installation checks](#check-changes-to-installationyaml), use the [package.json](../package.json) `engines.node` range, not the exact development/CI `.nvmrc` pin |
+| kubectl                                                  | Within one minor version of the target API server                                                                                                                      |
+| kubectx, kubens and fzf                                  | Interactive public-profile context and namespace selection                                                                                                             |
+| Helm                                                     | Helm 4.x, at least 4.3.0; use 4.3.2 for new workstations                                                                                                               |
+| [cmctl](https://cert-manager.io/docs/reference/cmctl/)   | cert-manager administration and deliberate renewal tests, including full ACME reference qualification                                                                  |
+| OpenSSL / LibreSSL                                       | Must support `rand -hex`, `x509` and `crl2pkcs7`                                                                                                                       |
+| hcloud                                                   | Create or administer Hetzner resources                                                                                                                                 |
+| curl and dig                                             | HTTPS and DNS checks; curl 7.82 or later for `--json` and `--fail-with-body`. Administer DNS through the selected provider's interface.                                |
 
 ### Install and configure
 
@@ -379,6 +379,24 @@ Use the actual installation root (`WORK_DIR`); the loader sets `VALUES="$WORK_DI
 
 Keep `installation.yaml`, the reviewed root loader and retained cluster, administration and deployment `.envrc` files, plus required repository and store metadata. Context files select recorded IDs; they do not supply separate settings. Rendered connections, generated access files and package caches are reconstructible. Keep local SSH trust as described in [native SSH setup](#native-installation-ssh).
 
+### Check changes to `installation.yaml`
+
+After creating or editing `installation.yaml`, check the file before using it. The offline validator catches errors such as a deployment referring to a missing cluster. It neither changes the file nor contacts the cluster.
+
+In your workstation shell, set `BARTL_APP` to the absolute path of the `bartl-app` checkout that matches your installation procedures. Install the locked dependencies once per checkout with [Node.js and npm](#tools):
+
+```bash
+npm --prefix "${BARTL_APP:?}" ci
+```
+
+Run the check from your current directory. Use the `VALUES` path set by the procedure or loader. If you haven't selected an installation, set `VALUES` to the absolute path of the file to check:
+
+```bash
+npm --prefix "${BARTL_APP:?}" run validate:installation -- "${VALUES:?}"
+```
+
+Expect `Central installation record is valid offline.` If the check fails, correct the reported errors and run it again before continuing. [Package settings, live access and deletion authority](installation-contract.md#schema-and-validation-boundaries) need separate checks.
+
 ### Retain local repositories
 
 The optional Git and `pass` procedure assumes two prepared sibling repositories before provisioning: the installation and its encrypted store with approved recipients. The installation's `credentials.passStore` selects the store by directory name. Neither repository needs a remote or `repositoryLocations`. For independently supplied inputs, follow the package's custody instructions instead.
@@ -467,7 +485,7 @@ yq -i '
 unset SUPPLIED_PUBLIC
 ```
 
-The derived name avoids collisions between supplied contexts named `default`. The supplied file and unrelated entries stay unchanged. Run the [installation validator](../README.md#validate-an-installation-record) before preparing access.
+The derived name avoids collisions between supplied contexts named `default`. The supplied file and unrelated entries stay unchanged. [Check the updated installation file](#check-changes-to-installationyaml) before preparing access.
 
 ### Prepare supplied native access
 
@@ -607,7 +625,7 @@ fi
 unset INPUT_BINDING
 ```
 
-Run the [validator](../README.md#validate-an-installation-record) before retaining or using the value. Add `consumers` only for actual additional users. For each required binding, choose the matching path below: generate a new secret, retain a provider value or import an existing file.
+Run the [validator](#check-changes-to-installationyaml) before retaining or using the value. Add `consumers` only for actual additional users. For each required binding, choose the matching path below: generate a new secret, retain a provider value or import an existing file.
 
 ### Generate a genuinely new secret
 
@@ -704,7 +722,7 @@ For environment-only inputs, pipe the native producer into `pass insert --multil
 
 Use direnv-hooked Bash with the [prepared keyring and selected store](#select-the-operating-identity). File retrieval needs Bash 4 or later, not macOS system Bash 3.2. If the package instead uses standalone custody or independently supplied file or environment credentials, obtain the inputs from their custodian. Provider and cluster credentials stay at their recorded owners.
 
-Set the `REQUIRED_INPUTS` Bash array to this operation's complete list of binding names from `installation.yaml`, unless the package already did so. The fallback below is the Keycloak admin example, not a way to discover requirements. Run the [read-only validator](../README.md#validate-an-installation-record) for references and safe destinations; it cannot tell whether the list is complete. Check every required binding before decrypting any, and keep decrypted values out of the terminal, logs and Git:
+Set the `REQUIRED_INPUTS` Bash array to this operation's complete list of binding names from `installation.yaml`, unless the package already did so. The fallback below is the Keycloak admin example, not a way to discover requirements. Run the [read-only validator](#check-changes-to-installationyaml) for references and safe destinations; it cannot tell whether the list is complete. Check every required binding before decrypting any, and keep decrypted values out of the terminal, logs and Git:
 
 ```bash
 set +x

@@ -59,28 +59,10 @@ The [application contract](docs/application-contract.md) sets the standard. The 
 | Bartlize an application                            | [Start a new implementation](docs/application-contract.md#start-a-new-implementation)                                                  |
 | See how the packages work together                 | [ACME reference installation](records/reference-installation/README.md)                                                                |
 
-## Working with this repository
+## Contributing
 
-### Validate an installation record
+See the [contribution guide](CONTRIBUTING.md) to work on [bartl.app](https://bartl.app) and its documentation.
 
-Use this checkout at the same revision as the installation procedures. Install the locked dependencies once with Node.js in the `engines.node` range from [package.json](package.json). An already installed supported patch version suffices; `.nvmrc` pins development and CI only.
-
-```sh
-npm ci
-```
-
-Validate the selected record after configuration changes:
-
-```sh
-npm run validate:installation -- /absolute/path/installation.yaml
-```
-
-Expect `Central installation record is valid offline.` The [validator](docs/installation-contract.md#schema-and-validation-boundaries) reads the record without changing it. Check package settings, credentials, live resources and deletion authority separately.
-
-### Website maintenance
-
-This repository also builds [bartl.app](https://bartl.app). See [Contributing](CONTRIBUTING.md) for source files, editorial conventions, testing and publication.
-
-### License
+## License
 
 Code is licensed under Apache 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Website prose is licensed under CC BY 4.0 as stated in the site footer.

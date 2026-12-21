@@ -12,17 +12,6 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const manualPath = join(root, 'docs/operator-manual.md');
 const manual = readFileSync(manualPath, 'utf8');
 
-test('offline validator prerequisites use the package engine owner rather than an exact development patch', () => {
-  const readme = readFileSync(join(root, 'README.md'), 'utf8');
-  const validator = readme.split(/^### Validate an installation record$/m)[1].split(/^#{1,3} /m)[0];
-  assert.match(validator, /\[package\.json\]\(package\.json\)/);
-  assert.match(validator, /engines\.node/);
-  assert.match(validator, /already installed supported patch version suffices/);
-  const nodeRow = manual.split('\n').find(line => line.includes('| Node.js and npm'));
-  assert.match(nodeRow, /\[package\.json\]\(\.\.\/package\.json\)/);
-  assert.match(nodeRow, /engines\.node/);
-  assert.match(nodeRow, /not the exact development\/CI/);
-});
 const procedures = manual;
 const section = heading => {
   // Preserve offsets but do not mistake shell comments for Markdown headings.
@@ -99,6 +88,35 @@ const anchors = source => new Set([
   ...[...source.matchAll(/^#{1,6} (.+)$/gm)].map(match => match[1].toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/ /g, '-')),
   ...[...source.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]),
 ]);
+
+test('the operator manual runs the offline validator against the selected installation', t => {
+  const readme = readFileSync(join(root, 'README.md'), 'utf8');
+  assert.doesNotMatch(readme, /validate:installation/);
+  const nodeRow = section('Tools').split('\n').find(line => line.includes('| Node.js and npm'));
+  assert.match(nodeRow, /\(#check-changes-to-installationyaml\)/);
+  assert.match(nodeRow, /\[package\.json\]\(\.\.\/package\.json\)/);
+  assert.match(nodeRow, /engines\.node/);
+  assert.match(nodeRow, /not the exact development\/CI/);
+
+  const heading = 'Check changes to `installation.yaml`';
+  assert.match(section(heading), /\[Node\.js and npm\]\(#tools\)/);
+  const validate = snippet(heading, 'run validate:installation');
+  const cwd = temporary(t);
+  const env = { BARTL_APP: root, VALUES: join(cwd, 'selected installation', 'installation.yaml') };
+  const valid = 'schemaVersion: 1\ncustomer: acme\ninstallation: acme\ndns:\n  root: example.org\n';
+  put(env.VALUES, valid);
+  const result = run(validate, env, cwd);
+  success(result);
+  assert.match(result.stdout, /Central installation record is valid offline\./);
+  assert.equal(readFileSync(env.VALUES, 'utf8'), valid);
+
+  const invalid = valid + 'customer: duplicate\n';
+  put(env.VALUES, invalid);
+  const rejected = run(validate, env, cwd);
+  assert.equal(rejected.status, 1, rejected.stderr);
+  assert.match(rejected.stderr, /parse/);
+  assert.equal(readFileSync(env.VALUES, 'utf8'), invalid);
+});
 
 test('ordinary entry points are separate from one-time preparation and use native headings', () => {
   assert.match(manual, /^# Operator manual$/m);
