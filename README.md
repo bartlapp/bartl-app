@@ -40,19 +40,28 @@ You decide **what, where and when**. The application knows **how**.
 
 ## One startup procedure
 
-The application uses existing data. On an empty target, it restores the latest verified backup. It initializes only if no backup store is configured or a successful lookup finds no backup. If it can't read the data or verify the backup, it reports the error instead of starting empty.
+A Bartlized application determines what needs to happen when it starts.
 
-To upgrade [Bartlized Keycloak](https://github.com/bartlapp/bartl-keycloak) on a fresh target, the package restores the database with PostgreSQL's tools. Keycloak runs its normal migrations at startup. **Upgrading this way also exercises recovery.**
+- **Data exists?** Use it.
+- **No data, but a backup exists?** Restore it.
+- **Neither exists?** Initialize.
+- **Software newer than the data?** Run the supported migrations.
 
-You supply the infrastructure, configuration and credentials. Before switching over, verify the service and prevent the old installation from accepting writes.
+A failed check never counts as proof that data is absent.
 
-The [application contract](docs/application-contract.md) sets the standard. The [Keycloak release records](https://github.com/bartlapp/bartl-keycloak/releases) show exactly what was tested.
+Now consider upgrading an application by installing a newer version on fresh infrastructure.
+
+The application restores its data from backup and performs the necessary migrations during startup.
+
+**You've just exercised disaster recovery as part of a routine upgrade.**
 
 ## Explore Bartl
 
 | I want to…                                         | Start here                                                                                                                             |
 | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | Understand why Bartl works this way                | [Operating philosophy](docs/philosophy.md)                                                                                             |
+| See what a Bartlized application must do           | [Application contract](docs/application-contract.md)                                                                                   |
+| Explore implementations                            | [Forgejo](https://github.com/bartlapp/bartl-forgejo) and [Paperless](https://github.com/bartlapp/bartl-paperless)                      |
 | Prepare a workstation or take over an installation | [Operator manual](docs/operator-manual.md)                                                                                             |
 | Operate a service                                  | [Add a service](docs/operator-manual.md#add-a-service) or [work with an existing service](docs/operator-manual.md#work-with-a-service) |
 | Understand `installation.yaml`                     | [Installation contract](docs/installation-contract.md) and [schema](schemas/installation.schema.json)                                  |
