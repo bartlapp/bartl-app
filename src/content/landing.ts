@@ -32,9 +32,8 @@ export const landingCopy = {
     },
     closing: {
       title: "Operating knowledge belongs in the delivery.",
-      detail: "The approach explains the division of work. The contract defines the technical duties and evidence; the guide explains implementation and operation.",
+      detail: "The approach explains the division of work. The contract defines the technical duties, evidence and delivery method.",
       approach: "Why this approach",
-      implement: "Bartlize an application",
       contract: "Read the application contract",
     },
   },
@@ -70,9 +69,8 @@ export const landingCopy = {
     },
     closing: {
       title: "Betriebswissen gehört zur Lieferung.",
-      detail: "Der Ansatz erklärt die Arbeitsteilung. Der Vertrag bestimmt die technischen Pflichten und Nachweise; der Leitfaden beschreibt Umsetzung und Bedienung.",
+      detail: "Der Ansatz erklärt die Arbeitsteilung. Der Vertrag bestimmt die technischen Pflichten, Nachweise und die Liefermethode.",
       approach: "Warum dieser Ansatz (Englisch)",
-      implement: "Eine Anwendung bartlisieren (Englisch)",
       contract: "Den Anwendungsvertrag lesen (Englisch)",
     },
   },

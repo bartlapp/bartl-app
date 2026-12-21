@@ -35,6 +35,5 @@ A competent administrator must be able to use the package independently, without
 ## Where everything lives
 
 - Spec: the [application contract](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md) (required behavior, qualification, service recovery and activation) and the [installation contract](https://github.com/bartlapp/bartl-app/blob/main/docs/installation-contract.md) (record semantics, identity, ownership, protected inputs).
-- Method: the [implementation guide](https://github.com/bartlapp/bartl-app/blob/main/docs/how-to-bartlize.md) for building, delivering and qualifying a package.
 - Procedure: the [operator manual](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-manual.md) for workstation and daily operation; each package's README for its services.
 - Evidence: each repository's `records/`; the [ACME reference installation](https://github.com/bartlapp/bartl-app/blob/main/records/reference-installation/README.md) is one composition's integration record.

@@ -10,6 +10,5 @@ export const SITE = {
 
 export const PRIMARY_NAVIGATION = [
   { path: "derivation", label: "nav.derivation" },
-  { path: "implement", label: "nav.implement" },
   { path: "spec", label: "nav.spec" },
 ] as const;
