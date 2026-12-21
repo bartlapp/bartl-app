@@ -151,6 +151,20 @@ Start with one justified configuration. Record supported releases and transition
 
 These cases prescribe no universal test runner. Reuse implementations where responsibilities actually coincide. An isolated passing case does not qualify the whole contract. Evidence identifies the package behavior and operator actions actually exercised; package-internal interruption safety is distinct from interrupted production cutover or a returning predecessor. Those cross-installation scenarios are not general package-qualification requirements; see the [service boundary](#service-authority-and-promotion).
 
+### Start a new implementation
+
+Work through these steps in order for one selected application, and review the first complete path before extending it or starting a second.
+
+1. **Select the supported configuration.** Choose one release, persistence, routine-capture profile, dependencies and target requirements, and declare the supported source backup/data versions as [Supported configuration and catalogue evidence](#supported-configuration-and-catalogue-evidence) requires. Separate owned mutable state, derived or disposable state, immutable software and target configuration, and identify the external keys and dependencies recovery needs. Establish the useful behavior that must survive reconstruction, the covered failures, and the permitted interruption and data loss.
+
+2. **Establish the native procedure.** For startup, capture, restore and the selected upgrade, identify from upstream documentation and source the native commands and prerequisites, the processes that must run, drain or stop, the state and external effects they may change, and their success signals; exercise uncertain behavior instead of assuming it. Establish what failure leaves behind and how an administrator retries safely. A successful container start does not establish a usable procedure: native initialization or migration may have to complete before ordinary access is permitted. The operator selects the destination release; the package declares compatible source versions and runs any required intermediate native versions itself, whether data is already present or restored.
+
+3. **Add only the missing coordination.** Where the native procedure leaves a necessary gap or operator action under the [operating standard](#operating-standard), assign its implementation through the [responsibility boundaries](#responsibility-boundaries): one owner per state-changing step, using native transactions, exclusion, supervision and readiness, and adding only what connects them into the procedure. Apply the [application responsibilities](#application-responsibilities) to the actual procedure, and explain the chosen failure and stop behavior rather than copying another package's guard. Neither an automatic repair engine nor a supervisor with authority to stop a healthy application follows from the need to coordinate native work.
+
+4. **Deliver and qualify.** Follow [Package delivery and qualification method](#package-delivery-and-qualification-method).
+
+**Done gate.** The implementation is done for the exact release and profile when every applicable [contract evidence case](#supported-configuration-and-catalogue-evidence) is implemented and qualified with the exact released artifacts, and the observed results and consequential limits are recorded in the package's records. Anything less is not done. Evidence and limits belong to the records, not to a compliance list in the package README.
+
 ### Package delivery and qualification method
 
 The package README owns the operator walkthrough. Organize each procedure around one operator task and its starting conditions, with visible native commands in execution order and the useful result to check. Keep ordinary operation separate from first-time preparation, migration, repair and qualification-only actions. Name the shell and working directory. Each operation has one owning procedure; link shared prerequisites rather than duplicating them. A handoff names its entry point, required inputs, expected outputs and continuation.
