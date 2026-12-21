@@ -2,9 +2,9 @@
 
 # Bartl
 
-**Deliver the application with the knowledge to operate it.**
+**Operational expertise, built in.**
 
-An administrator who knows Keycloak inside out has just as much to gain from Bartl as someone encountering it for the first time.
+An administrator who knows an application inside out has just as much to gain from Bartl as someone encountering it for the first time.
 
 Even an expert has to translate that knowledge into working procedures, implement automation, coordinate dependencies, handle failures, test recovery and maintain all of that across releases.
 
