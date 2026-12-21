@@ -70,16 +70,17 @@ The application restores its data from backup and performs the necessary migrati
 
 ## Explore Bartl
 
-| I want to…                                         | Start here                                                                                                                             |
-| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Understand why Bartl works this way                | [Operating philosophy](docs/philosophy.md)                                                                                             |
-| See what a Bartlized application must do           | [Application contract](docs/application-contract.md)                                                                                   |
-| Explore implementations                            | [Forgejo](https://github.com/bartlapp/bartl-forgejo) and [Paperless](https://github.com/bartlapp/bartl-paperless)                      |
-| Prepare a workstation or take over an installation | [Operator manual](docs/operator-manual.md)                                                                                             |
-| Operate a service                                  | [Add a service](docs/operator-manual.md#add-a-service) or [work with an existing service](docs/operator-manual.md#work-with-a-service) |
-| Understand `installation.yaml`                     | [Installation contract](docs/installation-contract.md) and [schema](schemas/installation.schema.json)                                  |
-| Build and qualify a package                        | [How to Bartlize an application](docs/how-to-bartlize.md)                                                                              |
-| See how the packages work together                 | [ACME reference installation](records/reference-installation/README.md)                                                                |
+| I want to…                                         | Start here                                                                                                                                                                 |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Understand why Bartl works this way                | [Operating philosophy](docs/philosophy.md)                                                                                                                                 |
+| See what a Bartlized application must do           | [Application contract](docs/application-contract.md)                                                                                                                       |
+| Explore implementations                            | [Forgejo](https://github.com/bartlapp/bartl-forgejo) and [Paperless](https://github.com/bartlapp/bartl-paperless)                                                          |
+| Prepare a workstation or take over an installation | [Operator manual](docs/operator-manual.md)                                                                                                                                 |
+| Operate a service                                  | [Add a service](docs/operator-manual.md#add-a-service) or [work with an existing service](docs/operator-manual.md#work-with-a-service)                                     |
+| Understand what defines an installation            | [Installation contract](docs/installation-contract.md)                                                                                                                     |
+| Read or change `installation.yaml`                 | [Record reference](docs/installation-reference.md), [schema](schemas/installation.schema.json) and [validation](docs/operator-manual.md#check-changes-to-installationyaml) |
+| Build and qualify a package                        | [How to Bartlize an application](docs/how-to-bartlize.md)                                                                                                                  |
+| See how the packages work together                 | [ACME reference installation](records/reference-installation/README.md)                                                                                                    |
 
 ## Contributing
 

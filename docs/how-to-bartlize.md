@@ -57,7 +57,7 @@ Judge the whole procedure. Moving complexity into configuration, another compone
 - Keep a sentence or command in a procedure only if it supplies an input, an action, a check or a condition that changes a decision.
 - A shared script may automate repeated steps. Version and test it in its own repository. The documented native commands MUST remain sufficient to perform the task and check the result without the script.
 
-New installations and replacements use one current [installation model](installation-contract.md). Supporting legacy deployment layouts, controllers or state requires an explicit decision. Resuming a current installation and migrating supported application data do not require a legacy installation model.
+New installations and replacements use one current [installation model](installation-contract.md). Follow the [record reference](installation-reference.md#service-configuration-and-connections) for chart settings and connection declarations. Supporting legacy deployment layouts, controllers or state requires an explicit decision. Resuming a current installation and migrating supported application data do not require a legacy installation model.
 
 When this standard (the "Raised Bar") changes, review affected implementations, procedures and checks for consistency. Evidence applies only to the revisions, scope and standard assessed.
 

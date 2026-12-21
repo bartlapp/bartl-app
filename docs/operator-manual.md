@@ -147,7 +147,7 @@ Reconstruct services in dependency order, using the package procedures for resto
 
 1. Establish that the old installation cannot continue or resume production work, including background effects. Use a confirmed durable stop, power-off or effective isolation. Neither DNS changes nor an unreachable source proves exclusion. If uncertain, **withhold activation**. Keep any returning source isolated.
 2. Follow the package's activation procedure and switch production access. Verify that users can perform the agreed work with their data and dependencies within the authorized limits. Confirm that new work persists and, for backed-up services, that the next backup is usable.
-3. Keep the required resource and access references and the selected recovery input in the [installation record](installation-contract.md#deployment-and-recovery-point-semantics). Keep required recovery timings and results in the exercise or service assessment. Remove the old installation only after activation and according to the retention decision.
+3. Keep the required resource and access references and the selected recovery input in the [installation record](installation-reference.md#deployments-and-recovery-points). Keep required recovery timings and results in the exercise or service assessment. Remove the old installation only after activation and according to the retention decision.
 
 ### Interrupted cutover
 
@@ -447,13 +447,13 @@ Run the check from your current directory. Use the `VALUES` path set by the proc
 npm --prefix "${BARTL_APP:?}" run validate:installation -- "${VALUES:?}"
 ```
 
-Expect `Central installation record is valid offline.` If the check fails, correct the reported errors and run it again before continuing. [Package settings, live access and deletion authority](installation-contract.md#schema-and-validation-boundaries) need separate checks.
+Expect `Central installation record is valid offline.` If the check fails, correct the reported errors and run it again before continuing. [Package settings, live access and deletion authority](installation-reference.md#schema-and-validation-boundaries) need separate checks.
 
 ### Retain local repositories
 
 The optional Git and `pass` procedure assumes two prepared sibling repositories before provisioning: the installation and its encrypted store with approved recipients. The installation's `credentials.passStore` selects the store by directory name. Neither repository needs a remote or `repositoryLocations`. For independently supplied inputs, follow the package's custody instructions instead.
 
-After an operation creates or changes inputs, review the changes against the [installation-input contract](installation-contract.md#authoritative-records-and-scope). Commit required changes to the record, reviewed delivery code and repository metadata in the installation repository, and referenced encrypted entries in the store repository. `pass` may already have committed its changes. Check both commits for the intended inputs and keep plaintext credentials, private keys and disposable working files out. Publishing or synchronizing either repository requires separate authorization.
+After an operation creates or changes inputs, review [what to retain](installation-contract.md#what-must-we-remember). Commit required changes to the record, reviewed delivery code and repository metadata in the installation repository, and referenced encrypted entries in the store repository. `pass` may already have committed its changes. Check both commits for the intended inputs and keep plaintext credentials, private keys and disposable working files out. Publishing or synchronizing either repository requires separate authorization.
 
 At handover, [retrieve and verify both repositories](#retrieve-installation-repositories) from the agreed source. Keep custody and backup within the agreed failure and data-loss limits; a same-host copy or Git history does not protect against host loss.
 
@@ -616,7 +616,7 @@ Without Git or `pass`, keep the record, reviewed context files and protected nat
 
 ## Retain a protected input
 
-In the installation's direnv-hooked Bash, identify every input the package requires before generating credentials or changing resources. Use the [installation contract's protected-input boundary](installation-contract.md#protected-inputs) to decide what belongs here: package-declared inputs and explicitly approved installation-owned shared credentials only. Keep provider and cluster credentials at their recorded owners and public CA bundles under `certificateAuthorities`.
+In the installation's direnv-hooked Bash, identify every input the package requires before generating credentials or changing resources. [Record protected inputs](installation-reference.md#protected-inputs) only for package-declared inputs and explicitly approved installation-owned shared credentials. Keep provider and cluster credentials at their recorded owners and public CA bundles under `certificateAuthorities`.
 
 Do not retain personal or temporary acceptance credentials in `protectedInputs` or the installation store. Use the person's credential store or a disposable acceptance identity. Approval to create a user does not authorize credential retention or repository changes.
 
