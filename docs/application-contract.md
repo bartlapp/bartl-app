@@ -25,8 +25,6 @@ Prepare required workstation tools and identities once; ordinary operation uses 
 
 Every sentence and command in technical documentation must supply a required input, a necessary action, a verifiable expectation or a decision-relevant condition.
 
-The guidance corpus stays within a stated budget: philosophy, this contract, the installation contract and the operator manual together must not exceed 16,000 words, command blocks included; records and schemas are excluded. A rule that does not fit requires consolidation of existing guidance rather than corpus growth. Raising the budget is an explicit decision, not an accretion default.
-
 A shared helper script is versioned and tested with its owning repository and may remove genuinely repeated commodity steps from procedures. A helper MUST NOT become necessary for a documented procedure: the procedure remains authoritative and executable without it, and a helper's result stays checkable through the same visible native commands.
 
 **Greenfield scope.** Bartl has no existing customer installations requiring backward compatibility. Every new installation and replacement uses one current installation model. Do not introduce legacy layouts, compatibility branches, migration or adoption of earlier installation/controller state for hypothetical users. Supporting a different scope requires an explicit decision; existing code or documentation does not establish that requirement. Resuming the current model and reconstructing supported application data from backup do not require a second installation model.
