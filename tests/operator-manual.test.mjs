@@ -9,10 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { validateInstallation } from '../scripts/validate-installation.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const manualPath = join(root, 'docs/operator-workstation.md');
+const manualPath = join(root, 'docs/operator-manual.md');
 const manual = readFileSync(manualPath, 'utf8');
-const accessPath = join(root, 'docs/installation-access.md');
-const access = readFileSync(accessPath, 'utf8');
 
 test('offline validator prerequisites use the package engine owner rather than an exact development patch', () => {
   const readme = readFileSync(join(root, 'README.md'), 'utf8');
@@ -25,7 +23,7 @@ test('offline validator prerequisites use the package engine owner rather than a
   assert.match(nodeRow, /engines\.node/);
   assert.match(nodeRow, /not the exact development\/CI/);
 });
-const procedures = `${manual}\n${access}`;
+const procedures = manual;
 const section = heading => {
   // Preserve offsets but do not mistake shell comments for Markdown headings.
   const prose = procedures.replace(/^```[^\n]*\n[\s\S]*?^```/gm,
@@ -116,10 +114,12 @@ test('ordinary entry points are separate from one-time preparation and use nativ
       assert.doesNotMatch(script, /brew install|pass init|git clone|gpg --import/);
     }
   }
-  assert.doesNotMatch(manual, /## (Working files and context|Use supplied cluster access|Retain a protected input|Retrieve protected inputs|Retrieve installation repositories|Change an operator's access|Operate and hand over an installation)\n/);
+  for (const heading of ['Working files and context', 'Use supplied cluster access', 'Retain a protected input',
+    'Retrieve protected inputs', 'Retrieve installation repositories', "Change an operator's access"]) {
+    assert.ok(manual.includes(`## ${heading}\n`), heading);
+  }
+  assert.doesNotMatch(manual, /## Operate and hand over an installation\n/);
   assert.doesNotMatch(procedures, /Assign alert delivery|replacement monitoring|During operation, check application health|Coordinate them in this order/);
-  assert.match(access, /^# Installation access$/m);
-  assert.doesNotMatch(access, /<a\b[^>]*\bid=/);
 });
 
 test('daily interactive work is distinct from explicit package selection', () => {
@@ -127,7 +127,7 @@ test('daily interactive work is distinct from explicit package selection', () =>
   assert.match(daily, /cd \/actual\/path\/to\/customer-installation/);
   assert.doesNotMatch(section('Select the operating identity'), /dedicated shell|KUBECONFIG=\/dev\/null|select `PASSWORD_STORE_DIR` explicitly/);
   assert.match(daily, /kubectx\nkubens\nkubectl config get-contexts/);
-  const supplied = daily.indexOf('installation-access.md#prepare-supplied-native-access');
+  const supplied = daily.indexOf('(#prepare-supplied-native-access)');
   assert.ok(supplied >= 0 && supplied < daily.indexOf('\nkubectx'));
   for (const command of ['kubectl get nodes', 'kubectl get pods', 'kubectl get pods -A',
     'ssh c1n1', 'cd "$HOME"']) {
@@ -167,7 +167,7 @@ test('all workstation and access Bash snippets parse without executing external 
 test('adding a service hands package-owned creation back to retained operation', () => {
   const add = section('Add a service');
   for (const target of ['retain-local-repositories', 'retain-a-protected-input', 'use-supplied-cluster-access']) {
-    assert.ok(add.includes(`](installation-access.md#${target})`), target);
+    assert.ok(add.includes(`](#${target})`), target);
   }
   assert.ok(add.includes('](#work-with-a-service)'));
   assert.doesNotMatch(add, /FIXME|helm \.\.\.|customer-journey\.md|bartl (add|install)|git init|pass init|git clone/);
@@ -849,7 +849,7 @@ Include "${userConfig}"
 
 test('Forgejo reference bootstraps selected installation SSH trust before batch checks without key exports', t => {
   const verification = readFileSync(join(root, 'records/reference-installation/verification.md'), 'utf8');
-  assert.match(verification, /\[Operator manual's prepared SSH policy\]\(\.\.\/\.\.\/docs\/operator-workstation\.md#native-installation-ssh\)/);
+  assert.match(verification, /\[Operator manual's prepared SSH policy\]\(\.\.\/\.\.\/docs\/operator-manual\.md#native-installation-ssh\)/);
   assert.match(verification, /selected installation-root SSH configuration stores trust in `\$WORK_DIR\/known_hosts`/);
   assert.doesNotMatch(verification, /global TOFU|normal `~\/\.ssh\/known_hosts`/);
   assert.match(verification, /accept the first presented host key/);

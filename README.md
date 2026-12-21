@@ -9,13 +9,12 @@ Source of [bartl.app](https://bartl.app), with English documentation and English
 - [How to bartlize](docs/how-to-bartlize.md): native procedures, missing coordination, package delivery and qualification.
 - [Installation contract](docs/installation-contract.md): installation-record semantics, identity, protected inputs, recovery inputs and validation boundaries.
 - [Installation schema](schemas/installation.schema.json): versioned shared resource structure; [resource semantics](docs/installation-contract.md#desired-configuration-and-observed-state) and [ownership rules](docs/installation-contract.md#ownership-and-deletion-authority) define its operating boundary.
-- [Operator manual](docs/operator-workstation.md): workstation setup, daily native commands, adding a service and finding its selected package procedure.
-- [Installation access](docs/installation-access.md): supplied-cluster registration, protected inputs, retained repositories and operator access changes.
+- [Operator manual](docs/operator-manual.md): workstation setup, daily native commands, adding a service, supplied-cluster registration, protected inputs, retained repositories and operator access changes.
 - [ACME reference installation and qualification](records/reference-installation/README.md): one defined service composition, its qualification runbook, dated records and complete teardown.
 
 Application repositories own their supported configurations, operator instructions, design and release evidence. Historical experiments do not govern current implementation.
 
-For development, start with the application contract and implementation guide, then the installation contract when working with installation records and the relevant package's design, source and release evidence. For operation, start with the [Operator manual](docs/operator-workstation.md) and the selected packages' procedures with the effective installation configuration. Handover requires independently available artifacts, protected inputs and infrastructure access, not a separate installation repository or chat history. The administrator coordinates cross-application work through documented interfaces.
+For development, start with the application contract and implementation guide, then the installation contract when working with installation records and the relevant package's design, source and release evidence. For operation, start with the [Operator manual](docs/operator-manual.md) and the selected packages' procedures with the effective installation configuration. Handover requires independently available artifacts, protected inputs and infrastructure access, not a separate installation repository or chat history. The administrator coordinates cross-application work through documented interfaces.
 
 ## Validate an installation record
 

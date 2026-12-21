@@ -40,7 +40,7 @@ Provisioning extracts only required resource identities and addresses from provi
 
 Recorded state identifies resources; it does not prove their current existence, readiness or ownership. Partial observations are valid, including a legitimate interrupted provisioning state. An unreachable API is not evidence of deletion.
 
-Version 1 separates VMs from clusters. An access-only externally administered cluster uses `management: external`, `ownership: external`, `kubeconfig` and `observed.api`, without nodes, provider or infrastructure configuration. Registration through the [supplied-cluster handoff](https://github.com/bartlapp/bartl-app/blob/main/docs/installation-access.md#register-a-supplied-cluster) grants no infrastructure administration, provisioning or removal authority.
+Version 1 separates VMs from clusters. An access-only externally administered cluster uses `management: external`, `ownership: external`, `kubeconfig` and `observed.api`, without nodes, provider or infrastructure configuration. Registration through the [supplied-cluster handoff](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-manual.md#register-a-supplied-cluster) grants no infrastructure administration, provisioning or removal authority.
 
 Provider configurations identify both the API type and administrative scope with a protected access reference. A project or account scope is a retained administrative designation, not an API selector; a token or profile must actually grant access to that scope. Declaring a project or account in YAML is not verification.
 
@@ -62,11 +62,11 @@ Before removing a managed resource, establish authorization, live identity and o
 
 Keep only protected content in the store, not ordinary infrastructure inventory. Public trust and access data belong in the inventory; secret values do not. Independently preserve required credentials and keys before relying on them. A successor must be able to retrieve and use them without the original workstation or cluster. Recovery inputs remain usable outside the covered failure domain.
 
-`sshAccess` retains endpoint connection metadata, not mandatory client identity metadata. Inline cluster access and `certificateAuthorities` retain public TLS trust, not private client keys or tokens. The [Operator manual](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-workstation.md#native-installation-ssh) and [Installation access](https://github.com/bartlapp/bartl-app/blob/main/docs/installation-access.md) own the executable SSH and protected-input procedures.
+`sshAccess` retains endpoint connection metadata, not mandatory client identity metadata. Inline cluster access and `certificateAuthorities` retain public TLS trust, not private client keys or tokens. The [Operator manual](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-manual.md) owns the executable SSH and protected-input procedures.
 
 Do not retain SSH host keys, known_hosts paths or service SSH trust under `serviceAccess` in inventory. `tls` and `storage` retain selected issuer and claim inputs. Inspect host hardware, routing and power policy through the native host procedure rather than copying inspection notes into inventory. Provider and cluster credentials stay at their existing resource owners rather than being duplicated.
 
-Optional `repositoryLocations` retains exact installation and secrets remote URLs and branches only when remote retrieval or synchronization is selected. Local Git repositories and the sibling store selected by `credentials.passStore` work without it or an `origin`. [Installation access](https://github.com/bartlapp/bartl-app/blob/main/docs/installation-access.md#retain-local-repositories) owns local commit-before-use, separate optional upload, custody and retrieval.
+Optional `repositoryLocations` retains exact installation and secrets remote URLs and branches only when remote retrieval or synchronization is selected. Local Git repositories and the sibling store selected by `credentials.passStore` work without it or an `origin`. The [operator manual](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-manual.md#retain-local-repositories) owns local commit-before-use, separate optional upload, custody and retrieval.
 
 ## Deployment and recovery-point semantics
 
@@ -129,7 +129,6 @@ Operational checks still establish accessible credentials, usable capacity, curr
 ## Procedure owners
 
 - The [application contract](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md) owns application behavior, standalone operation, runtime intent, recovery and qualification boundaries.
-- The [Operator manual](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-workstation.md) owns daily interactive operation, workstation preparation and native SSH.
-- [Installation access](https://github.com/bartlapp/bartl-app/blob/main/docs/installation-access.md) owns working files, local repositories, protected-input custody, retrieval and operator access changes.
+- The [Operator manual](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-manual.md) owns daily interactive operation, workstation preparation, native SSH, working files, local repositories, protected-input custody, retrieval and operator access changes.
 - [Base](https://github.com/bartlapp/base-k3s) owns provider provisioning, loader behavior, cluster access and shared infrastructure procedures.
 - The selected package README, design and release record own supported configuration, executable procedures, immutable artifacts and version-specific evidence.

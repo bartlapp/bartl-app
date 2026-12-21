@@ -135,7 +135,7 @@ test('one ACME installation uses the ordinary package owners and two local repos
   for (const input of ['customer=acme', 'installation=acme', 'dns.root=acme.fke.systems',
     'acme-installation', 'credentials.passStore=acme-secrets']) assert.ok(reference.includes(input), input);
   assert.match(reference, /## Composed services/);
-  assert.match(reference, /operator-workstation\.md#add-a-service/);
+  assert.match(reference, /operator-manual\.md#add-a-service/);
   assert.equal(blocks(reference).length, 0, 'reference selection must not become a parallel installer');
   for (const [repo, anchor] of [
     ['restic', 'prerequisites-and-release'], ['keycloak', 'install-a-new-deployment'],

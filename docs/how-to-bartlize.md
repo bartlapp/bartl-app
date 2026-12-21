@@ -6,7 +6,7 @@ Turn the application-specific work a competent administrator would perform using
 
 The [application contract](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md) defines the behavior. This guide explains how to implement it, without prescribing Kubernetes or a shared runtime.
 
-Apply the contract's [Operating standard ("Raised Bar")](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#operating-standard) through the development procedure below and the selected implementation's interface. Administrators start with the [Operator manual](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-workstation.md) and their selected package README. Shared procedures live in the `bartlapp` repositories and their referenced upstream documentation; actual installation values and protected inputs stay separate from shared source.
+Apply the contract's [Operating standard ("Raised Bar")](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#operating-standard) through the development procedure below and the selected implementation's interface. Administrators start with the [Operator manual](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-manual.md) and their selected package README. Shared procedures live in the `bartlapp` repositories and their referenced upstream documentation; actual installation values and protected inputs stay separate from shared source.
 
 The [installation contract](https://github.com/bartlapp/bartl-app/blob/main/docs/installation-contract.md) owns installation-record semantics. Base and selected package procedures own executable infrastructure and package interfaces.
 

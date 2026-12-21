@@ -2,7 +2,7 @@
 
 An ACME reference run covers the installation defined below, all qualification checks and complete teardown. The Customer Journey uses these fixed values and resolves only missing external inputs and approvals. Reducing this scope requires an explicit decision; identify omitted cases and do not report the narrower exercise as full reference qualification.
 
-Use `customer=acme`, `installation=acme` and `dns.root=acme.fke.systems`. The installation has two [local sibling Git repositories](../../docs/installation-access.md#retain-local-repositories): `acme-installation` and the encrypted store `acme-secrets`, selected by `credentials.passStore=acme-secrets`. Provision the clusters below through [Base](https://github.com/bartlapp/base-k3s/blob/main/README.md), then install the services through [Add a service](../../docs/operator-workstation.md#add-a-service) using each package's matching release instructions.
+Use `customer=acme`, `installation=acme` and `dns.root=acme.fke.systems`. The installation has two [local sibling Git repositories](../../docs/operator-manual.md#retain-local-repositories): `acme-installation` and the encrypted store `acme-secrets`, selected by `credentials.passStore=acme-secrets`. Provision the clusters below through [Base](https://github.com/bartlapp/base-k3s/blob/main/README.md), then install the services through [Add a service](../../docs/operator-manual.md#add-a-service) using each package's matching release instructions.
 
 ## Composed services
 
@@ -39,7 +39,7 @@ Use [Base DNS-01 issuance](https://github.com/bartlapp/base-k3s/blob/main/docs/k
 
 ### Prepare test client trust
 
-Use the workstation's [one-time staging trust preparation](../../docs/operator-workstation.md#staging-tls-test-clients), then [select the bundle and supply it to this installation's clients](verification.md#prepare-test-client-trust). Reuse prepared workstation/browser trust; provision it for new applications; native test clients run on the workstation.
+Use the workstation's [one-time staging trust preparation](../../docs/operator-manual.md#staging-tls-test-clients), then [select the bundle and supply it to this installation's clients](verification.md#prepare-test-client-trust). Reuse prepared workstation/browser trust; provision it for new applications; native test clients run on the workstation.
 
 ## Selected test objectives
 
