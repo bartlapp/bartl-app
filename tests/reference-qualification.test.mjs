@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-const read = file => readFileSync(new URL(`../docs/reference-installation/${file}.md`, import.meta.url), 'utf8');
+const read = file => readFileSync(new URL(`../records/reference-installation/${file}.md`, import.meta.url), 'utf8');
 const reference = read('README');
 const verification = read('verification');
 const recovery = read('recovery');
@@ -142,7 +142,7 @@ test('one ACME installation uses the ordinary package owners and two local repos
     ['paperless', 'select-cluster-access-and-obtain-the-release'], ['forgejo', 'supported-profile-and-release'],
   ]) assert.ok(reference.includes(`https://github.com/bartlapp/bartl-${repo}/blob/main/README.md#${anchor}`));
   for (const removed of ['applications', 'forgejo']) {
-    assert.equal(existsSync(new URL(`../docs/reference-installation/${removed}.md`, import.meta.url)), false);
+    assert.equal(existsSync(new URL(`../records/reference-installation/${removed}.md`, import.meta.url)), false);
   }
   assert.doesNotMatch(Object.values(chapters).join('\n'), /\]\((?:applications|forgejo)\.md/);
 });

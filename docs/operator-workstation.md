@@ -154,7 +154,7 @@ export PATH="$(brew --prefix openssl@3)/bin:$PATH"
 
 ### Verification and recovery clients
 
-Install native clients once on the operator workstation for the selected package's repository acceptance and the reference qualification's [additional fixtures and comparisons](reference-installation/verification.md#prepare-workstation-fixture-inputs). A remains the reference backup host, not a second root client.
+Install native clients once on the operator workstation for the selected package's repository acceptance and the reference qualification's [additional fixtures and comparisons](../records/reference-installation/verification.md#prepare-workstation-fixture-inputs). A remains the reference backup host, not a second root client.
 
 Install only the clients needed by the selected operation; the full reference uses all tools below. Use Bash 5 or later for the reference's arrays and uppercase expansion; macOS's system Bash 3.2 is insufficient. Use Restic, Git with Git LFS 3.x, SQLite 3 with read-only CLI support and PostgreSQL 17 client tools (`pg_restore` must read the selected Paperless and Zammad dump versions). Obtain native macOS arm64 distributions on Apple Silicon, not Linux amd64 binaries. On macOS, install missing tools:
 

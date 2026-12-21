@@ -2,13 +2,13 @@
 
 For the [full composed qualification](README.md#selected-test-objectives), use the prepared operator workstation for native clients and comparisons. Ordinary runtime, HTTPS and repository round-trip acceptance remains with each package's matching release procedure. This chapter adds synthetic fixtures and recovery comparisons. Keep plaintext fixtures and comparison files protected on the workstation, outside application storage.
 
-The local `evidence/` directory is temporary test workspace. Keep source observations, fixtures and comparison output until their dependent checks and authorized cleanup are complete. Before disposal, retain a compact secret-free result with versions, exercised cases, outcomes and untested limits at the existing [qualification record](README.md#qualification), following the [release/integration recording policy](../how-to-bartlize.md#qualify-the-delivered-path). An existing recorded test result with these details is sufficient; link it rather than creating a second report. Do not retain credentials, database restores or log dumps as that result.
+The local `evidence/` directory is temporary test workspace. Keep source observations, fixtures and comparison output until their dependent checks and authorized cleanup are complete. Before disposal, retain a compact secret-free result with versions, exercised cases, outcomes and untested limits at the existing [qualification record](README.md#qualification), following the [release/integration recording policy](../../docs/how-to-bartlize.md#qualify-the-delivered-path). An existing recorded test result with these details is sufficient; link it rather than creating a second report. Do not retain credentials, database restores or log dumps as that result.
 
 Use each package's selected deployment terminal and matching release procedure at its checkpoints.
 
 ## Prepare test client trust
 
-Use the [prepared workstation and test browser](../operator-workstation.md#staging-tls-test-clients). In the installation's test terminal, select the reusable bundle for curl and Git; its public roots also support provider APIs and artifact downloads:
+Use the [prepared workstation and test browser](../../docs/operator-workstation.md#staging-tls-test-clients). In the installation's test terminal, select the reusable bundle for curl and Git; its public roots also support provider APIs and artifact downloads:
 
 ```bash
 set -euo pipefail
@@ -25,7 +25,7 @@ Use this bundle as the custom client CA input to [Paperless](https://github.com/
 
 ## Verify a repository
 
-Use the [one-time native client preparation](../operator-workstation.md#verification-and-recovery-clients). In the selected Restic deployment terminal, retrieve missing repository working inputs through its [retained bindings](https://github.com/bartlapp/bartl-restic/blob/main/README.md#prepare-repository-inputs) and shared [protected-input retrieval](../installation-access.md#retrieve-protected-inputs). Existing encrypted entries remain authoritative; never regenerate keys or use a personal store. The package derives the nonsecret username from its declaration. Choose `REPOSITORY` once at the package's repository checkpoint:
+Use the [one-time native client preparation](../../docs/operator-workstation.md#verification-and-recovery-clients). In the selected Restic deployment terminal, retrieve missing repository working inputs through its [retained bindings](https://github.com/bartlapp/bartl-restic/blob/main/README.md#prepare-repository-inputs) and shared [protected-input retrieval](../../docs/installation-access.md#retrieve-protected-inputs). Existing encrypted entries remain authoritative; never regenerate keys or use a personal store. The package derives the nonsecret username from its declaration. Choose `REPOSITORY` once at the package's repository checkpoint:
 
 ```bash
 export REPOSITORY="${REPOSITORY:-keycloak}"
@@ -107,7 +107,7 @@ Require no executing capture/publication work, and complete this pause for both 
 
 ## Prepare Forgejo fixture access
 
-Use the workstation's dedicated test terminal after ordinary package acceptance. Retrieve the retained current administrator password through its existing `protectedInputs` binding and the selected sibling store using [protected-input retrieval](../installation-access.md#retrieve-protected-inputs), to the binding's recorded destination. For this unchanged synthetic administrator that is the original bootstrap password. Keep the package-created username/email; changing bootstrap files does not reset a restored administrator. Missing or rotated credentials must be resolved through their current retained binding before continuing.
+Use the workstation's dedicated test terminal after ordinary package acceptance. Retrieve the retained current administrator password through its existing `protectedInputs` binding and the selected sibling store using [protected-input retrieval](../../docs/installation-access.md#retrieve-protected-inputs), to the binding's recorded destination. For this unchanged synthetic administrator that is the original bootstrap password. Keep the package-created username/email; changing bootstrap files does not reset a restored administrator. Missing or rotated credentials must be resolved through their current retained binding before continuing.
 
 Run this block whenever resuming Forgejo fixture checks, after [reading workstation fixture inputs](#prepare-workstation-fixture-inputs):
 
@@ -149,7 +149,7 @@ The creation response below supplies canonical `owner.login`. After creation rea
 
 Use K3s ServiceLB for the package's default SSH Service through Forgejo's [DNS, TLS and SSH exposure](https://github.com/bartlapp/bartl-forgejo/blob/main/README.md#dns-tls-and-ssh-exposure). Its host port must be free. After installation, verify serving endpoints and resolution of the declared SSH hostname to B's public node address from the workstation. Admit **only the verified workstation/administrator public IPv4 `/32`** to the declared Git SSH port through the provider firewall; preserve the existing HTTP/HTTPS and VM administration rules.
 
-The first SSH check below deliberately runs interactively. Match `$FORGEJO_SSH_HOST:$FORGEJO_SSH_PORT` with the retained source declaration, then accept the first presented host key using the [Operator manual's prepared SSH policy](../operator-workstation.md#native-installation-ssh). The dedicated test terminal remains in the installation's direnv scope, so the selected installation-root SSH configuration stores trust in `$WORK_DIR/known_hosts`, including for these Git destinations. Subsequent Git checks use batch mode and refuse unknown or changed keys. Do not export or copy host keys or known_hosts trust into the fixture directory.
+The first SSH check below deliberately runs interactively. Match `$FORGEJO_SSH_HOST:$FORGEJO_SSH_PORT` with the retained source declaration, then accept the first presented host key using the [Operator manual's prepared SSH policy](../../docs/operator-workstation.md#native-installation-ssh). The dedicated test terminal remains in the installation's direnv scope, so the selected installation-root SSH configuration stores trust in `$WORK_DIR/known_hosts`, including for these Git destinations. Subsequent Git checks use batch mode and refuse unknown or changed keys. Do not export or copy host keys or known_hosts trust into the fixture directory.
 
 ```bash
 test ! -e repository.json
