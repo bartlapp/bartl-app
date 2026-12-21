@@ -4,32 +4,49 @@
 
 **Deliver the application with the knowledge to operate it.**
 
-Which processes must stop for a backup? Which must keep running? How do you know the restored service works? You shouldn't have to rediscover the answers for every installation.
+An administrator who knows Keycloak inside out has just as much to gain from Bartl as someone encountering it for the first time.
 
-A Bartl package turns that knowledge into code and instructions. It runs the application's own tools in the right order and checks the result.
+Even an expert has to translate that knowledge into working procedures, implement automation, coordinate dependencies, handle failures, test recovery and maintain all of that across releases.
+
+**Why should every organization operating the same application have to do that work independently?**
+
+Bartl does that work once, maintains it and delivers it alongside the application.
+
+## What you gain
+
+- **Less engineering work.** Operating procedures come with the application.
+- **Repeatability.** The same procedures execute on every installation.
+- **Recoverability.** Recovery is an integral capability of the application.
+- **Transferability.** Operating knowledge travels with the software.
+- **Confidence.** Operating procedures are exercised against actual releases.
+
+Expertise is still valuable. Bartl makes its results reusable.
 
 ## The Bartl promise
 
-You should be able to operate a Bartlized application without becoming an expert in its internals. You choose the release, destination and timing. You supply the infrastructure, configuration and credentials, and decide when to switch production traffic.
+A Bartlized application comes with the capability to operate it throughout its lifetime.
 
-The [application contract](docs/application-contract.md) sets this standard. Check each release for the operations and configurations it supports.
+| You want to… | A Bartlized application…                                 |
+| ------------ | -------------------------------------------------------- |
+| Install it   | Initializes itself.                                      |
+| Start it     | Recognizes and uses its existing data.                   |
+| Stop it      | Stops safely and preserves its data.                     |
+| Back it up   | Produces a consistent, verifiable recovery point.        |
+| Recover it   | Reconstructs itself from backup on fresh infrastructure. |
+| Upgrade it   | Performs the necessary supported data migrations.        |
+| Hand it over | Takes its operating knowledge with it.                   |
 
-| Task               | What the package does                                                                                                                   |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Install or restart | Uses existing data. On an empty target, restores the latest verified backup or initializes if there's no backup or no store configured. |
-| Stop               | Finishes or safely ends background work, stops dedicated components and keeps the data.                                                 |
-| Back up            | Captures the data that belongs together as one verifiable recovery point.                                                               |
-| Recover            | Rebuilds the application on fresh infrastructure using the release, backup and separately held configuration and keys.                  |
-| Upgrade            | Runs the supported migrations during startup, whether the data was already there or just restored.                                      |
-| Hand over          | Gives another administrator the instructions and checks to operate the service without the original installer or private tools.         |
-
-If a data check or backup lookup fails during startup, the package reports the error instead of starting with an empty database.
+You decide **what, where and when**. The application knows **how**.
 
 ## One startup procedure
 
+The application uses existing data. On an empty target, it restores the latest verified backup. It initializes only if no backup store is configured or a successful lookup finds no backup. If it can't read the data or verify the backup, it reports the error instead of starting empty.
+
 To upgrade [Bartlized Keycloak](https://github.com/bartlapp/bartl-keycloak) on a fresh target, the package restores the database with PostgreSQL's tools. Keycloak runs its normal migrations at startup. **Upgrading this way also exercises recovery.**
 
-You still need to verify the service and prevent the old installation from accepting writes before switching over. The [Keycloak release records](https://github.com/bartlapp/bartl-keycloak/releases) show exactly what was tested.
+You supply the infrastructure, configuration and credentials. Before switching over, verify the service and prevent the old installation from accepting writes.
+
+The [application contract](docs/application-contract.md) sets the standard. The [Keycloak release records](https://github.com/bartlapp/bartl-keycloak/releases) show exactly what was tested.
 
 ## Explore Bartl
 

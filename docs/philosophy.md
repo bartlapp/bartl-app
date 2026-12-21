@@ -8,9 +8,11 @@ Suppose someone uploaded a document between the two backups. The database lists 
 
 ## What Bartl does
 
-An administrator has to know which data belongs together, which processes can keep running and which can interfere with the backup. Once someone has worked that out for an application, every installation should benefit.
+An administrator has to know which processes can keep running and which can interfere with the backup. Even with that knowledge, someone still has to automate the steps, test the restore and maintain the procedure as the application changes.
 
 A Bartl package uses the application's own export procedure to capture data that belongs together. If the application needs a pause, the package coordinates it. If the application can produce a consistent export while people work, there's no reason to stop them. The administrator gets one recovery point instead of a collection of exports to match by hand.
+
+Expertise is still valuable. Bartl makes its results reusable.
 
 ## One migration path
 

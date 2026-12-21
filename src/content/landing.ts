@@ -3,7 +3,7 @@ export const landingCopy = {
   en: {
     eyebrow: "Bartl / operating knowledge in code",
     title: "Deliver the application with the knowledge to operate it.",
-    lead: "You shouldn't have to become an expert in every application you run. A Bartl package uses the application's own tools and automates the steps an administrator would otherwise have to piece together.",
+    lead: "Even if you know an application inside out, you still have to automate backups, test recovery and maintain those procedures across releases. Bartl delivers that work with the software so every organization can reuse it.",
     approachLink: "Explore the approach",
     problem: {
       label: "01 / What Bartl does",
@@ -31,7 +31,7 @@ export const landingCopy = {
       link: "Explore Bartlized Keycloak",
     },
     closing: {
-      title: "What should every Bartl package do?",
+      title: "Expertise is still valuable. Bartl makes its results reusable.",
       detail: "Read the reasoning or check the requirements a release must meet.",
       approach: "Why this approach",
       contract: "Read the application contract",
@@ -40,7 +40,7 @@ export const landingCopy = {
   de: {
     eyebrow: "Bartl / Betriebswissen in Code",
     title: "Die Anwendung liefern. Ihr Betriebswissen gleich mit.",
-    lead: "Sie müssen nicht für jede Anwendung zum Spezialisten werden. Ein Bartl-Paket nutzt die Werkzeuge der Anwendung und automatisiert die Schritte, die Sie sich sonst selbst erarbeiten müßten.",
+    lead: "Auch wer eine Anwendung in- und auswendig kennt, muß Sicherungen automatisieren, die Wiederherstellung erproben und die Verfahren über viele Versionen hinweg pflegen. Bartl liefert diese Verfahren mit der Software. So muß nicht jede Organisation dieselbe Arbeit leisten.",
     approachLink: "Den Ansatz verstehen",
     problem: {
       label: "01 / Was Bartl tut",
@@ -68,7 +68,7 @@ export const landingCopy = {
       link: "Zum Keycloak-Paket (Englisch)",
     },
     closing: {
-      title: "Was muß jedes Bartl-Paket leisten?",
+      title: "Fachwissen bleibt wertvoll. Bartl macht die Arbeit der Experten für andere nutzbar.",
       detail: "Lesen Sie die Begründung oder prüfen Sie, welche Anforderungen ein Release erfüllen muß.",
       approach: "Warum dieser Ansatz (Englisch)",
       contract: "Den Anwendungsvertrag lesen (Englisch)",
