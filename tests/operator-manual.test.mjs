@@ -14,7 +14,7 @@ const manual = readFileSync(manualPath, 'utf8');
 
 test('offline validator prerequisites use the package engine owner rather than an exact development patch', () => {
   const readme = readFileSync(join(root, 'README.md'), 'utf8');
-  const validator = readme.split('## Validate an installation record')[1].split('\n## ')[0];
+  const validator = readme.split(/^### Validate an installation record$/m)[1].split(/^#{1,3} /m)[0];
   assert.match(validator, /\[package\.json\]\(package\.json\)/);
   assert.match(validator, /engines\.node/);
   assert.match(validator, /already installed supported patch version suffices/);
