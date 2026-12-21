@@ -18,6 +18,23 @@ A competent administrator must be able to use the package independently, without
 
 **Working behavior alone is insufficient.** Every imposed operating step and prerequisite must also be necessary for the supported task. An additional control layer does not complete an awkward operating path. Qualification exercises the delivered path with the intended artifacts and interfaces, through to useful application behavior. This is the delivery standard, not a blanket statement about the current state of every package.
 
-## Owning procedures
+## What Bartl encompasses
 
-The [application contract](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#startup-decision) owns this startup decision, including the rule that a failed access attempt is not evidence of absence. [Service recovery and activation](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md#service-recovery-and-activation) owns independent reconstruction, replacement and production handover. The [implementation guide](https://github.com/bartlapp/bartl-app/blob/main/docs/how-to-bartlize.md) covers general implementation and qualification. The [installation contract](https://github.com/bartlapp/bartl-app/blob/main/docs/installation-contract.md) owns installation-record semantics.
+**The package.** A bartlized application keeps its native lifecycle — the upstream chart, its jobs, the application's own backup and migration — and adds only the coordination upstream does not provide. The package README owns the executable procedures for installation, stop, capture, reconstruction, replacement and removal, and a compliance list that maps every applicable contract case to implemented, qualified or outstanding. Its `records/` own what qualification actually proved.
+
+**The installation record.** One versioned `installation.yaml` per installation selects identity, clusters, deployments, services, protected inputs and recovery points, validated offline against a schema. It contains no secret values; protected inputs stay in operator custody.
+
+**The startup decision.** Installed or started, the application works out what needs doing: existing data is used as-is; otherwise the latest backup is restored; with no store or no backup yet, it starts from initial data; newer software performs the necessary supported update. A failed observation blocks startup — it never authorizes initialization.
+
+**Capture and recovery points.** Routine capture is scheduled, unattended and online while the application serves; final capture for a planned replacement stops writers first and holds exclusive write authority. Points are portable artifacts in an operator-owned store, never package-internal state. Passing integrity checks alone does not make a point application-consistent.
+
+**Replacement, not in-place mutation.** A new release or target is brought in by source-independent reconstruction on a fresh installation — the same procedure as disaster recovery — followed by explicit production activation and source retirement under a retention decision. The application's own native startup and data upgrade perform the migration; there is no second upgrade mechanism.
+
+**Evidence over assertion.** Guidance states what to obey; records state what was proven, with exact artifacts, observed outcomes and limits. Qualification exercises the delivered path with the released artifacts through to useful application behavior.
+
+## Where everything lives
+
+- Spec: the [application contract](https://github.com/bartlapp/bartl-app/blob/main/docs/application-contract.md) (required behavior, qualification, service recovery and activation) and the [installation contract](https://github.com/bartlapp/bartl-app/blob/main/docs/installation-contract.md) (record semantics, identity, ownership, protected inputs).
+- Method: the [implementation guide](https://github.com/bartlapp/bartl-app/blob/main/docs/how-to-bartlize.md) for building, delivering and qualifying a package.
+- Procedure: the [operator manual](https://github.com/bartlapp/bartl-app/blob/main/docs/operator-manual.md) for workstation and daily operation; each package's README for its services.
+- Evidence: each repository's `records/`; the [ACME reference installation](https://github.com/bartlapp/bartl-app/blob/main/records/reference-installation/README.md) is one composition's integration record.
