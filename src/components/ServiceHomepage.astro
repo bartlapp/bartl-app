@@ -3,7 +3,7 @@
 import type { landingCopy } from "@/content/landing";
 import type { Lang } from "@/i18n/ui";
 import RequirementsPicture from "./RequirementsPicture.astro";
-interface Props { copy: (typeof landingCopy)[Lang]; lang: Lang }
+interface Props { copy: (typeof landingCopy)["de"]; lang: Lang }
 const { copy: c, lang } = Astro.props;
 const chapters = [
   { kind: "service" as const, ...c.problem },

@@ -1,0 +1,347 @@
+---
+// SPDX-License-Identifier: Apache-2.0
+import { startupCode } from "@/content/startup-code";
+const conditions = [
+  {
+    name: "local",
+    label: "Local data",
+    options: ["Present", "Absent", "Unreadable"],
+    initial: "Absent",
+  },
+  {
+    name: "backup",
+    label: "Backup",
+    options: ["Present", "Absent", "Unavailable"],
+    initial: "Present",
+  },
+  {
+    name: "release",
+    label: "Software release",
+    options: ["Same", "Newer"],
+    initial: "Newer",
+  },
+];
+---
+
+<div class="experiment" id="startup">
+  <h3>One startup procedure.</h3>
+  <p>
+    Installation, recovery, migration and upgrade are different reasons for
+    doing essentially the same work.
+  </p>
+  <div class="bench">
+    <form id="conditions" autocomplete="off">
+      <p class="label-line">Change the starting conditions</p>
+      {
+        conditions.map(({ name, label, options, initial }) => (
+          <fieldset>
+            <legend>{label}</legend>
+            <div class="choices">
+              {options.map((option) => (
+                <label>
+                  <input
+                    class="sr-only"
+                    type="radio"
+                    name={name}
+                    value={option}
+                    checked={option === initial}
+                  />
+                  <span>{option}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        ))
+      }
+    </form>
+    <div class="trace">
+      <div class="trace-header">
+        <span>startup / pseudocode</span><span id="trace-state">Ready</span>
+      </div>
+      <pre><code>{startupCode.map(({html,scenarios},i)=><span class="line" data-paths={scenarios}><span class="number" aria-hidden="true">{i+1}</span><span set:html={html} /></span>)}</code></pre>
+    </div>
+    <output for="conditions" aria-live="polite" aria-atomic="true">
+      <strong>Recovered and upgraded.</strong>
+      <span
+        >With empty storage, the application restores the latest backup and runs
+        its supported migrations.</span
+      >
+    </output>
+  </div>
+  <p class="caption">
+    Illustration of ordinary startup with a compatible release. <a
+      class="story-link"
+      href="/en/spec/#startup-decision"
+      >Explore the startup decision <span aria-hidden="true">→</span></a
+    >
+  </p>
+  <noscript
+    >Enable JavaScript to change the example. An unsuccessful lookup stops
+    startup rather than allowing initialization.</noscript
+  >
+</div>
+<script>
+  const form = document.querySelector<HTMLFormElement>("#conditions")!;
+  const stage = document.querySelector<HTMLElement>("#startup")!;
+  const lines = stage.querySelectorAll<HTMLElement>("[data-paths]");
+  function update() {
+    const values = new FormData(form);
+    const local = values.get("local");
+    const backup = values.get("backup");
+    const upgrade = values.get("release") === "Newer";
+    const present = local === "Present";
+    const path =
+      local === "Unreadable"
+        ? "invalid"
+        : present
+          ? "ready"
+          : backup === "Unavailable"
+            ? "backup-error"
+            : backup === "Absent"
+              ? "initialize"
+              : "restore";
+    const failure = path === "invalid" || path === "backup-error";
+    const outcomes = {
+      invalid: [
+        "Startup blocked.",
+        "Local data cannot be inspected. Never assume that the storage is empty.",
+      ],
+      "backup-error": [
+        "Startup blocked.",
+        "The backup store is unreachable. A failed lookup is not permission to initialize.",
+      ],
+      initialize: [
+        "Initialized from scratch.",
+        "Storage is empty and the lookup confirmed there is no backup. The selected release starts a new installation.",
+      ],
+      ready: [
+        upgrade ? "Local data migrated." : "Restarted.",
+        `Local data takes priority. ${upgrade ? "Native startup migrates it to the newer version." : "Native startup reuses it."} No backup lookup is needed.`,
+      ],
+      restore: [
+        upgrade ? "Recovered and upgraded." : "Recovered from backup.",
+        `With empty storage, the application restores the latest verified point${upgrade ? " and runs its supported migrations." : " before starting the same release."}`,
+      ],
+    };
+    stage.toggleAttribute("data-failed", failure);
+    stage.querySelector("#trace-state")!.textContent = failure
+      ? "Stopped"
+      : "Ready";
+    const [title, body] = outcomes[path];
+    stage.querySelector("output strong")!.textContent = title;
+    stage.querySelector("output span")!.textContent = body;
+    lines.forEach((line, i) => {
+      // A failed observation stops on the lookup itself, before the next condition.
+      const stopAt = path === "invalid" ? 0 : path === "backup-error" ? 2 : -1;
+      const active = failure
+        ? i <= stopAt
+        : line.dataset.paths!.split(" ").includes(path);
+      line.toggleAttribute("data-skipped", !active);
+      line.toggleAttribute("data-stop", i === stopAt);
+      line.toggleAttribute(
+        "data-migrate",
+        i === 5 && upgrade && active && path !== "initialize",
+      );
+    });
+  }
+  form.addEventListener("change", update);
+  update();
+</script>
+<style>
+  .experiment {
+    margin-top: clamp(2.5rem, 5vw, 5rem);
+  }
+  h3 {
+    font-size: clamp(1.7rem, 2.4vw, 2.1rem);
+    color: var(--ink);
+    letter-spacing: -0.04em;
+    line-height: 1.2;
+    margin-bottom: 0.65rem;
+  }
+  .bench {
+    display: grid;
+    grid-template-columns: minmax(20rem, 0.84fr) 1.16fr;
+    margin-top: 1.6rem;
+    border-radius: 1rem;
+    border: 1px solid var(--rule);
+    overflow: hidden;
+    background: var(--paper);
+  }
+  form {
+    padding: clamp(1.25rem, 3vw, 2.5rem);
+    display: grid;
+    gap: 1.3rem;
+  }
+  .label-line,
+  .trace-header {
+    font: 500 0.8rem/1.5 var(--mono);
+    color: var(--muted);
+  }
+  legend {
+    font-size: 1rem;
+    font-weight: 580;
+    color: var(--ink);
+    margin-bottom: 0.48rem;
+  }
+  .choices {
+    display: flex;
+    background: var(--mist);
+    border-radius: 0.44rem;
+    border: 1px solid var(--rule);
+    padding: 3px;
+  }
+  label {
+    flex: 1;
+    cursor: pointer;
+  }
+  label span {
+    display: block;
+    text-align: center;
+    font-size: clamp(0.8rem, 1.15vw, 0.95rem);
+    line-height: 2.55rem;
+    padding: 0 0.25em;
+    font-weight: 530;
+    border-radius: 0.28rem;
+  }
+  label:hover span {
+    color: var(--teal);
+  }
+  input:checked + span {
+    background: var(--teal);
+    color: var(--paper);
+  }
+  input:focus-visible + span {
+    outline: 3px solid var(--teal);
+    outline-offset: 3px;
+  }
+  .trace {
+    background: #0e2b30;
+    color: white;
+    padding-block: clamp(1.35rem, 3vw, 2.5rem);
+    display: flex;
+    flex-direction: column;
+  }
+  .trace-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: #bdd2d2;
+    margin: 0 6% 1.5rem;
+  }
+  #trace-state {
+    color: #81ecc9;
+  }
+  #trace-state::before {
+    content: "";
+    display: inline-block;
+    width: 0.56rem;
+    height: 0.56rem;
+    border-radius: 50%;
+    margin-right: 0.45rem;
+    background: currentColor;
+  }
+  [data-failed] #trace-state {
+    color: #ffb780;
+  }
+  pre {
+    margin: auto 0;
+    font-size: clamp(0.78rem, 1.22vw, 1.03rem);
+    line-height: 2.05;
+  }
+  .line {
+    display: flex;
+    align-items: baseline;
+    background: #173b3c;
+    border-left: 3px solid #65dac2;
+  }
+  .number {
+    text-align: center;
+    font-size: 0.8em;
+    min-width: 10%;
+    color: #aac9c3;
+    user-select: none;
+  }
+  .line :global(.text-code-keyword) {
+    color: #99f2d8;
+  }
+  [data-skipped] {
+    border-left-color: transparent;
+    color: #98b0b3;
+    background: transparent;
+  }
+  [data-skipped] :global(.text-code-keyword) {
+    color: inherit;
+  }
+  [data-migrate] {
+    background: #23544e;
+  }
+  [data-stop] {
+    background: #523629;
+    border-color: #ffc683;
+  }
+  [data-stop] :global(.text-code-keyword) {
+    color: #ffc683;
+  }
+  output {
+    grid-column: 1/-1;
+    display: flex;
+    align-items: baseline;
+    gap: 0.3rem 1.25rem;
+    padding: 1.4rem clamp(1.25rem, 3vw, 2.5rem);
+    border-top: 1px solid var(--rule);
+    font-size: 1rem;
+  }
+  output strong {
+    color: var(--teal);
+    white-space: nowrap;
+  }
+  [data-failed] output strong {
+    color: var(--amber);
+  }
+  .caption {
+    margin-top: 0.95rem;
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+  .caption a {
+    font-size: inherit;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .line {
+      transition:
+        background 0.22s,
+        border-color 0.22s;
+    }
+  }
+  @media (max-width: 900px) {
+    .bench {
+      grid-template-columns: 1fr;
+    }
+    output {
+      flex-direction: column;
+    }
+    pre {
+      font-size: clamp(0.6rem, 3.3vw, 1rem);
+    }
+    form {
+      gap: 0.88rem;
+    }
+    label span {
+      font-size: 0.9rem;
+    }
+  }
+  @media (max-width: 480px) {
+    form {
+      padding: 1rem;
+    }
+    label span {
+      font-size: clamp(0.7rem, 3.3vw, 0.89rem);
+    }
+    .trace-header {
+      font-size: 0.7rem;
+    }
+    pre {
+      font-size: 3.26vw;
+    }
+  }
+</style>

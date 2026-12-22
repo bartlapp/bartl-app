@@ -1,6 +1,7 @@
 ---
 // SPDX-License-Identifier: Apache-2.0
 import Landing from "@/components/Landing.astro";
+import { landingCopy } from "@/content/landing";
 import { SITE } from "@/data/constants";
 import { languages, type Lang } from "@/i18n/ui";
 import MainLayout from "@/layouts/MainLayout.astro";
@@ -13,9 +14,9 @@ const lang = Astro.params.lang as Lang;
 const description =
   lang === "de"
     ? "Bartl macht das Betriebswissen eines kompetenten Operators ausführbar. Upstream-Verfahren nutzen, notwendige Schritte automatisieren und eigenständig bedienbare Anwendungen liefern."
-    : "Bartl makes a competent operator's application knowledge executable. Use upstream procedures, automate necessary steps and deliver independently operable applications.";
+    : landingCopy.en.description;
 ---
 
-<MainLayout title={SITE.title} lang={lang} description={description}>
+<MainLayout title={lang === "en" ? landingCopy.en.title : SITE.title} lang={lang} description={description}>
   <Landing lang={lang} />
 </MainLayout>

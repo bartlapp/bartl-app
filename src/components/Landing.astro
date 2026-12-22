@@ -3,8 +3,9 @@
 import { landingCopy } from "@/content/landing";
 import type { Lang } from "@/i18n/ui";
 import ServiceHomepage from "@/components/ServiceHomepage.astro";
+import EnglishHomepage from "@/components/EnglishHomepage.astro";
 interface Props { lang: Lang }
 const { lang } = Astro.props;
 ---
 
-<ServiceHomepage copy={landingCopy[lang]} lang={lang} />
+{lang === "en" ? <EnglishHomepage /> : <ServiceHomepage copy={landingCopy.de} lang={lang} />}

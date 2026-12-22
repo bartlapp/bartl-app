@@ -1,41 +1,36 @@
 // SPDX-License-Identifier: CC-BY-4.0
 export const landingCopy = {
   en: {
-    eyebrow: "Bartl / operating knowledge in code",
-    title: "Deliver the application with the knowledge to operate it.",
-    lead: "Even if you know an application inside out, you still have to automate backups, test recovery and maintain those procedures across releases. Bartl delivers that work with the software so every organization can reuse it.",
-    approachLink: "Explore the approach",
-    problem: {
-      label: "01 / What Bartl does",
-      title: "Can people work with their documents again?",
-      lead: "After a restore, the server may be running while files are missing or permissions are wrong. A successful database restore alone won't tell you.",
-      consequence: "The package coordinates the backup of data that belongs together. After recovery, check what users can do: find a document, open the original and save a change with the right permissions.",
-    },
-    capability: {
-      label: "02 / What the operator can expect",
-      title: "Another administrator can take over.",
-      lead: "Which processes must stop for a backup? Which must keep running? The package handles those details, so the next administrator doesn't have to rediscover them.",
-      consequence: "You choose the destination, release and timing. With the documented prerequisites, credentials and recovery inputs, you can follow the public instructions without private tools or a call to the original installer.",
-    },
-    demonstration: {
-      label: "03 / Recovery and upgrades",
-      title: "One startup procedure for existing and restored data.",
-      lead: "The application uses its existing data. On an empty target the package restores the latest verified backup. It starts from scratch only if no store is configured or a check confirms there is no backup. A failed check stops startup.",
-      lesson: "The selected release runs the same migrations either way. Upgrading on fresh infrastructure also exercises recovery. You verify the result and decide when to switch production over.",
-    },
-    service: { caption: "Illustrative document service. See individual releases for tested configurations." },
-    evidence: {
-      label: "An implementation example",
-      title: "How Keycloak gets its data back",
-      lead: "PostgreSQL restores the database. Keycloak migrates it on startup if necessary. The package coordinates both steps and opens access only after they succeed. The release records show which upgrades and recovery paths were tested.",
-      link: "Explore Bartlized Keycloak",
-    },
-    closing: {
-      title: "Expertise is still valuable. Bartl makes its results reusable.",
-      detail: "Read the reasoning or check the requirements a release must meet.",
-      approach: "Why this approach",
-      contract: "Read the application contract",
-    },
+    title: "Operational expertise, built in.",
+    description: "Bartl delivers applications with the expertise to operate them. Explore how the same startup procedure can install, recover and upgrade an application.",
+    promise: [
+      ["Install it", "Initializes itself."],
+      ["Start it", "Recognizes and uses its existing data."],
+      ["Stop it", "Stops safely and preserves its data."],
+      ["Back it up", "Produces a consistent, verifiable recovery point."],
+      ["Recover it", "Reconstructs itself from backup on fresh infrastructure."],
+      ["Upgrade it", "Performs the necessary supported migrations."],
+    ],
+    applications: [
+      {
+        name: "Paperless",
+        role: "Documents",
+        question: "Can you still open the invoice?",
+        detail: "The database backup succeeded. So did the file backup. An invoice uploaded between the two appears in the search results, but you can’t open it. Paperless needs a procedure that keeps documents and database entries consistent.",
+      },
+      {
+        name: "Forgejo",
+        role: "Git hosting",
+        question: "Your repositories survived. What about the issues?",
+        detail: "A Git clone won’t bring back pull requests, attachments, permissions or the server’s SSH identity. Recovering a Git hosting service takes more than restoring Git repositories.",
+      },
+      {
+        name: "Keycloak",
+        role: "Identity",
+        question: "Can the same users still sign in?",
+        detail: "Your identity provider is running again. Can people reach the same applications with their existing credentials, authenticators and roles? That depends on what you preserved and how you reconstructed it.",
+      },
+    ],
   },
   de: {
     eyebrow: "Bartl / Betriebswissen in Code",

@@ -1,0 +1,244 @@
+---
+// SPDX-License-Identifier: Apache-2.0
+// Each tile and its artwork share the same two-to-one projection.
+const vents = Array.from({ length: 11 }, (_, i) => i * 6);
+const teeth = Array.from({ length: 10 }, (_, i) => i * 36);
+---
+
+<svg
+  viewBox="0 0 568 510"
+  role="img"
+  aria-labelledby="stack-title stack-caption"
+  xmlns="http://www.w3.org/2000/svg"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <title id="stack-title">What comes with a Bartl package?</title>
+  <desc id="stack-caption"
+    >The application and its operating procedures arrive together. You supply
+    compatible infrastructure.</desc
+  >
+  <defs>
+    <pattern
+      id="draft-grid"
+      width="64"
+      height="32"
+      patternUnits="userSpaceOnUse"
+      ><path d="M0 0L64 32M0 32L64 0" stroke="currentColor" stroke-width=".65"
+      ></path></pattern
+    >
+    <radialGradient id="grid-fade"
+      ><stop stop-color="white"></stop><stop
+        offset="1"
+        stop-color="white"
+        stop-opacity="0"></stop></radialGradient
+    >
+    <mask id="edge-fade"
+      ><ellipse cx="230" cy="260" rx="264" ry="272" fill="url(#grid-fade)"
+      ></ellipse></mask
+    >
+    <linearGradient id="stack-surface" x2=".8" y2="1"
+      ><stop stop-color="#fff"></stop><stop offset="1" stop-color="#dcefeb"
+      ></stop></linearGradient
+    >
+    <linearGradient id="stack-core" x2="1" y2=".3"
+      ><stop stop-color="#26ac96"></stop><stop offset="1" stop-color="#007566"
+      ></stop></linearGradient
+    >
+    <path
+      id="tile"
+      d="M-157 -6 L-12 -80 Q0 -86 12 -80 L157 -6 Q169 0 157 6 L12 80 Q0 86 -12 80 L-157 6 Q-169 0 -157 -6Z"
+    ></path>
+    <path
+      id="rim"
+      d="M-163 0V23 Q-163 26 -157 29 L-12 103 Q0 109 12 103 L157 29 Q163 26 163 23 V0"
+    ></path>
+    <g id="gear" fill="#dbfff3" stroke="none">
+      {
+        teeth.map((angle) => (
+          <path d="M-8 -31L-6 -44H6L8 -31Z" transform={`rotate(${angle})`} />
+        ))
+      }
+      <circle r="34"></circle><circle r="16" fill="#087767"></circle><circle
+        r="11"
+        fill="none"
+        stroke="#aff8de"
+        stroke-width="1.5"></circle>
+    </g>
+    <g id="machine" stroke="#244d4b" stroke-width="1.65">
+      <use href="#rim" fill="#c0d8d6"></use><path
+        fill="#89aaa9"
+        stroke="none"
+        d="M1 82L162 1V23Q162 26 155 29L12 102L1 105Z"></path>
+      <use href="#tile" fill="url(#stack-surface)"></use>
+      <path d="M0 83V105" stroke-width="1"></path>
+      <g transform="matrix(1 .51 0 1 -142 22)">
+        {vents.map((x) => <path d={`M${x} 0v9`} stroke-width="2.6" />)}
+        <rect x="80" width="41" height="9" rx="2" fill="#739896"></rect>
+      </g>
+      <g transform="matrix(1 -.51 0 1 19 84)">
+        {
+          vents
+            .slice(0, 7)
+            .map((x) => <path d={`M${x} 0v9`} stroke-width="2.6" />)
+        }
+        <rect x="67" y="-1" width="57" height="12" rx="3" fill="#234946"></rect>
+        <circle cx="78" cy="5" r="3" fill="#ffc163"></circle><circle
+          cx="90"
+          cy="5"
+          r="3"
+          fill="#80f3ce"></circle>
+      </g>
+    </g>
+  </defs>
+  <path
+    fill="url(#draft-grid)"
+    opacity=".28"
+    mask="url(#edge-fade)"
+    d="M0 0h520v510H0z"></path>
+  <g stroke="currentColor" fill="none" opacity=".55">
+    {
+      [
+        [49, 65],
+        [339, 49],
+        [18, 296],
+        [413, 447],
+        [92, 453],
+        [404, 167],
+      ].map(([x, y]) => (
+        <path d="M-4 0H4M0 -4V4" transform={`translate(${x} ${y})`} />
+      ))
+    }
+    <path stroke-dasharray="3 5" d="M57 100V372M383 100V372M220 19V352"></path>
+  </g>
+  <g transform="translate(220 354)">
+    <use
+      href="#tile"
+      transform="translate(0 61) scale(1.03)"
+      fill="#1d5147"
+      opacity=".12"></use>
+    <use href="#machine" y="30"></use><use href="#machine"></use>
+    <use
+      href="#tile"
+      transform="translate(0 -2) scale(.79)"
+      fill="#a4cbbe"
+      opacity=".36"></use>
+    <use
+      href="#tile"
+      transform="scale(.73)"
+      fill="none"
+      stroke="#739d98"
+      stroke-dasharray="5 5"></use>
+  </g>
+  <path
+    d="M88 276v70M351 276v70M220 310v107"
+    fill="none"
+    stroke="currentColor"
+    stroke-dasharray="3 5"
+    opacity=".65"></path>
+  <g transform="translate(220 226)" stroke="#084c43" stroke-width="1.8">
+    <use href="#rim" fill="#076f61"></use><path
+      d="M1 82L162 0V23Q161 26 157 28L11 103L1 105Z"
+      fill="#084f49"
+      stroke="none"></path>
+    <path
+      d="M-162 11L-11 88Q0 94 11 88L162 11"
+      stroke="#6ed3bb"
+      stroke-width="1.2"
+      fill="none"></path>
+    <use href="#tile" fill="url(#stack-core)"></use>
+    <g transform="matrix(.98 .5 -.98 .5 0 0)">
+      <path
+        d="M-64 -25H-42M-64 -39H-52L-38 -25M-28 62V46L-19 37M63 -38H46V-54M63 44H35L16 25"
+        fill="none"
+        stroke="#92e5cc"
+        stroke-width="1.6"></path>
+      {
+        [
+          [-64, -25],
+          [-64, -39],
+          [-28, 62],
+          [63, -38],
+          [46, -54],
+          [63, 44],
+        ].map(([x, y]) => (
+          <circle cx={x} cy={y} r="3" fill="#b4f4e3" stroke="none" />
+        ))
+      }
+      <use href="#gear" transform="translate(-13 6)"></use><use
+        href="#gear"
+        transform="translate(36 -21) scale(.59)"></use>
+    </g>
+  </g>
+  <path
+    d="M88 122v96M351 122v96M220 177v52"
+    stroke="currentColor"
+    stroke-dasharray="3 5"
+    opacity=".55"></path>
+  <g transform="translate(220 94)" stroke="#24514b" stroke-width="1.8">
+    <use href="#rim" fill="#bbdcd4"></use>
+    <path
+      d="M1 82L162 0V23Q161 26 157 28L11 103L1 105Z"
+      fill="#89b9ae"
+      stroke="none"></path>
+    <use href="#tile" fill="url(#stack-surface)"></use>
+    <path d="M-143 24L-62 65M0 83v22" fill="none" stroke-width="1.5"></path>
+    <g transform="matrix(.98 .5 -.98 .5 0 0)">
+      <path d="M-82 -51H82"></path>
+      <circle cx="-62" cy="-66" r="3.5" fill="#e89334" stroke="none"
+      ></circle><circle cx="-50" cy="-66" r="3.5" fill="#4ba794" stroke="none"
+      ></circle><circle cx="-38" cy="-66" r="3.5" fill="#749997" stroke="none"
+      ></circle>
+      <path
+        d="M-27 -12L-48 12L-27 36M27 -12L48 12L27 36M10 -23L-10 47"
+        stroke="#103f39"
+        stroke-width="10"
+        fill="none"></path>
+    </g>
+  </g>
+  {
+    [
+      { y: 94, title: "Application" },
+      { y: 226, title: "Operations" },
+      { y: 368, title: "Platform" },
+    ].map(({ y, title }, i) => (
+      <g transform={`translate(0 ${y})`}>
+        <path
+          d="M358 0H395L413 -18H548"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.1"
+        />
+        <circle cx="358" r="5" fill="#ffae49" stroke="#674118" />
+        <text
+          x="419"
+          y="-27"
+          fill="currentColor"
+          font-family="var(--font-mono)"
+          font-weight="500"
+          font-size="16"
+        >
+          {title}
+        </text>
+        {i === 1 && (
+          <text
+            x="419"
+            y="3"
+            fill="var(--teal)"
+            font-family="var(--font-mono)"
+            font-size="14"
+          >
+            Built in
+          </text>
+        )}
+      </g>
+    ))
+  }
+</svg>
+<style>
+  svg {
+    width: 100%;
+    color: var(--ink);
+    overflow: visible;
+  }
+</style>
