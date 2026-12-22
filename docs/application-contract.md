@@ -24,7 +24,7 @@ Three decisions are independent:
 
 Run settings and isolation belong to the deployment. [Recovery-point selection](#recovery-point-selection) applies to one reconstruction. None of these decisions comes from the backup.
 
-The operator supplies the environment, external services, access and credentials. The package must specify the required runtime and versions, compute capacity, storage behavior, temporary recovery space, connectivity, endpoints and dependencies.
+The operator supplies a compatible [operating environment](#operating-environment), external services, access and credentials.
 
 For recovery, the operator supplies the saved data and independently held keys. They do not have to match database dumps to file exports or choose intermediate migration steps.
 
@@ -37,6 +37,31 @@ A new administrator must be able to take over an existing installation without h
 The instructions must identify the immutable release artifacts, how to obtain them, the prerequisites for each task and how to verify the result. Where backup is supported, they must explain how to supply a compatible external repository, credentials and keys.
 
 The package must work without private tools, an installation repository or a company orchestration system. Where a compatible external service meets a dependency, the operator need not install another Bartl package.
+
+### Operating environment
+
+**An application should specify what it requires from its environment, not how that environment was built.**
+
+Before installation, the operator must be able to determine whether a target meets the selected release's requirements.
+
+| What to assess | What the package must declare                                                                                                         |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Runtime        | Supported architectures, runtime and API versions, compute capacity and workload restrictions.                                        |
+| Storage        | Capacity, persistence and filesystem behavior, including temporary space for backup, recovery and migration.                          |
+| Connectivity   | Which clients and components must be able to reach which endpoints, internally and externally, and which connections must be blocked. |
+| Interfaces     | What the application offers and consumes, including protocols, authentication and trust requirements.                                 |
+
+Separate requirements from the reference implementation. A need for persistent storage doesn't by itself justify a particular storage provider. State and justify any such restriction on the supported configuration.
+
+Give each prerequisite a check and an expected result. If another administrator must prepare or verify something, specify what to request and what evidence they must supply. Distinguish what the provider confirms from what the operator verifies directly.
+
+### Least privilege
+
+**Operating an application must not require administrative control over unrelated infrastructure or services.**
+
+For platform preparation, installation, daily operation, backup, recovery, upgrade and removal, state who needs permission to do what, on which resources and why. Cover the operator, the application and any controllers or workers separately.
+
+Require only the privileges needed for each task. Permissions needed only to prepare the platform or install the application must not be a condition of daily operation.
 
 ### Installation and initialization
 
@@ -207,6 +232,7 @@ A release qualifies only for the exact artifacts and configuration tested. Recor
 | Case                       | What to demonstrate                                                                                                                                                                                                                                                                                                                     |
 | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Public procedure           | Follow the package README through installation, operation, backup, recovery and replacement upgrade without private tools or company-specific repositories. For external backup use an operator-supplied repository and independently held credentials and keys.                                                                        |
+| Supplied environment       | Have a platform administrator prepare a compatible target from the published requirements. Another administrator checks compatibility, installs, operates, backs up, recovers, upgrades and removes the application. Use only the privileges declared for each task. Verify that shared resources remain intact.                        |
 | Handover                   | Give another administrator the release, configuration and authorized access to infrastructure, credentials, backups and keys. They demonstrate [independent operation](#independent-operation) by checking the service, running it, recovering it and upgrading it using only the public instructions, without help from the installer. |
 | First installation         | Start with empty local state, both without a configured store and with an empty store. In each case, verify that requesting recovery instead blocks initialization.                                                                                                                                                                     |
 | Normal restart             | Retain data and identity without backup access, reinitialization or restore. Verify that selecting a point cannot overwrite local data.                                                                                                                                                                                                 |

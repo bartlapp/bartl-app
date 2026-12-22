@@ -87,6 +87,23 @@ Keycloak needn't contact that application. A user can present the token. Check w
 
 Look beyond startup, too. What work was pending when you took the backup? What might queue up during testing? What would happen to both if the operator [activated the copy](application-contract.md#service-authority-and-promotion)?
 
+Now consider the [operating environment](application-contract.md#operating-environment):
+
+> A customer offers you a suitable Kubernetes namespace, persistent storage, HTTPS routing, certificates, authentication and backup storage.
+>
+> They won't give you cluster administration, SSH access or infrastructure provider credentials.
+>
+> Can you operate your application?
+
+For each obstacle, find out where it comes from:
+
+| What you find                                                                                                                       | What to do about it                                         |
+| ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| An application requirement: Keycloak's realm data must survive restarts.                                                            | Specify the storage behavior you need and how to verify it. |
+| A limit of the supported configuration: restricted access uses Traefik Middleware.                                                  | Explain why this release needs it and how to check for it.  |
+| An avoidable implementation dependency: your installer provisions an issuer even when the customer supplies a suitable certificate. | Let the application use the supplied certificate.           |
+| An assumption in the instructions: the operator must create a namespace the customer has already provided.                          | Verify the supplied namespace instead.                      |
+
 Turn the answers into a first package plan: the supported configuration, the native behavior you can reuse, the gaps to close and a test for each. Check the plan against the [conformance cases](application-contract.md#how-to-demonstrate-conformance). Where you don't know how upstream behaves, propose an experiment rather than a new mechanism.
 
 ## Operating standard
@@ -135,6 +152,10 @@ The Helm deployment model uses an application resource to hold the operator's ru
 
 Supporting legacy deployment layouts, controllers or state requires an explicit decision. Resuming a current installation and migrating supported application data do not require a legacy installation model.
 
+Trace each [required privilege](application-contract.md#least-privilege) to an action. Who performs it: the operator, the application, a controller or a worker?
+
+For example, a `KeycloakApplication` belongs to one namespace. Its custom resource definition (CRD) applies across the cluster. Show the platform administrator how to check the definition against the selected release and existing controllers, install it if absent and report the result. Can the operator then create the application in the supplied namespace without administering the cluster?
+
 Organize the package README around operator tasks. Give starting conditions, shell, working directory, native commands in order and a useful result to check. Keep one procedure for each operation. At each handoff, say where to start, what to supply, what comes back and where to resume.
 
 - Use upstream and package defaults unless operation or qualification requires a change. Explain each exception where you configure it.
@@ -155,6 +176,12 @@ Before starting a disposable builder, choose durable storage for images and char
 ### 7. Operate it as a customer would
 
 Start with the exact candidate and its public instructions. Follow every handoff literally, without private tools or the developer's checkout. For external backup, use an operator-supplied repository and independently held credentials and keys.
+
+Have a platform administrator prepare the environment from your published requirements. Give the application operator separate credentials. Limit each person and workload to the permissions declared for the task at hand, from installation through removal.
+
+Can the operator check compatibility without borrowing the administrator's credentials? If the procedure asks them to list every node, what fact do they need? Could the platform administrator supply that evidence instead?
+
+For Keycloak, verify that the ingress preserves the client addresses used for restricted access. Can an administrator sign in from an allowed address? Is the same route closed to an ordinary client? An allowlist in the configuration alone proves neither.
 
 Hand the installation to another administrator. Can they check its health, operate it, recover it on fresh infrastructure and upgrade it without help from the installer?
 
