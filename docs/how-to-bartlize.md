@@ -179,15 +179,15 @@ Start with the exact candidate and its public instructions. Follow every handoff
 
 Have a platform administrator prepare the environment from your published requirements. Give the application operator separate credentials. Limit each person and workload to the permissions declared for the task at hand, from installation through removal.
 
-Can the operator check compatibility without borrowing the administrator's credentials? If the procedure asks them to list every node, what fact do they need? Could the platform administrator supply that evidence instead?
+Can the operator spot a missing prerequisite before installation without borrowing the administrator's credentials? If the procedure asks them to list every node, what fact do they need? Could the platform administrator supply that evidence instead?
 
 For Keycloak, verify that the ingress preserves the client addresses used for restricted access. Can an administrator sign in from an allowed address? Is the same route closed to an ordinary client? An allowlist in the configuration alone proves neither.
 
-Hand the installation to another administrator. Can they check its health, operate it, recover it on fresh infrastructure and upgrade it without help from the installer?
+Hand the application to another administrator. Can they check its health, operate it, recover it on fresh infrastructure and upgrade it without help from the installer?
 
-For a backed-up service, have them locate and verify the latest complete recovery point themselves. Then give them this assignment:
+When [backup is required](application-contract.md#backup), have them identify the production recovery source and verify its latest point themselves. Then give them this assignment:
 
-> Recover an earlier state of the application while production continues running. Perform useful work on both installations. Demonstrate that neither interferes with the other. Dispose of the recovered copy.
+> Recover an earlier state of the application while production continues running. Perform useful work on both the live and isolated deployments. Demonstrate that neither interferes with the other. Dispose of the recovered copy.
 
 For Keycloak, choose a point before a user's roles changed. Can the administrator verify the earlier roles in the copy and the current roles in the live application? After disposal, can the user still sign in with the current roles?
 
@@ -213,7 +213,9 @@ Distinguish **not applicable**, **not implemented** and **not demonstrated**. A 
 
 For Keycloak, compare the realm, client and user IDs before and after recovery. Sign in, verify the expected roles, create a group and find it in the next backup. A working login page alone wouldn't tell you whether you'd recovered the original realm.
 
-Test the failures you claim to handle. Interrupt migration. Corrupt a test backup. Lose a command's reply. If capture pauses work, exercise normal resumption, a concurrent stop and withdrawal of access alone. Check separately what runs and who can reach it.
+Test the failures you claim to handle. Interrupt migration. Lose a command's reply. Corrupt the latest test backup while an older one remains usable. How do you know recovery stopped instead of silently restoring the older point?
+
+If capture pauses work, exercise normal resumption, a concurrent stop and withdrawal of access alone. Check separately what runs and who can reach it.
 
 Test the Bartl promise, not every upstream feature. Use synthetic data. Identify external effects and how to control them; don't assume that closing ingress stops background work. [Production activation](application-contract.md#service-authority-and-promotion) remains the operator's decision.
 
@@ -229,7 +231,7 @@ Publish to the authorized stable destination only after all applicable cases pas
 
 Keep repeatable checks in source. Fix defects in the package or procedure and add regression tests. Track unresolved defects in the issue tracker. Keep raw output outside Git. Don't create session reports, execution diaries or evidence indexes.
 
-For a release, retain the exact artifacts and procedure revisions, cases exercised, results and consequential limits with that release. If a claim depends on several packages working together, identify the tested combination and any operator intervention. Link to the result rather than copying it into another repository. A successful integration test does not qualify the individual packages.
+Keep the exact artifacts, the revisions of the standard and procedures used, the cases exercised, the results and any consequential limits with the release. If a claim depends on several packages working together, identify the tested combination and any operator intervention. Link to the result rather than copying it into another repository. A successful integration test does not qualify the individual packages.
 
 Preserve delivery candidates until qualification and verified durable publication. Then dispose of superseded binaries, downloads, lab credentials and raw output within the agreed cleanup scope.
 

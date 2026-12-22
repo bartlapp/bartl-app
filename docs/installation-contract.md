@@ -93,9 +93,9 @@ Separate backups needn't represent the same instant. What if the recovered archi
 
 Preserve existing bindings unless the operator explicitly changes them. If a provider disappears, report the missing dependency. Don't silently redirect its consumers.
 
-For a new binding, the operator can select a provider explicitly. Otherwise, consider only compatible offers for the chosen service in the same scope, whether managed or supplied:
+For a new binding, the operator can select an offer explicitly. Otherwise, consider only compatible offers for the chosen service in the same scope, whether managed or supplied:
 
-- If there's exactly one, use it.
+- If there's exactly one, use it. If several resources satisfy the requirement, ask which to use.
 - If there are several, require an explicit choice. Don't guess from age, readiness or running state.
 - If there's none, supply a provider or use a supported configuration that doesn't need it. Never silently fall back to another scope.
 
@@ -103,7 +103,9 @@ A scope can contain just one service. If the invoice investigation needs Keycloa
 
 To cross scopes, name the provider and authorize the specific use. Every binding must respect isolation.
 
-**The recovery source and the backup destination can differ.** ACME authorizes the rehearsal to read production backups for reconstruction. The rehearsal publishes new backups only to its own repositories.
+**The recovery source and the backup destination can differ.** Use the deployment's backup destination as the recovery source when it unambiguously identifies the required history. An explicit source takes precedence for that reconstruction only.
+
+ACME authorizes the rehearsal to read production backups for its initial reconstruction. The rehearsal publishes new backups only to its own repositories. To recover work done during the rehearsal, use those repositories.
 
 Before applying a change, the operator must be able to inspect the effective connections and restrictions. Activation alone doesn't change scope membership, bindings or traffic routes.
 
@@ -117,7 +119,11 @@ Specify which services to operate, which capabilities others supply and how to c
 
 Suppose the identity provider assigns Forgejo a client ID. Keep that ID and a reference to the client secret. There's no need to copy the callback address Forgejo derives from its configuration.
 
-With just one Keycloak deployment in the default scope, the binding for Paperless is unambiguous. Before adding a second candidate, record which one Paperless uses unless a stable service address already preserves that choice.
+One Keycloak deployment can offer several issuers, each with several client registrations. Derive a binding only when both the offer and the required resources are unambiguous. Before adding another candidate, record any choice that would otherwise become ambiguous.
+
+The live Paperless deployment takes its last backup at 09:00. The rehearsal copy takes its own at 09:15. Now both deployments are gone. **Which backup is Latest for production?**
+
+The 09:00 backup. If the other retained inputs don't identify the production history, record which history to use and keep that reference current when production moves. Knowing where to recover production data never authorizes a deployment to go live.
 
 Keep each fact where it belongs:
 
@@ -139,7 +145,7 @@ Choose the running state, replica count and authority explicitly for a replaceme
 
 We can regenerate derived files and look up defaults in the selected package. If the package derives a hostname from the instance name and domain, record the hostname only to override it.
 
-Keep the selected point's identifier so you can resume an interrupted reconstruction. Once recovery is complete, retain the reference only if a later operation or verification needs it. The choice we made to retrieve the invoice must not govern tomorrow's recovery.
+To resume an interrupted reconstruction, keep the point's identifier and any source reference you can't derive. After recovery, retain them only if a later operation or verification needs them. The choice we made to retrieve the invoice must not govern tomorrow's recovery.
 
 An intermediate result can still be essential. If a provider creates a server and the next step fails, we need the server's identifier to resume safely or remove it. Only discard a value when nothing depends on it.
 
@@ -149,13 +155,15 @@ Yesterday's status cannot tell us whether the server is running today. Check the
 
 A reference to a backup is useless if the only key that unlocks it was on the server we lost. At ACME, we must be able to retrieve Keycloak's backup from Restic before Keycloak is available to sign us in.
 
-The installation record, exact release artifacts, configuration, backups, credentials, keys and recovery procedures must survive the loss we plan for. An authorized successor must be able to obtain and use them without the original workstation or cluster. They also need access to suitable infrastructure and any external services the applications depend on.
+The installation record, exact release artifacts, configuration, backups, credentials, keys, recovery procedures and relevant operating decisions must survive the loss we plan for. An authorized successor must be able to obtain and use them without the original workstation or cluster. They also need access to suitable infrastructure and any external services the applications depend on.
 
 ## How do we know the description is sufficient?
 
 **Can another administrator reconstruct the installation without access to the original environment or its original installer?**
 
-Give them the record, the public procedures and authorized access to the required inputs. Can they tell which services to rebuild and which to reconnect to? Can they identify the right releases and recovery points and restore the services in dependency order?
+Give them the record, the public procedures, the relevant operating agreement or decisions and authorized access to the required inputs. Can they tell which services to rebuild and which to reconnect to? Can they identify the right releases and recovery points and restore the services in dependency order?
+
+Can they establish who operates each dependency, who administers the resources they consume and how to request a change? For example, who renews Forgejo's certificate before it expires?
 
 Can users sign in, open a document they saved before the loss and save a new one with the right permissions?
 

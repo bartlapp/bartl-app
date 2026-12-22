@@ -10,7 +10,7 @@ Even an expert has to translate that knowledge into working procedures, implemen
 
 **Why should every organization operating the same application have to do that work independently?**
 
-Bartl does that work once, maintains it and delivers it alongside the application.
+Bartl does that work once and maintains it across releases. A Bartl package combines the application with the automation and tested procedures needed to operate it.
 
 ## What you gain
 
@@ -45,7 +45,7 @@ Bartl makes those decisions and their execution part of the application.
 
 ### One startup procedure
 
-Consider installation, recovery and upgrades. Three distinct operating tasks, yet all three can be handled by the same startup procedure.
+Installation, recovery and upgrades all use the same startup procedure. Here's what happens on an ordinary start:
 
 ```
 local = observe_local_state()
@@ -60,13 +60,13 @@ serving()
 
 The application uses existing data, restores missing data from backup or initializes itself when neither exists. Its native startup performs any necessary supported migrations.
 
-A failed check never counts as proof that data is absent.
+A failed check never counts as proof that data is absent. If you [explicitly request recovery](docs/application-contract.md#installation-and-initialization), the application never initializes from scratch.
 
 Now consider upgrading an application by installing a newer version on fresh infrastructure.
 
 The application restores its data from backup and performs the necessary migrations during startup.
 
-**You've just exercised disaster recovery as part of a routine upgrade.**
+**You've just exercised the recovery procedure you'll need when disaster strikes.**
 
 ## Explore Bartl
 

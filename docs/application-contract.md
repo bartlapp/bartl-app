@@ -32,9 +32,9 @@ For recovery, the operator supplies the saved data and independently held keys. 
 
 ### Independent operation
 
-A new administrator must be able to take over an existing installation without help from the person who set it up. The package README, its public links and the documented inputs must suffice for installation, operation, backup, recovery and upgrades.
+A new administrator must be able to take over the application without help from the person who set it up. The package README, its public links and the documented inputs must suffice for installation, operation, backup, recovery and upgrades.
 
-The instructions must identify the immutable release artifacts, how to obtain them, the prerequisites for each task and how to verify the result. Where backup is supported, they must explain how to supply a compatible external repository, credentials and keys.
+The instructions must identify the immutable release artifacts, how to obtain them, the prerequisites for each task and how to verify the result. When [backup is required](#backup), they must explain how to supply a compatible external repository, credentials and keys.
 
 The package must work without private tools, an installation repository or a company orchestration system. Where a compatible external service meets a dependency, the operator need not install another Bartl package.
 
@@ -65,18 +65,22 @@ Require only the privileges needed for each task. Permissions needed only to pre
 
 ### Installation and initialization
 
-On empty storage, the application restores a backup if one exists. It initializes from scratch only if no recovery was requested and either no store is configured or a successful lookup establishes that no backup exists for this instance.
+On empty storage, ordinary startup restores the latest recovery point if one exists. The application initializes from scratch only if no store is configured or a successful lookup establishes that no backup exists for this instance.
+
+An explicit recovery request rules out initialization. On empty storage, the application must restore the requested point or fail.
 
 The operator does not have to select a recovery mode, approve initialization separately or issue a second command to complete a restore.
 
 ### Recovery-point selection
 
-Where backup is supported, the package must let the operator list available recovery points, see when each was captured and select any compatible one by its identifier.
+When [backup is required](#backup), the operator must be able to list recovery points, see when each was captured and select any compatible one by identifier. Both listing and selection are limited to this customer and application instance in the chosen recovery source.
 
-- **Latest** (the default): use the most recent complete point for this customer and application instance at the time of lookup.
+- **Latest**: among the points published by the time of lookup, use the one captured most recently. A delayed upload doesn't make an older capture newer.
 - **Selected**: use exactly the requested point, even if a newer one has appeared.
 
-Before using a point, the package must verify its identity, completeness, integrity and compatibility. If verification fails, stop. Never fall back to another point. After recovery, report which point the target actually restored.
+An interrupted upload isn't a published point. Select the point first, then verify its identity, completeness, integrity and compatibility. If verification fails, stop and report the failure. Never fall back to another point, even if the latest point was damaged after publication.
+
+After recovery, report which point the target actually restored.
 
 ### Startup decision
 
@@ -91,9 +95,11 @@ await_native_success()
 serving()
 ```
 
-`observe_backup` may report absence only when initialization is permitted. If the operator asks to recover the latest point and there is none, startup fails.
+`selection` is optional. Without a recovery request, `observe_backup` looks for the latest point. It may report absence only when [initialization is permitted](#installation-and-initialization).
 
-If local data exists, the application starts without needing access to the backup store. Selecting a recovery point never authorizes overwriting local data. Existing and restored data follow the same native startup and migration procedure.
+If local data exists, the application starts with it even without backup access. Selecting a point never authorizes overwriting local data. If the operator requested recovery, report the outcome explicitly: the application started with local data and did not restore the requested point.
+
+Existing and restored data follow the same native startup and migration procedure.
 
 The application may run internally while it prepares the data. Once native startup succeeds and the application is ready, it opens only the authorized access paths. `serving()` does not switch production traffic or grant [production authority](#service-authority-and-promotion).
 
@@ -112,9 +118,13 @@ Keep one durable source for the desired running state and replica counts, separa
 
 ### Backup
 
-The package identifies all mutable data and metadata it owns, which items must be consistent together and what can be rebuilt. A stateless application declares an empty inventory and needs no backup of its own.
+The package identifies all mutable data and metadata it owns, which items must be consistent together and what can be rebuilt.
 
-Where backup is supported, the package must produce complete, verified recovery points on an unattended schedule. It retains schedule changes, including suspension and resumption. It must document and demonstrate how it keeps data consistent: a transaction, waiting for work to finish or pausing only the necessary work within the declared limits.
+**If the application owns state that cannot be reconstructed from independently preserved inputs, the package must provide backup and recovery.**
+
+A stateless application declares an empty inventory. A cache that the application can rebuild from preserved data needs no backup of its own.
+
+For state that requires backup, the package must produce complete, verified recovery points on an unattended schedule. It retains schedule changes, including suspension and resumption. It must document and demonstrate how it keeps data consistent: a transaction, waiting for work to finish or pausing only the necessary work within the declared limits.
 
 A pause for backup is not an operator stop. After a routine capture, the package makes two independent decisions:
 
@@ -125,7 +135,7 @@ The final capture of a planned replacement requires exclusive write authority. S
 
 ### Recovery
 
-The package must reconstruct the application on an independent target from a verified recovery point, a compatible release and the documented inputs. It restores the application's data and identity using native formats and procedures. It must work without the original installation or provider.
+The package must reconstruct the application on an independent target from a compatible release, the documented inputs and, where [backup is required](#backup), a verified recovery point. It restores the application's data and identity using native formats and procedures. It must work without the original installation or provider.
 
 The package declares all recovery dependencies. The release, target configuration and decryption keys must be available separately from the backup and independently of the lost installation. The operator explicitly chooses the target's running state, replica count and production authority.
 
@@ -229,25 +239,26 @@ If the replacement may have accepted production writes or caused production effe
 
 A release qualifies only for the exact artifacts and configuration tested. Record the observed results and consequential limits for every applicable case. Verify useful work after each successful transition. A running process or successful command alone is insufficient.
 
-| Case                       | What to demonstrate                                                                                                                                                                                                                                                                                                                     |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public procedure           | Follow the package README through installation, operation, backup, recovery and replacement upgrade without private tools or company-specific repositories. For external backup use an operator-supplied repository and independently held credentials and keys.                                                                        |
-| Supplied environment       | Have a platform administrator prepare a compatible target from the published requirements. Another administrator checks compatibility, installs, operates, backs up, recovers, upgrades and removes the application. Use only the privileges declared for each task. Verify that shared resources remain intact.                        |
-| Handover                   | Give another administrator the release, configuration and authorized access to infrastructure, credentials, backups and keys. They demonstrate [independent operation](#independent-operation) by checking the service, running it, recovering it and upgrading it using only the public instructions, without help from the installer. |
-| First installation         | Start with empty local state, both without a configured store and with an empty store. In each case, verify that requesting recovery instead blocks initialization.                                                                                                                                                                     |
-| Normal restart             | Retain data and identity without backup access, reinitialization or restore. Verify that selecting a point cannot overwrite local data.                                                                                                                                                                                                 |
-| Runtime control            | Exercise every [stop, restart and scale case](#stop-restart-and-scale). Verify that replacement uses explicitly selected settings.                                                                                                                                                                                                      |
-| Scheduled backup           | Verify a complete, consistent point within the declared interruption limits. If capture pauses work, test normal resumption, a concurrent stop and withdrawal of access alone. Check runtime and access separately. Observe the schedule firing after resumption or replacement.                                                        |
-| Independent restore        | Create a point, restore on an empty target without the source or a second command to complete recovery, verify data and identity, do new work and produce another usable point.                                                                                                                                                         |
-| Recovery-point selection   | Capture a first state and select it by identifier. Publish a second, distinguishable state before reconstruction. On separate empty targets, recover the first by selection and the second by default. Check each reported point against the recovered data.                                                                            |
-| Invalid recovery points    | Test missing, incomplete, corrupt, incompatible and foreign points. Verify visible failure without substitution, initialization or damage to existing data.                                                                                                                                                                             |
-| Isolated operation         | Reconstruct an isolated copy while the live deployment stays in use. Do useful work on both. Verify independent storage, unchanged production routes and controls on access, intake, effects and publication. Repeat after restart and upgrade. Dispose of the copy without disturbing production or its backups.                       |
-| Isolation failure          | Withhold a required control. Verify that no unsafe work starts, including during reconstruction. Remove a control during operation and verify that the affected work stops safely.                                                                                                                                                      |
-| Activation                 | Verify that readiness alone grants no production authority. Activate an eligible target and check that test work causes no production effects. Verify that unsafe targets remain isolated.                                                                                                                                              |
-| Upgrade                    | Exercise every supported source version with existing and restored data. Verify intermediate releases are obtainable and run automatically, failed steps stay isolated and unsupported transitions leave data intact.                                                                                                                   |
-| Interrupted transitions    | Verify visible failure across restarts, exclusion of conflicting work and stale completion, respect for stops and safe retry on an independent target within the loss limit.                                                                                                                                                            |
-| Failed checks and commands | Exercise the [failure cases](#what-happens-when-things-go-wrong), including corrupt backups, lost replies and loss of visibility. Verify that only complete points are usable and that publication can be retried.                                                                                                                      |
-| Shared state               | Show that an application failure leaves external and shared resources intact.                                                                                                                                                                                                                                                           |
+| Case                       | What to demonstrate                                                                                                                                                                                                                                                                                                                           |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public procedure           | Follow the package README through installation, operation, backup, recovery and replacement upgrade without private tools or company-specific repositories. For external backup use an operator-supplied repository and independently held credentials and keys.                                                                              |
+| Supplied environment       | Have a platform administrator supply a target missing a prerequisite. A second administrator identifies the gap before installation. On the corrected target, they verify compatibility, install, operate, back up, recover, upgrade and remove the application with only the declared privileges. Check that shared resources remain intact. |
+| Handover                   | Give another administrator the release, configuration and authorized access to infrastructure, credentials, backups and keys. They demonstrate [independent operation](#independent-operation) by checking the service, running it, recovering it and upgrading it using only the public instructions, without help from the installer.       |
+| First installation         | Initialize in isolation on empty storage, both without a configured store and with an empty store. Check external interactions from the first step, including one-time setup. In each case, verify that requesting Latest instead blocks initialization.                                                                                      |
+| Normal restart             | Retain data and identity without backup access, reinitialization or restore. Request a point whose data differs from local data. Verify that the application uses local data and reports that recovery did not take place.                                                                                                                    |
+| Runtime control            | Exercise every [stop, restart and scale case](#stop-restart-and-scale). Verify that replacement uses explicitly selected settings.                                                                                                                                                                                                            |
+| Scheduled backup           | Verify a complete, consistent point within the declared interruption limits. If capture pauses work, test normal resumption, a concurrent stop and withdrawal of access alone. Check runtime and access separately. Observe the schedule firing after resumption or replacement.                                                              |
+| Independent restore        | Create a point, restore on an empty target without the original deployment or a second command to complete recovery, verify data and identity, do new work and produce another usable point.                                                                                                                                                  |
+| Recovery-point selection   | Capture a first state and select it by identifier. Publish a second, distinguishable state before reconstruction. On separate empty targets, recover the first by selection and the second by default. Check each reported point against the recovered data.                                                                                  |
+| Recovery source and order  | Capture A and interrupt its upload. Capture and publish B, then finish publishing A. Publish a later capture C in a different history of the same instance. In the first history, verify that only A and B appear, Latest restores B and selecting A restores A.                                                                              |
+| Invalid recovery points    | Keep a valid alternative available. Request missing, incomplete, corrupt, incompatible and foreign points. Damage the newest published point and try both Latest and its exact identifier. Verify visible failure without substitution, initialization or damage to existing data.                                                            |
+| Isolated operation         | Reconstruct an isolated copy while production continues. Do useful work on both deployments. Verify independent storage, unchanged production routes and controls on access, intake, effects and publication. Repeat after restart, configuration change and upgrade. Dispose of the copy without disturbing production or its backups.       |
+| Isolation failure          | Withhold a required control. Verify that no unsafe work starts, including during reconstruction. Remove a control during operation and verify that the affected work stops safely.                                                                                                                                                            |
+| Activation                 | Verify that readiness alone grants no production authority. Activate an eligible target and check that test work causes no production effects. Verify that unsafe targets remain isolated.                                                                                                                                                    |
+| Upgrade                    | Exercise every supported source version with existing and restored data. Verify intermediate releases are obtainable and run automatically, failed steps stay isolated and unsupported transitions leave data intact.                                                                                                                         |
+| Interrupted transitions    | Verify visible failure across restarts, exclusion of conflicting work and stale completion, respect for stops and safe retry on an independent target within the loss limit.                                                                                                                                                                  |
+| Failed checks and commands | Exercise the [failure cases](#what-happens-when-things-go-wrong), including corrupt backups, lost replies and loss of visibility. Verify that only complete points are usable and that publication can be retried.                                                                                                                            |
+| Shared state               | Show that an application failure leaves external and shared resources intact.                                                                                                                                                                                                                                                                 |
 
 Test the failure you claim to tolerate. Another namespace does not simulate host or provider loss. Planned replacement does not prove recovery after source loss.
 
