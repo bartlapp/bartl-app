@@ -1,5 +1,10 @@
 ---
 // SPDX-License-Identifier: Apache-2.0
+import type { Lang } from "@/i18n/ui";
+interface Props {
+  lang: Lang;
+}
+const de = Astro.props.lang === "de";
 // Each tile and its artwork share the same two-to-one projection.
 const vents = Array.from({ length: 11 }, (_, i) => i * 6);
 const teeth = Array.from({ length: 10 }, (_, i) => i * 36);
@@ -13,10 +18,15 @@ const teeth = Array.from({ length: 10 }, (_, i) => i * 36);
   stroke-linecap="round"
   stroke-linejoin="round"
 >
-  <title id="stack-title">What comes with a Bartl package?</title>
+  <title id="stack-title">
+    {de ? "Was enthält ein Bartl-Paket?" : "What comes with a Bartl package?"}
+  </title>
   <desc id="stack-caption"
-    >The application and its operating procedures arrive together. You supply
-    compatible infrastructure.</desc
+    >{
+      de
+        ? "Bartl liefert die Anwendung und die Betriebsverfahren zusammen. Sie stellen die passende Infrastruktur bereit."
+        : "The application and its operating procedures arrive together. You supply compatible infrastructure."
+    }</desc
   >
   <defs>
     <pattern
@@ -198,9 +208,9 @@ const teeth = Array.from({ length: 10 }, (_, i) => i * 36);
   </g>
   {
     [
-      { y: 94, title: "Application" },
-      { y: 226, title: "Operations" },
-      { y: 368, title: "Platform" },
+      { y: 94, title: de ? "Anwendung" : "Application" },
+      { y: 226, title: de ? "Betriebswissen" : "Operations" },
+      { y: 368, title: de ? "Plattform" : "Platform" },
     ].map(({ y, title }, i) => (
       <g transform={`translate(0 ${y})`}>
         <path
@@ -228,7 +238,7 @@ const teeth = Array.from({ length: 10 }, (_, i) => i * 36);
             font-family="var(--font-mono)"
             font-size="14"
           >
-            Built in
+            {de ? "Eingebaut" : "Built in"}
           </text>
         )}
       </g>

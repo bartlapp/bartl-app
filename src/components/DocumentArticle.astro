@@ -1,98 +1,325 @@
 ---
 // SPDX-License-Identifier: Apache-2.0
+import type { Lang } from "@/i18n/ui";
 interface Props {
-  eyebrow: string;
+  eyebrow?: string;
+  lang?: Lang;
   headings: { depth: number; slug: string; text: string }[];
 }
-
-const { eyebrow, headings } = Astro.props;
-const sections = headings.filter((heading) => heading.depth === 2);
-const toc = "On this page";
+const { eyebrow, headings, lang = "en" } = Astro.props;
+const sections = headings.filter(({ depth }) => depth === 2);
+const toc = lang === "de" ? "Auf dieser Seite" : "On this page";
 ---
 
-<div class="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:grid lg:grid-cols-4 lg:gap-12 lg:px-8 lg:py-20">
-  <aside class="hidden min-w-0 lg:block">
-    <nav class="border-base-300 border-b pb-6 lg:sticky lg:top-24 lg:border-0 lg:pb-0" aria-label={toc}>
-      <p class="text-base-content/50 text-sm font-semibold tracking-wide uppercase">{toc}</p>
-      <ul class="mt-4 space-y-3 text-sm">
-        {sections.map(({ slug, text }) => (
+<div class="reader wrap">
+  <nav class="outline-nav" aria-label={toc}>
+    <p>{toc}</p>
+    <button hidden type="button" aria-expanded="false" aria-controls="chapters"
+      >{toc}</button
+    >
+    <ol id="chapters">
+      {
+        sections.map(({ slug, text }) => (
           <li>
-            <a href={`#${slug}`} class="text-base-content/70 hover:text-base-content focus-visible:outline-primary rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4">{text}</a>
+            <a href={`#${slug}`}>{text}</a>
           </li>
-        ))}
-      </ul>
-    </nav>
-  </aside>
-  <article class="min-w-0 lg:col-span-3">
-    <p class="text-primary mb-3 font-mono text-xs font-semibold tracking-widest uppercase">{eyebrow}</p>
+        ))
+      }
+    </ol>
+  </nav>
+  <article>
+    {eyebrow && <p class="kicker">{eyebrow}</p>}
     <div class="article-copy"><slot /></div>
-    <div class="article-copy border-base-300 mt-12 border-t pt-8"><slot name="after" /></div>
+    {
+      Astro.slots.has("after") && (
+        <div class="article-copy related">
+          <slot name="after" />
+        </div>
+      )
+    }
   </article>
 </div>
-
+<script>
+  const menu = document.querySelector<HTMLElement>(".outline-nav")!;
+  const toggle = menu.querySelector("button")!;
+  const links = Array.from(menu.querySelectorAll("a"));
+  const headings = links.map((link) =>
+    document.getElementById(decodeURIComponent(link.hash.slice(1)))!,
+  );
+  toggle.hidden = false;
+  toggle.addEventListener("click", () => {
+    toggle.setAttribute(
+      "aria-expanded",
+      String(toggle.getAttribute("aria-expanded") !== "true"),
+    );
+  });
+  // Collapse before following a fragment so the target doesn't shift afterwards.
+  for (const link of links)
+    link.addEventListener("click", () =>
+      toggle.setAttribute("aria-expanded", "false"),
+    );
+  let current = -1;
+  function highlight() {
+    const bottom =
+      window.scrollY + window.innerHeight >=
+      document.documentElement.scrollHeight - 1;
+    const index = bottom
+      ? headings.length - 1
+      : headings.findLastIndex((h) => h.getBoundingClientRect().top <= 148);
+    if (index === current) return;
+    links[current]?.removeAttribute("aria-current");
+    links[index]?.setAttribute("aria-current", "location");
+    current = index;
+  }
+  document.addEventListener("scroll", highlight, { passive: true });
+  window.addEventListener("resize", highlight);
+  highlight();
+</script>
 <style>
+  .reader {
+    display: grid;
+    grid-template-columns: minmax(14rem, 17.5rem) minmax(0, 47rem);
+    gap: clamp(3rem, 7vw, 7.5rem);
+    padding-block: clamp(3.75rem, 5.2vw, 6rem) clamp(4rem, 8vw, 8rem);
+  }
+  .outline-nav {
+    position: sticky;
+    top: var(--header-space);
+    align-self: start;
+    max-height: calc(100dvh - var(--header-space) - 1rem);
+    overflow-y: auto;
+    font-size: 0.91rem;
+    line-height: 1.45;
+    color: var(--muted);
+    overscroll-behavior: contain;
+  }
+  .outline-nav p,
+  button {
+    font: 500 0.78rem/1.5 var(--mono);
+    color: var(--teal);
+    letter-spacing: 0.075em;
+    text-transform: uppercase;
+  }
+  button {
+    display: none;
+  }
+  ol {
+    margin: 1rem 0 0;
+    list-style: none;
+    padding: 0;
+    counter-reset: section;
+  }
+  li {
+    counter-increment: section;
+  }
+  nav a {
+    display: grid;
+    grid-template-columns: 1.65rem 1fr;
+    padding: 0.52rem 0.45rem 0.52rem 0.9rem;
+    border-left: 2px solid var(--rule);
+  }
+  nav a::before {
+    content: counter(section, decimal-leading-zero);
+    font: 0.75rem/1.75 var(--mono);
+  }
+  nav a:hover,
+  nav a[aria-current] {
+    background: var(--mist);
+    color: var(--teal);
+    border-left-color: var(--teal);
+  }
+  nav a:focus-visible {
+    outline-offset: -3px;
+  }
+  article {
+    min-width: 0;
+  }
   .article-copy {
-    line-height: 1.8;
+    font-size: clamp(1rem, 1.3vw, 1.125rem);
+    line-height: 1.72;
     overflow-wrap: anywhere;
   }
-  .article-copy :global(h1) {
-    margin: 0 0 2rem;
-    font-size: clamp(2.25rem, 5vw, 3rem);
-    font-weight: 500;
-    line-height: 1.15;
+  .article-copy :global(:is(h1, h2, h3, h4)) {
+    font-weight: 620;
+    letter-spacing: -0.04em;
+    line-height: 1.2;
+    color: var(--ink);
     text-wrap: balance;
   }
+  .article-copy :global(h1) {
+    margin: 0 0 2.25rem;
+    font-size: clamp(2.3rem, 4.4vw, 3.8rem);
+    letter-spacing: -0.055em;
+    line-height: 1.06;
+  }
+  .article-copy :global(h1 + p) {
+    font-size: 1.15em;
+    color: var(--ink);
+    letter-spacing: -0.012em;
+  }
   .article-copy :global(h2) {
-    margin: 3rem 0 1.25rem;
-    font-size: clamp(1.5rem, 3vw, 2rem);
-    font-weight: 500;
-    line-height: 1.3;
-    scroll-margin-top: 6rem;
+    margin: 3.2rem 0 1.25rem;
+    border-top: 1px solid var(--rule);
+    padding-top: 2.4rem;
+    font-size: clamp(1.7rem, 2.7vw, 2.25rem);
   }
   .article-copy :global(h3) {
-    margin: 2rem 0 1rem;
-    font-size: 1.25rem;
-    line-height: 1.4;
-    scroll-margin-top: 6rem;
+    margin: 2.4rem 0 1rem;
+    font-size: 1.36em;
   }
   .article-copy :global(h4) {
-    margin: 1.5rem 0 0.75rem;
-    font-size: 1.1rem;
-    font-weight: 600;
-    scroll-margin-top: 6rem;
+    margin: 2rem 0 0.85rem;
+    font-size: 1.13em;
+    letter-spacing: -0.02em;
   }
-  .article-copy :global(p),
-  .article-copy :global(ul),
-  .article-copy :global(ol),
+  .article-copy :global(:is(p, ul, ol, blockquote)) {
+    margin-bottom: 1.15rem;
+  }
+  .article-copy :global(strong) {
+    font-weight: 630;
+    color: var(--ink);
+  }
+  .article-copy :global(ul) {
+    list-style: disc;
+    padding-left: 1.4rem;
+  }
+  .article-copy :global(ol) {
+    list-style: decimal;
+    padding-left: 1.4rem;
+  }
+  .article-copy :global(li + li) {
+    margin-top: 0.45rem;
+  }
+  .article-copy :global(li::marker) {
+    color: var(--teal);
+  }
+  .article-copy :global(a) {
+    color: var(--teal);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: 1px;
+  }
+  .article-copy :global(a:hover) {
+    text-decoration-thickness: 2px;
+  }
   .article-copy :global(blockquote) {
-    margin-bottom: 1.25rem;
+    background: var(--mist);
+    border-left: 3px solid var(--teal);
+    padding: 1.3rem 1.55rem;
+    margin: 1.8rem 0;
+    letter-spacing: -0.016em;
+    color: var(--ink);
   }
-  .article-copy :global(ul) { list-style: disc; padding-left: 1.5rem; }
-  .article-copy :global(ol) { list-style: decimal; padding-left: 1.5rem; }
-  .article-copy :global(li + li) { margin-top: 0.5rem; }
-  .article-copy :global(a) { color: var(--color-primary); text-decoration: underline; text-underline-offset: 0.2em; }
-  .article-copy :global(a:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 4px; }
-  .article-copy :global(blockquote) { border-left: 2px solid var(--color-primary); padding-left: 1.25rem; }
+  .article-copy :global(blockquote p:last-child) {
+    margin: 0;
+  }
   .article-copy :global(table) {
-    display: block;
-    max-width: 100%;
-    overflow-x: auto;
-    margin: 2rem 0;
+    margin: 1.8rem 0;
+    width: 100%;
     border-collapse: collapse;
-    font-size: 0.95rem;
-    line-height: 1.65;
+    font-size: 0.94em;
+    line-height: 1.55;
   }
-  .article-copy :global(th), .article-copy :global(td) {
-    min-width: 15rem;
-    padding: 1rem;
-    border: 1px solid var(--color-base-300);
+  .article-copy :global(th),
+  .article-copy :global(td) {
+    border-bottom: 1px solid var(--rule);
+    padding: 1rem 0.85rem;
     text-align: left;
     vertical-align: top;
   }
-  .article-copy :global(th) { background: var(--color-base-200); font-weight: 600; }
-  .article-copy :global(code) { font-size: 0.9em; }
-  @media (max-width: 639px) {
-    .article-copy :global(table) { display: table; width: 100%; table-layout: fixed; }
-    .article-copy :global(th), .article-copy :global(td) { min-width: 0; padding: 0.75rem 0.5rem; }
+  .article-copy :global(th) {
+    background: var(--mist);
+    color: var(--teal);
+    font-weight: 610;
+  }
+  .article-copy :global(td:first-child) {
+    font-weight: 550;
+    color: var(--ink);
+    width: 29%;
+  }
+  .article-copy :global(:not(pre) > code) {
+    font-size: 0.89em;
+    background: var(--mist);
+    color: var(--ink);
+    border-radius: 0.23rem;
+    padding: 0.1em 0.3em;
+  }
+  .related {
+    border-top: 1px solid var(--rule);
+    padding-top: 1.75rem;
+    margin-top: 3rem;
+    font-size: 1rem;
+  }
+  .related :global(a) {
+    display: inline-block;
+    font-weight: 560;
+  }
+  .article-copy:lang(de),
+  nav:lang(de) {
+    hyphens: auto;
+  }
+  @media (max-width: 960px) {
+    .reader {
+      display: block;
+      max-width: 45rem;
+      padding-top: 1.5rem;
+    }
+    .outline-nav {
+      position: static;
+      max-height: none;
+      margin-bottom: 2.2rem;
+      border-bottom: 1px solid var(--rule);
+    }
+    .outline-nav p {
+      display: none;
+    }
+    button:not([hidden]) {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding-block: 0.8rem;
+    }
+    button:focus-visible {
+      outline-offset: -3px;
+    }
+    button::after {
+      content: "+";
+      font-size: 1.3rem;
+    }
+    button[aria-expanded="true"]::after {
+      content: "−";
+    }
+    button:not([hidden])[aria-expanded="false"] + ol {
+      display: none;
+    }
+    ol {
+      margin: 0.3rem 0 1rem;
+    }
+  }
+  @media (max-width: 550px) {
+    .article-copy :global(h1) {
+      font-size: clamp(1.85rem, 8.5vw, 2.75rem);
+    }
+    .article-copy :global(h2) {
+      margin-top: 2.35rem;
+      padding-top: 1.9rem;
+    }
+    .article-copy :global(th),
+    .article-copy :global(td) {
+      padding: 0.7rem 0.45rem;
+      hyphens: auto;
+    }
+    .article-copy :global(td:first-child) {
+      width: 33%;
+    }
+    .article-copy :global(table:has(th:nth-child(3))) {
+      table-layout: fixed;
+      font-size: 0.875rem;
+    }
+    .article-copy :global(table:has(th:nth-child(3)) :is(th, td)) {
+      padding-inline: 0.3rem;
+      overflow-wrap: anywhere;
+    }
   }
 </style>

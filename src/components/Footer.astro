@@ -16,96 +16,122 @@ const year = new Date().getFullYear();
 const commitRef = __COMMIT_REF__;
 const commitShort = __COMMIT_SHORT__;
 const commitUrl = `https://github.com/bartlapp/bartl-app/commit/${commitRef}`;
+const other = lang === "en" ? "de" : "en";
 ---
 
-<footer class="border-base-300 mt-auto border-t">
-  <div class="text-base-content/60 mx-auto max-w-6xl px-4 py-8 text-sm sm:px-6 lg:px-8">
-    <div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-      <nav aria-label={t("nav.main")} class="flex flex-wrap items-center gap-x-5 gap-y-2">
-        {PRIMARY_NAVIGATION.map(({ path, label }) => (
-          <a
-            href={`/en/${path}/`}
-            class="hover:text-base-content focus-visible:outline-primary rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4"
-          >
-            {t(label)}
-          </a>
-        ))}
+<footer>
+  <div class="wrap">
+    <div class="links">
+      <a class="wordmark" href={`/${lang}/`}>{SITE.title}</a>
+      <nav aria-label={t("nav.main")}>
+        {
+          PRIMARY_NAVIGATION.map(({ path, label }) => (
+            <a href={`/en/${path}/`} hreflang="en">
+              {t(label)}
+            </a>
+          ))
+        }
+      </nav>
+      <nav aria-label={t("nav.secondary")}>
+        <a href={SITE.github} target="_blank" rel="noopener noreferrer"
+          >GitHub</a
+        >
+        <a href={`/${lang}/impressum/`}>{t("footer.imprint")}</a>
+        <a href={`/${lang}/datenschutz/`}>{t("footer.privacy")}</a>
+        {
+          !documentation && (
+            <a
+              href={getAlternatePath(pathname, other)}
+              hreflang={other}
+              lang={other}
+            >
+              {languages[other]}
+            </a>
+          )
+        }
       </nav>
     </div>
-
-    <div class="mt-5 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-      <nav aria-label={t("nav.secondary")} class="flex flex-wrap items-center gap-x-5 gap-y-2">
-        <a
-          href={SITE.github}
-          target="_blank"
-          rel="noopener noreferrer"
-          class="hover:text-base-content focus-visible:outline-primary rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4"
-        >
-          GitHub
-        </a>
-        <a
-          href={`/${lang}/impressum/`}
-          class="hover:text-base-content focus-visible:outline-primary rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4"
-        >
-          {t("footer.imprint")}
-        </a>
-        <a
-          href={`/${lang}/datenschutz/`}
-          class="hover:text-base-content focus-visible:outline-primary rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4"
-        >
-          {t("footer.privacy")}
-        </a>
-      </nav>
-
-      {!documentation && <details class="dropdown dropdown-top dropdown-end">
-        <summary
-          class="btn btn-ghost btn-xs text-base-content/60 m-0 gap-1 focus-visible:outline-primary focus-visible:outline-2 focus-visible:outline-offset-2"
-          aria-label={t("nav.language")}
-        >
-          <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-3">
-            <circle cx="12" cy="12" r="10"></circle>
-            <path d="M2 12h20"></path>
-            <path d="M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20"></path>
-          </svg>
-          {languages[lang]}
-        </summary>
-        <ul class="dropdown-content menu bg-base-100 border-base-300 z-10 mb-2 w-40 rounded-box border p-2 shadow-md">
-          {Object.entries(languages).map(([code, name]) => (
-            <li>
-              <a
-                href={getAlternatePath(pathname, code as Lang)}
-                aria-current={code === lang ? "page" : undefined}
-                class:list={[code === lang && "font-semibold"]}
-              >
-                {name}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </details>}
-    </div>
-
-    <p class="mt-5 leading-relaxed">
-      &copy; {year} {t("footer.copyright")} &middot;
+    <p>
+      &copy; {year}
+      {t("footer.copyright")} &middot;
       <a
         href="https://www.apache.org/licenses/LICENSE-2.0"
         target="_blank"
-        rel="noopener noreferrer"
-        class="hover:text-base-content focus-visible:outline-primary rounded-sm underline focus-visible:outline-2 focus-visible:outline-offset-4"
-      >{t("footer.license.code")}</a> &middot;
+        rel="noopener noreferrer">{t("footer.license.code")}</a
+      > &middot;
       <a
         href="https://creativecommons.org/licenses/by/4.0/"
         target="_blank"
-        rel="noopener noreferrer"
-        class="hover:text-base-content focus-visible:outline-primary rounded-sm underline focus-visible:outline-2 focus-visible:outline-offset-4"
-      >{t("footer.license.content")}</a> &middot;
+        rel="noopener noreferrer">{t("footer.license.content")}</a
+      > &middot;
       <a
         href={commitUrl}
         target="_blank"
         rel="noopener noreferrer"
         title={commitRef}
-        class="hover:text-base-content focus-visible:outline-primary rounded-sm font-mono underline focus-visible:outline-2 focus-visible:outline-offset-4"
-      >{commitShort}</a>
+        class="revision">{commitShort}</a
+      >
     </p>
   </div>
 </footer>
+<style>
+  footer {
+    border-top: 1px solid var(--rule);
+    background: var(--mist);
+    color: var(--text);
+    font-size: 0.9rem;
+  }
+  .wrap {
+    padding-block: 2.5rem;
+  }
+  .links,
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.15rem;
+    align-items: center;
+  }
+  nav {
+    gap: 0.65rem 1.25rem;
+  }
+  nav:last-child {
+    margin-left: auto;
+  }
+  .wordmark {
+    color: var(--ink);
+    font-size: 1.35rem;
+    letter-spacing: -0.05em;
+    font-weight: 680;
+    margin-right: 1rem;
+  }
+  p {
+    padding-top: 1.25rem;
+    margin-top: 1.25rem;
+    border-top: 1px solid var(--rule);
+    color: var(--muted);
+    font-size: 0.8rem;
+    line-height: 1.85;
+  }
+  a {
+    text-underline-offset: 0.2rem;
+  }
+  p a,
+  a:hover {
+    text-decoration: underline;
+  }
+  a:hover {
+    color: var(--teal);
+  }
+  .revision {
+    font-family: var(--mono);
+  }
+  @media (max-width: 910px) {
+    .links {
+      align-items: start;
+      flex-direction: column;
+    }
+    nav:last-child {
+      margin-left: 0;
+    }
+  }
+</style>

@@ -3,25 +3,55 @@
 // Website prose: CC-BY-4.0
 import ServiceIcon from "./ServiceIcon.astro";
 import { landingCopy } from "@/content/landing";
-const inputs = [
-  ["Packages", "Application packages", "How to operate each application"],
-  ["Record", "Installation record", "Releases, settings and connections"],
-  ["Restic", "Backups", "The work ACME’s employees have saved"],
-  ["Keys", "Credentials and keys", "Access to the resources and data"],
-] as const;
+import type { Lang } from "@/i18n/ui";
+import { scenes, diagram } from "@/content/rehearsal";
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const de = lang === "de";
+const text = diagram[lang];
+const steps = scenes[lang];
+const inputs = de
+  ? ([
+      [
+        "Packages",
+        "Anwendungspakete",
+        "Wie man die einzelnen Anwendungen betreibt",
+      ],
+      [
+        "Record",
+        "Installationsbeschreibung",
+        "Versionen, Einstellungen und Verbindungen",
+      ],
+      ["Restic", "Backups", "Die Arbeit der Mitarbeiter von ACME"],
+      ["Keys", "Zugänge und Schlüssel", "Zugriff auf Ressourcen und Daten"],
+    ] as const)
+  : ([
+      ["Packages", "Application packages", "How to operate each application"],
+      ["Record", "Installation record", "Releases, settings and connections"],
+      ["Restic", "Backups", "The work ACME’s employees have saved"],
+      ["Keys", "Credentials and keys", "Access to the resources and data"],
+    ] as const);
 ---
 
-<div id="rehearsal" class="exercise">
+<div
+  id="rehearsal"
+  class="exercise"
+  data-story={JSON.stringify({ steps, text })}
+>
   <div class="bar">
-    <h3>Reconstruct ACME</h3><span>Interactive illustration</span>
+    <h3>{de ? "ACME wieder aufbauen" : "Reconstruct ACME"}</h3><span
+      >{de ? "Interaktives Beispiel" : "Interactive illustration"}</span
+    >
   </div>
   <div class="stage">
     <div class="diagram">
       <div class="host">
-        <p class="host-name">Application server B</p>
+        <p class="host-name">{text.server}</p>
         <div class="network">
           {
-            landingCopy.en.applications.map(({ name, role }) => (
+            landingCopy[lang].applications.map(({ name, role }) => (
               <div class="service" data-node={name}>
                 <div class="name">
                   <ServiceIcon name={name} />
@@ -51,37 +81,51 @@ const inputs = [
       <div class="vault">
         <ServiceIcon name="Restic" /><div>
           <strong>Restic · Server A</strong><p id="history">
-            Three independent repositories
+            {text.repos}
           </p>
         </div>
       </div>
     </div>
     <div class="control">
       <div class="narration" role="status" aria-atomic="true">
-        <span id="phase">01 / A working day</span>
-        <h4>Give ACME something to lose.</h4>
-        <p>
-          Alex can file invoices. Sam can read them and push code to Forgejo.
-          Both use the same sign-in service.
-        </p>
+        <span id="phase">01 / {text.phases[0]}</span>
+        <h4>{steps.start[0]}</h4>
+        <p>{steps.start[1]}</p>
       </div>
       <div class="commands" hidden>
-        <button type="button" class="next">File invoice #104</button>
+        <button type="button" class="next">{steps.start[2]}</button>
         <button type="button" class="older" hidden
-          >Try the earlier backup · 08:00</button
+          >{
+            de
+              ? "Älteres Backup von 08:00 Uhr wählen"
+              : "Try the earlier backup · 08:00"
+          }</button
         >
-        <button type="button" class="reset" disabled>Start over</button>
+        <button type="button" class="reset" disabled
+          >{de ? "Von vorn" : "Start over"}</button
+        >
       </div>
-      <noscript
-        >Enable JavaScript to step through the recovery, or read the <a
+      <noscript>
+        {
+          de
+            ? "Aktivieren Sie JavaScript für die Übung oder lesen Sie das"
+            : "Enable JavaScript to step through the recovery, or read the"
+        }
+        <a
           href="https://github.com/bartlapp/bartl-app/blob/main/docs/example-installation.md"
-          >worked example</a
-        >.</noscript
-      >
+          >{de ? "Beispiel (EN)" : "worked example"}</a
+        >.
+      </noscript>
     </div>
   </div>
   <div class="retained">
-    <h4>Kept independently of the application server</h4>
+    <h4>
+      {
+        de
+          ? "Unabhängig vom Anwendungsserver verwahrt"
+          : "Kept independently of the application server"
+      }
+    </h4>
     <dl>
       {
         inputs.map(([icon, name, description]) => (
@@ -100,105 +144,23 @@ const inputs = [
   </div>
 </div>
 <script>
+  import {
+    sequence as flow,
+    type Step,
+    type scenes,
+    type diagram,
+  } from "@/content/rehearsal";
+  import type { Lang } from "@/i18n/ui";
   const exercise = document.querySelector<HTMLElement>("#rehearsal")!;
   const next = exercise.querySelector<HTMLButtonElement>(".next")!;
   const older = exercise.querySelector<HTMLButtonElement>(".older")!;
   const reset = exercise.querySelector<HTMLButtonElement>(".reset")!;
-  const phases = [
-    "A working day",
-    "Infrastructure loss",
-    "Reconstruction",
-    "Verification",
-    "Tomorrow’s recovery",
-  ];
-  const steps = {
-    start: [
-      0,
-      "Give ACME something to lose.",
-      "Alex can file invoices. Sam can read them and push code to Forgejo. Both use the same sign-in service.",
-      "File invoice #104",
-    ],
-    invoice: [
-      0,
-      "Invoice #104 filed.",
-      "Paperless holds the original PDF, its metadata and the permissions. Now Sam has a change to make in the private repository.",
-      "Push commit a17f02",
-    ],
-    commit: [
-      0,
-      "Both changes are live.",
-      "Invoice #104 and commit a17f02 are on server B. Neither change is in a backup yet.",
-      "Run the scheduled backups",
-    ],
-    backup: [
-      0,
-      "Three recovery points.",
-      "Each package captures its own state. Server A now holds the documents, Git history and the sign-in configuration in separate repositories.",
-      "Simulate loss of server B",
-    ],
-    lost: [
-      1,
-      "Server B is gone.",
-      "Nobody can sign in. The independent backups, packages, installation record and keys are still available. You can reach the backups without Keycloak.",
-      "Supply a new server",
-    ],
-    empty: [
-      2,
-      "Server C is empty.",
-      "Start with Keycloak. Forgejo was registered at 09:00. Which Keycloak backup will you restore?",
-      "Restore Keycloak · 10:00",
-    ],
-    identity: [
-      2,
-      "Keycloak is running.",
-      "Restore Paperless from its own backup. The package brings back the database and files that belong together.",
-      "Restore Paperless",
-    ],
-    archive: [
-      2,
-      "Invoice #104 is back.",
-      "The document and its access rules are in place. Now bring back the Git repositories, issues, attachments and permissions.",
-      "Restore Forgejo",
-    ],
-    git: [
-      3,
-      "All three services are running.",
-      "Is that enough? Test Sam’s company account against both applications before letting everyone back in.",
-      "Sign in and check access",
-    ],
-    mismatch: [
-      3,
-      "Forgejo sign-in failed.",
-      "Sam can open the invoice. But the 08:00 Keycloak backup predates Forgejo’s registration. Rebuild Keycloak on fresh storage from the 10:00 point, then test again.",
-      "Recover Keycloak · 10:00",
-    ],
-    verified: [
-      3,
-      "Sam can work again.",
-      "Sam can open invoice #104 but cannot edit it. Commit a17f02 is present. With B gone and access verified, you switch users to C.",
-      "File #105 and push b82d31",
-    ],
-    working: [
-      4,
-      "New work on server C.",
-      "Alex filed invoice #105. Sam pushed b82d31. The 10:00 backups would still lose both changes.",
-      "Run the next backups",
-    ],
-    saved: [
-      4,
-      "The backups completed.",
-      "Let’s check the new recovery points on separate storage. Can we retrieve both changes without relying on the running applications?",
-      "Recover the new work",
-    ],
-    done: [
-      4,
-      "Today’s work came back.",
-      "Invoice #105 opens with the right permissions. The private repository contains commit b82d31. The replacement can protect new work as well as recover old work.",
-      "Repeat the exercise",
-    ],
-  } as const;
-  type Step = keyof typeof steps;
-  const sequence = Object.keys(steps) as Step[];
+  const {
+    steps,
+    text,
+  }: { steps: (typeof scenes)[Lang]; text: (typeof diagram)[Lang] } =
+    JSON.parse(exercise.dataset.story!);
+  const sequence = flow.map(([name]) => name);
   let current: Step = "start";
   let stale = false;
   const reached = (step: Step) =>
@@ -206,11 +168,12 @@ const inputs = [
   function update(step: Step) {
     current = step;
     if (step === "start") stale = false;
-    const [phase, title, body, action] = steps[step];
+    const [title, body, action] = steps[step];
+    const phase = flow[sequence.indexOf(step)][1];
     const set = (selector: string, value: string) => {
       exercise.querySelector(selector)!.textContent = value;
     };
-    set("#phase", `0${phase + 1} / ${phases[phase]}`);
+    set("#phase", `0${phase + 1} / ${text.phases[phase]}`);
     set(".narration h4", title);
     set(".narration p", body);
     next.textContent = action;
@@ -223,11 +186,7 @@ const inputs = [
     exercise.toggleAttribute("data-lost", offline);
     set(
       ".host-name",
-      offline
-        ? "Server B · Lost"
-        : rebuilt
-          ? "Replacement server C"
-          : "Application server B",
+      offline ? text.lost : rebuilt ? text.replacement : text.server,
     );
     function node(name: string, restored: Step, note: string) {
       const service = `[data-node="${name}"]`;
@@ -235,43 +194,41 @@ const inputs = [
       exercise.querySelector(service)!.toggleAttribute("data-empty", missing);
       set(
         `${service} span`,
-        offline ? "Unavailable" : missing ? "Not restored" : note,
+        offline ? text.unavailable : missing ? text.missing : note,
       );
     }
     node(
       "Keycloak",
       "identity",
-      rebuilt ? `Restored · ${stale ? "08:00" : "10:00"}` : "Sign-in",
+      rebuilt ? `${text.restored} · ${stale ? "08:00" : "10:00"}` : text.signIn,
     );
     node(
       "Paperless",
       "archive",
-      reached("working")
-        ? "Invoice #105"
-        : reached("invoice")
-          ? "Invoice #104"
-          : "Documents",
+      reached("invoice")
+        ? text.invoice + (reached("working") ? "105" : "104")
+        : text.documents,
     );
     node(
       "Forgejo",
       "git",
       failed
-        ? "Sign-in failed"
+        ? text.failed
         : reached("working")
           ? "Commit b82d31"
           : reached("commit")
             ? "Commit a17f02"
-            : "Git hosting",
+            : text.code,
     );
     set(
       "#history",
       step === "done"
-        ? "11:00 · New work verified"
+        ? `11:00 · ${text.verified}`
         : reached("saved")
           ? "11:00 · #105 + b82d31"
           : reached("backup")
             ? "10:00 · #104 + a17f02"
-            : "Three independent repositories",
+            : text.repos,
     );
   }
   next.addEventListener("click", () => {
@@ -487,6 +444,23 @@ const inputs = [
     font-size: 1.02rem;
     letter-spacing: -0.015em;
     margin: 0 0 1.2rem;
+  }
+  .retained:lang(de) dl {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  }
+  .retained:lang(de) dt {
+    hyphens: auto;
+    overflow-wrap: anywhere;
+  }
+  .control {
+    min-width: 0;
+  }
+  button {
+    max-width: 100%;
+    text-align: left;
+  }
+  h4:lang(de) {
+    hyphens: auto;
   }
   dl {
     grid-template-columns: repeat(4, 1fr);

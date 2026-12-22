@@ -3,14 +3,35 @@
 import MainLayout from "@/layouts/MainLayout.astro";
 ---
 
-<MainLayout title="Page not found" lang="en">
-  <div class="hero min-h-[60vh]">
-    <div class="hero-content text-center">
-      <div class="max-w-md">
-        <h1 class="text-5xl font-bold">404</h1>
-        <p class="py-6">The page you are looking for does not exist.</p>
-        <a href="/en/" class="btn btn-primary">Back to home</a>
-      </div>
-    </div>
+<MainLayout title="Page not found" lang="en" notFound>
+  <div class="wrap">
+    <p class="kicker">404</p>
+    <h1>The page you are looking for does not exist.</h1>
+    <a href="/en/">Back to home <span aria-hidden="true">→</span></a>
+    <a href="/de/" lang="de">Zur Startseite <span aria-hidden="true">→</span></a
+    >
   </div>
 </MainLayout>
+<style>
+  .wrap {
+    padding-block: clamp(4rem, 10vw, 8rem);
+  }
+  h1 {
+    font-size: clamp(2rem, 5vw, 4rem);
+    font-weight: 620;
+    letter-spacing: -0.05em;
+    line-height: 1.1;
+    max-width: 20ch;
+    color: var(--ink);
+  }
+  a {
+    display: inline-block;
+    margin: 2rem 2rem 0 0;
+    color: var(--teal);
+    font-weight: 600;
+  }
+  a:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2rem;
+  }
+</style>

@@ -3,46 +3,53 @@
 import { startupCode } from "@/content/startup-code";
 
 const scenarios = [
-    {
-      id: "ready",
-      label: "Existing local state",
-      caption: "Local state exists. Normal native startup uses it; ordinary access opens after native success and readiness.",
-    },
-    {
-      id: "upgrade",
-      label: "Supported upgrade",
-      caption: "Normal native startup performs the supported migration. The application may run internally; ordinary access remains withheld until success.",
-    },
-    {
-      id: "downgrade",
-      label: "Local state, newer version",
-      caption: "Native compatibility behavior, or a justified minimal safeguard, rejects the unsupported downgrade without destructive fallback.",
-    },
-    {
-      id: "restore",
-      label: "Valid backup",
-      caption: "No local state exists. The latest verified backup for this customer and application is restored, then normal native startup runs.",
-    },
-    {
-      id: "initialize",
-      label: "No state, no backup",
-      caption: "No local state exists, and no backup store is configured or the configured store has no backup. Normal native startup initializes the application.",
-    },
-    {
-      id: "invalid",
-      label: "Local observation failure",
-      caption: "Local state cannot be observed reliably. Startup stops rather than assuming absence and initializing.",
-    },
-    {
-      id: "backup-error",
-      label: "Backup lookup failure",
-      caption: "No local state exists, but backup lookup or integrity verification fails. Observation stops startup; it does not fall back to initialization.",
-    },
+  {
+    id: "ready",
+    label: "Existing local state",
+    caption:
+      "Local state exists. Normal native startup uses it; ordinary access opens after native success and readiness.",
+  },
+  {
+    id: "upgrade",
+    label: "Supported upgrade",
+    caption:
+      "Normal native startup performs the supported migration. The application may run internally; ordinary access remains withheld until success.",
+  },
+  {
+    id: "downgrade",
+    label: "Local state, newer version",
+    caption:
+      "Native compatibility behavior, or a justified minimal safeguard, rejects the unsupported downgrade without destructive fallback.",
+  },
+  {
+    id: "restore",
+    label: "Valid backup",
+    caption:
+      "No local state exists. The latest verified backup for this customer and application is restored, then normal native startup runs.",
+  },
+  {
+    id: "initialize",
+    label: "No state, no backup",
+    caption:
+      "No local state exists, and no backup store is configured or the configured store has no backup. Normal native startup initializes the application.",
+  },
+  {
+    id: "invalid",
+    label: "Local observation failure",
+    caption:
+      "Local state cannot be observed reliably. Startup stops rather than assuming absence and initializing.",
+  },
+  {
+    id: "backup-error",
+    label: "Backup lookup failure",
+    caption:
+      "No local state exists, but backup lookup or integrity verification fails. Observation stops startup; it does not fall back to initialization.",
+  },
 ] as const;
 
 const text = {
-    figure: "Interactive pseudocode for the Bartl startup decision",
-    prompt: "Select an observed state to highlight the resulting branch.",
+  figure: "Interactive pseudocode for the Bartl startup decision",
+  prompt: "Select an observed state to highlight the resulting branch.",
 } as const;
 
 const lines = startupCode;
@@ -51,69 +58,128 @@ const lines = startupCode;
 <div class="ipc-container min-w-0">
   <figure>
     <figcaption class="sr-only">{text.figure}</figcaption>
-    <div class="border-code-border shadow-base-content/10 overflow-hidden rounded-lg border shadow-lg">
-      <pre class="bg-code-background text-code-foreground overflow-x-auto px-4 py-5 font-mono text-xs leading-loose sm:px-6 sm:text-sm"><code>{lines.map((line) => (
-          <span class="ipc-line block border-l-2 border-transparent transition-opacity duration-300 motion-reduce:transition-none" data-scenarios={line.scenarios} set:html={line.html + "\n"} />
+    <div class="trace">
+      <pre><code>{lines.map((line) => (
+          <span class="ipc-line" data-scenarios={line.scenarios} set:html={line.html + "\n"} />
         ))}</code></pre>
     </div>
   </figure>
 
-  <div class="mt-4 flex flex-wrap gap-2" aria-label={text.prompt}>
-    {scenarios.map((scenario) => (
-      <button
-        type="button"
-        class="btn btn-outline btn-sm ipc-btn h-auto min-h-8 whitespace-normal focus-visible:outline-primary focus-visible:outline-2 focus-visible:outline-offset-2"
-        data-scenario={scenario.id}
-        data-caption={scenario.caption}
-        aria-pressed="false"
-      >
-        {scenario.label}
-      </button>
-    ))}
+  <div class="choices" role="group" aria-label={text.prompt}>
+    {
+      scenarios.map((scenario) => (
+        <button
+          type="button"
+          class="ipc-btn"
+          data-scenario={scenario.id}
+          data-caption={scenario.caption}
+          aria-pressed="false"
+        >
+          {scenario.label}
+        </button>
+      ))
+    }
   </div>
 
-  <p aria-live="polite" class="ipc-caption text-base-content/70 mt-3 min-h-6 text-sm">
+  <p aria-live="polite" class="ipc-caption">
     {text.prompt}
   </p>
 </div>
 
 <script>
-  document.querySelectorAll<HTMLElement>(".ipc-container").forEach((container) => {
-    const lines = container.querySelectorAll<HTMLSpanElement>(".ipc-line");
-    const buttons = container.querySelectorAll<HTMLButtonElement>(".ipc-btn");
-    const caption = container.querySelector<HTMLParagraphElement>(".ipc-caption");
-    const prompt = caption?.textContent?.trim() || "";
-    let activeButton: HTMLButtonElement | null = null;
+  document
+    .querySelectorAll<HTMLElement>(".ipc-container")
+    .forEach((container) => {
+      const lines = container.querySelectorAll<HTMLSpanElement>(".ipc-line");
+      const buttons = container.querySelectorAll<HTMLButtonElement>(".ipc-btn");
+      const caption =
+        container.querySelector<HTMLParagraphElement>(".ipc-caption");
+      const prompt = caption?.textContent?.trim() || "";
+      let activeButton: HTMLButtonElement | null = null;
 
-    const update = () => {
-      const active = activeButton?.dataset.scenario;
+      const update = () => {
+        const active = activeButton?.dataset.scenario;
 
-      lines.forEach((line) => {
-        const isActive = !!active && (line.dataset.scenarios || "").split(" ").includes(active);
-        line.classList.toggle("ipc-active-border", isActive);
-        line.style.opacity = !active || isActive ? "1" : "0.28";
-      });
+        lines.forEach((line) => {
+          const isActive =
+            !!active &&
+            (line.dataset.scenarios || "").split(" ").includes(active);
+          line.classList.toggle("ipc-active-border", isActive);
+          line.classList.toggle("skipped", !!active && !isActive);
+        });
+
+        buttons.forEach((button) => {
+          const isActive = button === activeButton;
+          button.setAttribute("aria-pressed", String(isActive));
+        });
+
+        if (caption)
+          caption.textContent = activeButton?.dataset.caption || prompt;
+      };
 
       buttons.forEach((button) => {
-        const isActive = button === activeButton;
-        button.classList.toggle("btn-active", isActive);
-        button.setAttribute("aria-pressed", String(isActive));
-      });
-
-      if (caption) caption.textContent = activeButton?.dataset.caption || prompt;
-    };
-
-    buttons.forEach((button) => {
-      button.addEventListener("click", () => {
-        activeButton = activeButton === button ? null : button;
-        update();
+        button.addEventListener("click", () => {
+          activeButton = activeButton === button ? null : button;
+          update();
+        });
       });
     });
-  });
 </script>
 
 <style>
+  .ipc-container {
+    margin: 1.75rem 0 2rem;
+  }
+  .trace {
+    border-radius: 0.85rem;
+    overflow: hidden;
+    background: var(--color-code-background);
+  }
+  pre {
+    color: var(--color-code-foreground);
+    overflow-x: auto;
+    padding-block: 1.5rem;
+    font-size: clamp(0.65rem, 3.3vw, 1rem);
+    line-height: 2.05;
+  }
+  .ipc-line {
+    display: block;
+    padding-inline: clamp(0.75rem, 4vw, 2rem);
+    border-left: 3px solid transparent;
+  }
   .ipc-active-border {
-    border-color: var(--color-code-keyword);
+    border-color: #65dac2;
+    background: #173b3c;
+  }
+  .skipped,
+  .skipped :global(.text-code-keyword) {
+    color: var(--color-code-muted);
+  }
+  .choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+    margin-block: 1.1rem;
+  }
+  .ipc-btn {
+    padding: 0.52rem 0.8rem;
+    border: 1px solid var(--rule);
+    border-radius: 0.4rem;
+    font-size: 0.92rem;
+    font-weight: 550;
+    line-height: 1.4;
+    color: var(--ink);
+  }
+  .ipc-btn:hover {
+    background: var(--mist);
+  }
+  .ipc-btn[aria-pressed="true"] {
+    border-color: var(--teal);
+    color: var(--paper);
+    background: var(--teal);
+  }
+  .ipc-caption {
+    color: var(--muted);
+    font-size: 0.94rem;
   }
 </style>

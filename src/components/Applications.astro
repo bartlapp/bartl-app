@@ -2,20 +2,23 @@
 // SPDX-License-Identifier: Apache-2.0
 import { landingCopy } from "@/content/landing";
 import ServiceIcon from "./ServiceIcon.astro";
+import type { Lang } from "@/i18n/ui";
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const { model, promise, applications } = landingCopy[lang];
 ---
 
 <div class="comparison">
   <table>
     <thead
-      ><tr
-        ><th scope="col">You want to…</th><th scope="col"
-          >A Bartlized application…</th
-        ></tr
+      ><tr>{model.columns.map((column) => <th scope="col">{column}</th>)}</tr
       ></thead
     >
     <tbody>
       {
-        landingCopy.en.promise.map(([task, behavior]) => (
+        promise.map(([task, behavior]) => (
           <tr>
             <>
               <th scope="row">{task}</th>
@@ -27,9 +30,9 @@ import ServiceIcon from "./ServiceIcon.astro";
     </tbody>
   </table>
   <div class="examples">
-    <h3>Different applications.<br />Different expertise.</h3>
+    <h3>{model.examples[0]}<br />{model.examples[1]}</h3>
     {
-      landingCopy.en.applications.map(({ name, question, detail }, index) => (
+      applications.map(({ name, question, detail }, index) => (
         <details name="examples" open={index === 0}>
           <summary>
             <ServiceIcon name={name} />
@@ -42,7 +45,10 @@ import ServiceIcon from "./ServiceIcon.astro";
               class="story-link"
               href={`https://github.com/bartlapp/bartl-${name.toLowerCase()}`}
             >
-              Explore Bartlized {name} <span aria-hidden="true">↗</span>
+              {lang === "de"
+                ? `${name} mit Bartl (EN)`
+                : `Explore Bartlized ${name}`}{" "}
+              <span aria-hidden="true">↗</span>
             </a>
           </div>
         </details>
@@ -62,6 +68,8 @@ import ServiceIcon from "./ServiceIcon.astro";
     font-size: clamp(0.94rem, 1.22vw, 1.07rem);
     width: 100%;
     text-align: left;
+    hyphens: auto;
+    overflow-wrap: anywhere;
   }
   th {
     font-weight: 600;

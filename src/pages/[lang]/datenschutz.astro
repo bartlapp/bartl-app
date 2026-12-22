@@ -1,6 +1,7 @@
 ---
 // SPDX-License-Identifier: Apache-2.0
 import MainLayout from "@/layouts/MainLayout.astro";
+import DocumentArticle from "@/components/DocumentArticle.astro";
 import { languages, type Lang } from "@/i18n/ui";
 
 export function getStaticPaths() {
@@ -24,9 +25,7 @@ const description =
 ---
 
 <MainLayout title={title} lang={lang} description={description}>
-  <article
-    class="prose prose-gray dark:prose-invert mx-auto max-w-3xl px-4 py-12 hyphens-auto [overflow-wrap:anywhere]"
-  >
+  <DocumentArticle lang={lang} headings={doc.getHeadings()}>
     <Content />
-  </article>
+  </DocumentArticle>
 </MainLayout>

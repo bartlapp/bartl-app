@@ -9,7 +9,8 @@ export type Lang = keyof typeof languages;
 export const ui = {
   en: {
     "nav.github": "Source code on GitHub",
-    "nav.spec": "Contract",
+    "nav.spec": "Application",
+    "nav.installation": "Installation",
     "nav.derivation": "Approach",
     "nav.darkMode": "Toggle dark mode",
     "nav.language": "Language",
@@ -28,7 +29,8 @@ export const ui = {
   },
   de: {
     "nav.github": "Quellcode auf GitHub",
-    "nav.spec": "Vertrag (EN)",
+    "nav.spec": "Anwendung (EN)",
+    "nav.installation": "Installation (EN)",
     "nav.derivation": "Ansatz (EN)",
     "nav.darkMode": "Dunkelmodus umschalten",
     "nav.language": "Sprache",

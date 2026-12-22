@@ -51,24 +51,83 @@
   --color-limed-spruce-900: #324347;
   --color-limed-spruce-950: #1e2a2e;
 
-  --color-code-background: #2e3440;
-  --color-code-foreground: #d8dee9;
-  --color-code-border: #4c566a;
-  --color-code-keyword: #88c0d0;
-  --color-code-error: #bf616a;
-  --color-code-muted: #aab3c5;
+  --color-code-background: #0e2b30;
+  --color-code-foreground: #f3fcfa;
+  --color-code-border: #395659;
+  --color-code-keyword: #99f2d8;
+  --color-code-error: #ffc683;
+  --color-code-muted: #aac9c3;
 
   --font-sans: "Inter Variable", "Helvetica Neue", system-ui, sans-serif;
   --font-mono: "Fira Code", "Fira Mono", "SF Mono", Menlo, monospace;
 }
 
-[data-theme="dark"] {
-  --color-code-background: #f6f8fa;
-  --color-code-foreground: #1f2328;
-  --color-code-border: #d0d7de;
-  --color-code-keyword: #0969da;
-  --color-code-error: #cf222e;
-  --color-code-muted: #656d76;
+:root {
+  color-scheme: light;
+  --ink: #122f32;
+  --text: #334e51;
+  --teal: #007566;
+  --muted: #537070;
+  --rule: #c6dbd6;
+  --paper: #fff;
+  --mist: #eff7f4;
+  --amber: #a64b14;
+  --mono: var(--font-mono);
+  --header-space: 6rem;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #effbf7;
+  --text: #c6dedb;
+  --teal: #68dac0;
+  --muted: #abc6c3;
+  --rule: #395659;
+  --paper: #102124;
+  --mist: #172f32;
+  --amber: #ffbc7f;
+}
+
+@media (max-width: 760px) {
+  :root {
+    --header-space: 7rem;
+  }
+}
+
+body {
+  background: var(--paper);
+  color: var(--text);
+}
+
+.wrap {
+  width: min(73rem, 100% - clamp(2.5rem, 9vw, 9rem));
+  margin-inline: auto;
+}
+
+:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 4px;
+}
+
+main [id] {
+  scroll-margin-block-start: var(--header-space);
+}
+
+.kicker {
+  font: 500 0.8rem/1.5 var(--mono);
+  letter-spacing: 0.075em;
+  text-transform: uppercase;
+  color: var(--teal);
+  margin-bottom: 1.5rem;
+}
+.kicker::before {
+  content: "";
+  display: inline-block;
+  width: 2.25rem;
+  height: 2px;
+  margin-right: 1rem;
+  background: currentColor;
+  vertical-align: middle;
 }
 
 @layer base {

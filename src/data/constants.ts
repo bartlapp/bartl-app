@@ -11,4 +11,5 @@ export const SITE = {
 export const PRIMARY_NAVIGATION = [
   { path: "derivation", label: "nav.derivation" },
   { path: "spec", label: "nav.spec" },
+  { path: "installation", label: "nav.installation" },
 ] as const;

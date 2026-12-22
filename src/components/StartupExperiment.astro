@@ -1,10 +1,84 @@
 ---
 // SPDX-License-Identifier: Apache-2.0
 import { startupCode } from "@/content/startup-code";
+import type { Lang } from "@/i18n/ui";
+interface Props {
+  lang: Lang;
+}
+const de = Astro.props.lang === "de";
+const labels = {
+  Present: "Vorhanden",
+  Absent: "Fehlt",
+  Unreadable: "Unlesbar",
+  Unavailable: "Unerreichbar",
+  Same: "Gleich",
+  Newer: "Neuer",
+};
+const outcomes = de
+  ? {
+      invalid: [
+        "Start abgebrochen.",
+        "Die Anwendung kann die lokalen Daten nicht prüfen. Das heißt nicht, daß der Speicher leer ist.",
+      ],
+      "backup-error": [
+        "Start abgebrochen.",
+        "Der Backup-Speicher ist nicht erreichbar. Die Anwendung darf deshalb nicht von vorn anfangen.",
+      ],
+      initialize: [
+        "Neu eingerichtet.",
+        "Der Speicher ist leer. Die Prüfung hat ergeben, daß kein Backup vorliegt. Die gewählte Version richtet die Anwendung neu ein.",
+      ],
+      ready: [
+        "Neu gestartet.",
+        "Die Anwendung nutzt die vorhandenen Daten. Sie braucht dazu keinen Zugriff auf die Backups.",
+      ],
+      migrate: [
+        "Lokale Daten migriert.",
+        "Beim Start übernimmt die neue Version die vorhandenen Daten und migriert sie. Dazu braucht sie kein Backup.",
+      ],
+      restore: [
+        "Aus dem Backup wiederhergestellt.",
+        "Der Speicher ist leer. Die Anwendung stellt den letzten geprüften Stand wieder her und startet in derselben Version.",
+      ],
+      upgrade: [
+        "Wiederhergestellt und aktualisiert.",
+        "Der Speicher ist leer. Die Anwendung stellt den letzten geprüften Stand wieder her und führt die unterstützten Migrationen aus.",
+      ],
+    }
+  : {
+      invalid: [
+        "Startup blocked.",
+        "Local data cannot be inspected. Never assume that the storage is empty.",
+      ],
+      "backup-error": [
+        "Startup blocked.",
+        "The backup store is unreachable. A failed lookup is not permission to initialize.",
+      ],
+      initialize: [
+        "Initialized from scratch.",
+        "Storage is empty and the lookup confirmed there is no backup. The selected release starts a new installation.",
+      ],
+      ready: [
+        "Restarted.",
+        "Local data takes priority. Native startup reuses it. No backup lookup is needed.",
+      ],
+      migrate: [
+        "Local data migrated.",
+        "Local data takes priority. Native startup migrates it to the newer version. No backup lookup is needed.",
+      ],
+      restore: [
+        "Recovered from backup.",
+        "With empty storage, the application restores the latest verified point before starting the same release.",
+      ],
+      upgrade: [
+        "Recovered and upgraded.",
+        "With empty storage, the application restores the latest verified point and runs its supported migrations.",
+      ],
+    };
 const conditions = [
   {
     name: "local",
-    label: "Local data",
+    label: de ? "Lokale Daten" : "Local data",
     options: ["Present", "Absent", "Unreadable"],
     initial: "Absent",
   },
@@ -16,22 +90,29 @@ const conditions = [
   },
   {
     name: "release",
-    label: "Software release",
+    label: de ? "Softwareversion" : "Software release",
     options: ["Same", "Newer"],
     initial: "Newer",
   },
-];
+] as const;
 ---
 
-<div class="experiment" id="startup">
-  <h3>One startup procedure.</h3>
+<div class="experiment" id="startup" data-outcomes={JSON.stringify(outcomes)}>
+  <h3>
+    {de ? "Ein Startverfahren für alle Fälle." : "One startup procedure."}
+  </h3>
   <p>
-    Installation, recovery, migration and upgrade are different reasons for
-    doing essentially the same work.
+    {
+      de
+        ? "Erstinstallation, Wiederherstellung, Umzug und Upgrade. Vier verschiedene Anlässe, im Grunde dieselbe Arbeit."
+        : "Installation, recovery, migration and upgrade are different reasons for doing essentially the same work."
+    }
   </p>
   <div class="bench">
     <form id="conditions" autocomplete="off">
-      <p class="label-line">Change the starting conditions</p>
+      <p class="label-line">
+        {de ? "Ändern Sie die Ausgangslage" : "Change the starting conditions"}
+      </p>
       {
         conditions.map(({ name, label, options, initial }) => (
           <fieldset>
@@ -46,7 +127,13 @@ const conditions = [
                     value={option}
                     checked={option === initial}
                   />
-                  <span>{option}</span>
+                  <span>
+                    {!de
+                      ? option
+                      : name === "local" && option === "Absent"
+                        ? "Fehlen"
+                        : labels[option]}
+                  </span>
                 </label>
               ))}
             </div>
@@ -56,34 +143,50 @@ const conditions = [
     </form>
     <div class="trace">
       <div class="trace-header">
-        <span>startup / pseudocode</span><span id="trace-state">Ready</span>
+        <span>{de ? "Start / Pseudocode" : "startup / pseudocode"}</span>
+        <span
+          id="trace-state"
+          data-ready={de ? "Bereit" : "Ready"}
+          data-stopped={de ? "Gestoppt" : "Stopped"}
+          >{de ? "Bereit" : "Ready"}</span
+        >
       </div>
       <pre><code>{startupCode.map(({html,scenarios},i)=><span class="line" data-paths={scenarios}><span class="number" aria-hidden="true">{i+1}</span><span set:html={html} /></span>)}</code></pre>
     </div>
     <output for="conditions" aria-live="polite" aria-atomic="true">
-      <strong>Recovered and upgraded.</strong>
-      <span
-        >With empty storage, the application restores the latest backup and runs
-        its supported migrations.</span
-      >
+      <strong>{outcomes.upgrade[0]}</strong>
+      <span>{outcomes.upgrade[1]}</span>
     </output>
   </div>
   <p class="caption">
-    Illustration of ordinary startup with a compatible release. <a
-      class="story-link"
-      href="/en/spec/#startup-decision"
-      >Explore the startup decision <span aria-hidden="true">→</span></a
+    {
+      de
+        ? "Beispiel für einen regulären Start mit einer kompatiblen Version."
+        : "Illustration of ordinary startup with a compatible release."
+    }
+    <a class="story-link" href="/en/spec/#startup-decision"
+      >{
+        de
+          ? "So entscheidet die Anwendung beim Start (EN)"
+          : "Explore the startup decision"
+      }
+      <span aria-hidden="true">→</span></a
     >
   </p>
   <noscript
-    >Enable JavaScript to change the example. An unsuccessful lookup stops
-    startup rather than allowing initialization.</noscript
+    >{
+      de
+        ? "Mit JavaScript können Sie das Beispiel verändern. Schlägt die Prüfung fehl, bricht der Start ab. Die Anwendung richtet sich nicht neu ein."
+        : "Enable JavaScript to change the example. An unsuccessful lookup stops startup rather than allowing initialization."
+    }</noscript
   >
 </div>
 <script>
   const form = document.querySelector<HTMLFormElement>("#conditions")!;
   const stage = document.querySelector<HTMLElement>("#startup")!;
   const lines = stage.querySelectorAll<HTMLElement>("[data-paths]");
+  const outcomes = JSON.parse(stage.dataset.outcomes!);
+  const status = stage.querySelector<HTMLElement>("#trace-state")!;
   function update() {
     const values = new FormData(form);
     const local = values.get("local");
@@ -101,33 +204,17 @@ const conditions = [
               ? "initialize"
               : "restore";
     const failure = path === "invalid" || path === "backup-error";
-    const outcomes = {
-      invalid: [
-        "Startup blocked.",
-        "Local data cannot be inspected. Never assume that the storage is empty.",
-      ],
-      "backup-error": [
-        "Startup blocked.",
-        "The backup store is unreachable. A failed lookup is not permission to initialize.",
-      ],
-      initialize: [
-        "Initialized from scratch.",
-        "Storage is empty and the lookup confirmed there is no backup. The selected release starts a new installation.",
-      ],
-      ready: [
-        upgrade ? "Local data migrated." : "Restarted.",
-        `Local data takes priority. ${upgrade ? "Native startup migrates it to the newer version." : "Native startup reuses it."} No backup lookup is needed.`,
-      ],
-      restore: [
-        upgrade ? "Recovered and upgraded." : "Recovered from backup.",
-        `With empty storage, the application restores the latest verified point${upgrade ? " and runs its supported migrations." : " before starting the same release."}`,
-      ],
-    };
     stage.toggleAttribute("data-failed", failure);
-    stage.querySelector("#trace-state")!.textContent = failure
-      ? "Stopped"
-      : "Ready";
-    const [title, body] = outcomes[path];
+    status.textContent = failure
+      ? status.dataset.stopped!
+      : status.dataset.ready!;
+    const result =
+      upgrade && path === "ready"
+        ? "migrate"
+        : upgrade && path === "restore"
+          ? "upgrade"
+          : path;
+    const [title, body] = outcomes[result];
     stage.querySelector("output strong")!.textContent = title;
     stage.querySelector("output span")!.textContent = body;
     lines.forEach((line, i) => {
@@ -293,7 +380,8 @@ const conditions = [
   }
   output strong {
     color: var(--teal);
-    white-space: nowrap;
+    flex-shrink: 0;
+    max-width: 100%;
   }
   [data-failed] output strong {
     color: var(--amber);
