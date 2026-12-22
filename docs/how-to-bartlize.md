@@ -42,6 +42,17 @@ Read the upstream documentation and source for the selected release. Try the ups
 
 In our example, PostgreSQL holds the realms, users, credentials, client relationships and signing keys. There are no extensions with persistent files. `pg_dump` can capture the data while Keycloak runs. `pg_restore` can restore it. Keycloak's own `kc.sh start` can initialize an empty database or migrate an existing one.
 
+**How does the application interact with the outside world?**
+
+| Interaction | What to investigate                                                    |
+| ----------- | ---------------------------------------------------------------------- |
+| Access      | Who can reach the application, through which interfaces and protocols? |
+| Intake      | Where does it obtain work, including work nobody explicitly submits?   |
+| Effects     | What can it change outside itself, directly or indirectly?             |
+| Publication | Where does it publish results, events and backups?                     |
+
+Investigate these during initialization, startup, normal operation, recovery, migration and shutdown.
+
 ### 4. Identify every gap against the application contract
 
 Before deciding what to build, ask these questions for **every applicable requirement**, including [what happens when things go wrong](application-contract.md#what-happens-when-things-go-wrong):
@@ -66,6 +77,16 @@ A routine backup and a final backup can use the same `pg_dump` command. The diff
 
 An operator can accept losing the last hour's work. That tells you how old a recovery point may be. It doesn't make an inconsistent backup usable.
 
+You've restored Keycloak on an independent cluster. Production DNS hasn't changed. Outbound network access is blocked.
+
+**Is it isolated?**
+
+Can it issue a token that a production application would accept?
+
+Keycloak needn't contact that application. A user can present the token. Check which signing keys and credentials came back with the database. What if someone revoked a credential after the backup?
+
+Look beyond startup, too. What work was pending when you took the backup? What might queue up during testing? What would happen to both if the operator [activated the copy](application-contract.md#service-authority-and-promotion)?
+
 Turn the answers into a first package plan: the supported configuration, the native behavior you can reuse, the gaps to close and a test for each. Check the plan against the [conformance cases](application-contract.md#how-to-demonstrate-conformance). Where you don't know how upstream behaves, propose an experiment rather than a new mechanism.
 
 ## Operating standard
@@ -89,6 +110,14 @@ If so, do it once and deliver the result with the package.
 Use as little Bartl-specific machinery as the complete procedure requires. For every proposed or existing mechanism, ask first: does the supported use case require this outcome at all?
 
 Use what upstream and the platform provide unless it falls short of or contradicts the contract. Can native configuration, a native command or a job that runs to completion close the gap?
+
+For [recovery-point selection](application-contract.md#recovery-point-selection) and [isolation](application-contract.md#isolation), ask in this order:
+
+1. **What can the native tools do?** Can the backup client restore a particular point by identifier? Which external interactions can the application disable or redirect?
+2. **What can the platform enforce?** Can it provide independent storage, restrict access and prevent the copy from publishing into production backup history?
+3. **What must the package still automate?** How will it verify that it restored the requested point? How will it keep restored settings and pending work from bypassing isolation?
+
+The operator chooses isolation. They shouldn't have to work out which controls to apply or in what order. Establish isolation before any component can affect production.
 
 A Kubernetes CronJob can schedule a PostgreSQL dump. That alone doesn't justify writing a controller. Coordinating startup, recovery, incoming stop requests and access as conditions change is a different problem. Introduce a controller only for ongoing coordination the application and platform cannot provide.
 
@@ -127,7 +156,13 @@ Before starting a disposable builder, choose durable storage for images and char
 
 Start with the exact candidate and its public instructions. Follow every handoff literally, without private tools or the developer's checkout. For external backup, use an operator-supplied repository and independently held credentials and keys.
 
-Hand the installation to another administrator. Can they check its health, operate it, recover it on fresh infrastructure and upgrade it without help from the installer? For a backed-up service, have them locate and verify the latest complete recovery point themselves.
+Hand the installation to another administrator. Can they check its health, operate it, recover it on fresh infrastructure and upgrade it without help from the installer?
+
+For a backed-up service, have them locate and verify the latest complete recovery point themselves. Then give them this assignment:
+
+> Recover an earlier state of the application while production continues running. Perform useful work on both installations. Demonstrate that neither interferes with the other. Dispose of the recovered copy.
+
+For Keycloak, choose a point before a user's roles changed. Can the administrator verify the earlier roles in the copy and the current roles in the live application? After disposal, can the user still sign in with the current roles?
 
 **Don't just observe whether they succeed. Observe what they have to do to succeed.**
 
