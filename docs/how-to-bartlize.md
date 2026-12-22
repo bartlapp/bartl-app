@@ -70,6 +70,20 @@ Turn the answers into a first package plan: the supported configuration, the nat
 
 ## Operating standard
 
+**The operator should execute operating procedures, not engineer them.**
+
+Consider two administrators recovering the same application for different customers.
+
+They may have different infrastructure, credentials, backup repositories and recovery objectives. They shouldn't have to independently discover which data belongs together, how to restore it, when to start which process or how to determine whether recovery succeeded.
+
+That's the work you're doing here.
+
+For every task you leave to the operator, ask:
+
+> Would another organization operating the same application have to do essentially the same engineering work?
+
+If so, do it once and deliver the result with the package.
+
 ### 5. Design the smallest sufficient solution
 
 Use as little Bartl-specific machinery as the complete procedure requires. For every proposed or existing mechanism, ask first: does the supported use case require this outcome at all?
@@ -114,6 +128,18 @@ Before starting a disposable builder, choose durable storage for images and char
 Start with the exact candidate and its public instructions. Follow every handoff literally, without private tools or the developer's checkout. For external backup, use an operator-supplied repository and independently held credentials and keys.
 
 Hand the installation to another administrator. Can they check its health, operate it, recover it on fresh infrastructure and upgrade it without help from the installer? For a backed-up service, have them locate and verify the latest complete recovery point themselves.
+
+**Don't just observe whether they succeed. Observe what they have to do to succeed.**
+
+Did they have to:
+
+- Read implementation source code to establish how an operation works?
+- Discover undocumented prerequisites, dependencies or ordering constraints?
+- Devise a procedure for coordinating application components?
+- Write their own software to perform an operation or determine its outcome?
+- Experiment to discover whether an interrupted operation can safely be resumed?
+
+An administrator may choose to inspect the source or automate a documented procedure. They must not have to.
 
 If a step is missing, contradictory or fails, stop. Fix the package or procedure, restore the starting conditions and repeat the affected path. Undocumented intervention cannot qualify a procedure. Changes to agreed behavior, scope, failure assumptions, authorization or limits require an explicit decision.
 
