@@ -12,6 +12,14 @@ Even an expert has to translate that knowledge into working procedures, implemen
 
 Bartl does that work once and maintains it across releases. A Bartl package combines the application with the automation and tested procedures needed to operate it.
 
+**And why should an administrator have to learn an entirely different operating model for every application?**
+
+Applications differ enormously in how they store data, interact with other systems and recover from failure. The decisions an administrator needs to make are remarkably similar.
+
+Bartl gives applications a common operating model while preserving the application-specific expertise needed to implement it.
+
+**Learn to operate one Bartlized application. Know how to approach operating them all.**
+
 ## What you gain
 
 - **Less engineering work.** Operating procedures come with the application.
