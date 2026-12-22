@@ -20,7 +20,11 @@ ACME's staff file and retrieve documents in Paperless. They sign in through Keyc
 
 ACME's document archive is an **instance** of Paperless. A **deployment** specifies where and with which release we run that instance. Giving another department its own independent archive would create a second instance, even on the same server.
 
-An **installation** brings together the instances, connections and infrastructure we operate and hand over as a unit. The [installation record](https://github.com/bartlapp/bartl-app/blob/main/docs/installation-reference.md) tells us which services to deploy, where to run them and how to connect them. The backups preserve the users' work.
+**An installation is what we operate and hand over as a unit. It need not include everything it depends on.**
+
+In this example, Paperless, Keycloak and Restic are **managed** services: we operate all three for ACME. If ACME already runs Keycloak, it can **supply** employee sign-in without handing over responsibility for Keycloak.
+
+If an existing service meets our requirements, we need to know how to consume it, not how to build it.
 
 Normally one customer's environment forms one installation. Adding or replacing a server doesn't create another one. If administrative access must be separate, use separate installations and restrict the credentials accordingly. Different names or secret stores alone cannot enforce that separation.
 
@@ -28,13 +32,23 @@ Normally one customer's environment forms one installation. Adding or replacing 
 
 ACME adds Forgejo for private Git hosting. Developers want to sign in with their existing accounts. Forgejo gets its own backup repository alongside those for Paperless and Keycloak. [Four services, one installation](https://github.com/bartlapp/bartl-app/blob/main/docs/example-installation.md).
 
-For employee sign-in, ACME's Forgejo instance depends on its Keycloak instance. Define that **dependency** once. A **binding** answers a more specific question: which Keycloak deployment does this Forgejo deployment use?
+**An application declares what it needs. A provider declares what it offers. The installation determines which offer satisfies which requirement.**
 
-Each package declares what it offers and what it needs. It derives its own settings from the binding. Keycloak needs Forgejo's callback address. It doesn't need to know how Forgejo constructs it.
+Forgejo needs an identity provider that supports OpenID Connect (OIDC). ACME chooses the same identity service for Forgejo and Paperless. Define that **dependency** once per service. A **binding** answers a more specific question: which issuer and client registration does this deployment use?
 
-Adding Forgejo must not change where Paperless sends users to sign in.
+Whether we manage Keycloak or ACME supplies a compatible provider, Forgejo declares its callback address and the provider supplies its issuer URL. Each package derives its own settings from the binding. Adding Forgejo must not change where Paperless sends users to sign in.
 
-A compatible external service can supply a dependency. Using it gives us no authority to administer or delete it.
+The same principle applies to infrastructure. Forgejo needs a valid TLS certificate for its hostname. Who operates the certificate issuer? Who renews the certificate?
+
+| Responsibility        | Employee sign-in                                      | HTTPS                                        |
+| --------------------- | ----------------------------------------------------- | -------------------------------------------- |
+| Operate the service   | Run Keycloak.                                         | Run the certificate issuer.                  |
+| Administer a resource | Register Forgejo's OIDC client and rotate its secret. | Request and renew Forgejo's certificate.     |
+| Consume the resource  | Forgejo uses the client to sign employees in.         | The HTTPS endpoint presents the certificate. |
+
+ACME can let us administer Forgejo's client without granting us control of Keycloak. It can also supply and renew the certificate itself. Consuming a resource gives us no authority to administer or delete it.
+
+Verify both bindings through Forgejo. Can an employee reach the intended address over trusted HTTPS and sign in with the expected permissions?
 
 ## What changes and what stays the same?
 
@@ -64,7 +78,7 @@ Before retiring the old deployment, check what still depends on it. Removal requ
 
 Now ACME wants to rehearse recovery of the entire installation. When employees sign in to the copy of Paperless, **which Keycloak should they reach?**
 
-A **scope** groups deployments for resolving dependencies. Each deployment belongs to one scope. If we don't specify one, it belongs to the installation's default scope.
+A **scope** groups deployments and supplied offers for resolving dependencies. Each belongs to one scope. If we don't specify one, it belongs to the installation's default scope.
 
 Both Forgejo deployments could share the default scope. For the rehearsal, ACME puts a copy of each service in a second scope. The dependencies stay the same. The bindings change.
 
@@ -79,7 +93,7 @@ Separate backups needn't represent the same instant. What if the recovered archi
 
 Preserve existing bindings unless the operator explicitly changes them. If a provider disappears, report the missing dependency. Don't silently redirect its consumers.
 
-For a new binding, the operator can select a provider explicitly. Otherwise, look for a suitable deployment of the required instance in the same scope:
+For a new binding, the operator can select a provider explicitly. Otherwise, consider only compatible offers for the chosen service in the same scope, whether managed or supplied:
 
 - If there's exactly one, use it.
 - If there are several, require an explicit choice. Don't guess from age, readiness or running state.
@@ -97,7 +111,11 @@ Before applying a change, the operator must be able to inspect the effective con
 
 > Retain a value only when a later supported operation needs it and cannot derive it from other retained inputs and the selected package version.
 
-Record the selected releases, placement, settings and dependencies. Include scope assignments and bindings we can't derive. Distinguish our choices from the identifiers and addresses a provider assigns. Keep references to the credentials, keys and recovery points each procedure requires.
+The **specification** describes what we want. The [installation record](https://github.com/bartlapp/bartl-app/blob/main/docs/installation-reference.md) contains the specification and everything else we must remember to operate what we have established.
+
+Specify which services to operate, which capabilities others supply and how to connect them. Include releases, placement, scope assignments and bindings we can't derive. Keep references to the credentials, keys and recovery points each procedure requires.
+
+Suppose the identity provider assigns Forgejo a client ID. Keep that ID and a reference to the client secret. There's no need to copy the callback address Forgejo derives from its configuration.
 
 With just one Keycloak deployment in the default scope, the binding for Paperless is unambiguous. Before adding a second candidate, record which one Paperless uses unless a stable service address already preserves that choice.
 
@@ -105,7 +123,8 @@ Keep each fact where it belongs:
 
 | Information                                                                     | Where to find it                                       |
 | ------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Technical choices, dependencies and required provider results                   | Installation record                                    |
+| Technical choices, dependencies and overrides                                   | Specification in the installation record               |
+| Assigned identifiers and addresses needed for later operations                  | Retained resource information in the same record       |
 | Desired running state, replica count and production authority                   | The deployment's runtime controls                      |
 | Passwords, private keys and tokens                                              | Protected storage identified by the record             |
 | What actually runs, who has access and which deployment can write to production | Live checks against the application and infrastructure |
@@ -136,7 +155,9 @@ The installation record, exact release artifacts, configuration, backups, creden
 
 **Can another administrator reconstruct the installation without access to the original environment or its original installer?**
 
-Give them the record, the public procedures and authorized access to the required inputs. Can they identify the right releases and recovery points, restore the services in dependency order and reconnect them? Can users sign in, open a document they saved before the loss and save a new one with the right permissions?
+Give them the record, the public procedures and authorized access to the required inputs. Can they tell which services to rebuild and which to reconnect to? Can they identify the right releases and recovery points and restore the services in dependency order?
+
+Can users sign in, open a document they saved before the loss and save a new one with the right permissions?
 
 Now repeat the exercise while the original installation stays in use. Can the administrator recover the new work from the copy's own backups and dispose of the copy without disturbing production?
 
